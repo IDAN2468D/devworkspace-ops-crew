@@ -1,0 +1,17 @@
+$kind: http-request
+name: מדדי Prometheus ו-Correlation ID (Observability)
+description: מחזיר מדדי Prometheus מ-API Gateway ובודק קיום כותרת X-Correlation-ID.
+url: "{{gateway_url}}/metrics"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('סטטוס 200 ופורמט Prometheus תקין', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.text()).to.include('http_requests_total');
+          pm.expect(pm.response.headers.has('X-Correlation-ID')).to.be.true;
+      });
+    language: text/javascript
+order: 3000

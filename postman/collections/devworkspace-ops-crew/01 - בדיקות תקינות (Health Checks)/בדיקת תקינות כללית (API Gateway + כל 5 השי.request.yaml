@@ -1,6 +1,6 @@
 $kind: http-request
-name: בדיקת תקינות כללית (API Gateway + כל 5 השירותים)
-description: מחזיר את מצב הבריאות של ה-API Gateway ושל כל 5 המיקרוסרוויסים (auth, hitl, rag, ops-agent, search).
+name: בדיקת תקינות כללית (API Gateway + כל 6 השירותים)
+description: מחזיר את מצב הבריאות של ה-API Gateway ושל כל 6 המיקרוסרוויסים (auth, hitl, rag, ops-agent, search, scheduler).
 url: "{{gateway_url}}/health"
 method: GET
 auth:
@@ -11,10 +11,11 @@ scripts:
       pm.test('סטטוס 200 תקין', function () {
           pm.response.to.have.status(200);
       });
-      pm.test('ה-API Gateway פעיל ומחזיר מצב שירותים', function () {
+      pm.test('ה-API Gateway פעיל ומחזיר מצב כל השירותים כולל scheduler', function () {
           const data = pm.response.json();
           pm.expect(data.status).to.eql('ok');
           pm.expect(data).to.have.property('services');
+          pm.expect(data.services).to.have.property('scheduler-service');
       });
     language: text/javascript
 order: 1000

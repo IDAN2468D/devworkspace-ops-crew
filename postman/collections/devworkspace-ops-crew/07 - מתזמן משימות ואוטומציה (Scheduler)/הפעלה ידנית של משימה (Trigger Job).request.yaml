@@ -1,0 +1,15 @@
+$kind: http-request
+name: הפעלה ידנית של משימה מתוזמנת (Trigger Job)
+description: מפעיל מיידית משימה מתוזמנת (ברירת מחדל drive_rag_sync) ומפרסם אירוע scheduler.job.executed ל-Kafka.
+url: "{{gateway_url}}/api/v1/scheduler/jobs/{{job_id}}/trigger"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('המשימה הופעלה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const job = pm.response.json();
+          pm.expect(job.last_status).to.eql('completed');
+      });
+    language: text/javascript
+order: 3000

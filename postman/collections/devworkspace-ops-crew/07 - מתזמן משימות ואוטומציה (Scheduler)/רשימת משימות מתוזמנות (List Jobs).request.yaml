@@ -1,0 +1,15 @@
+$kind: http-request
+description: מחזיר את כל המשימות המתוזמנות הפעילות ב-scheduler-service כולל מועד ריצה אחרון וסטטוס.
+url: "{{gateway_url}}/api/v1/scheduler/jobs"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('רשימת המשימות הוחזרה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const jobs = pm.response.json();
+          pm.expect(jobs).to.be.an('array');
+          pm.expect(jobs.length).to.be.at.least(2);
+      });
+    language: text/javascript
+order: 1000
