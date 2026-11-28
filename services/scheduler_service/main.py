@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -63,7 +63,7 @@ _scheduler_task: asyncio.Task[None] | None = None
 
 async def execute_job(job: ScheduledJob) -> ScheduledJob:
     """Execute a scheduled job against its target microservice and publish a Kafka event."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             if job.job_type in ("morning_brief", "ops_run"):
@@ -125,7 +125,7 @@ async def execute_job(job: ScheduledJob) -> ScheduledJob:
 async def _scheduler_loop() -> None:
     try:
         while True:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             for job in list(jobs_store.values()):
                 if not job.enabled:
                     continue

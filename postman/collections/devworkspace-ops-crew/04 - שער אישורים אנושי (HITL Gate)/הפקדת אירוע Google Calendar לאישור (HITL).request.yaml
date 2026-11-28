@@ -1,0 +1,32 @@
+$kind: http-request
+description: מפקיד בקשת יצירת אירוע ב-Google Calendar בתור ה-HITL לאישור אנושי ושומר את action_id בסביבה.
+url: "{{gateway_url}}/api/v1/hitl/enqueue"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "agent_name": "GoogleCalendarAgent",
+      "action_type": "calendar_event_create",
+      "summary": "קביעת ראיון טכני ב-Google Calendar",
+      "payload": {
+        "summary": "Technical Interview - Backend AI",
+        "start_iso": "2026-11-30T11:00:00+02:00",
+        "end_iso": "2026-11-30T11:45:00+02:00",
+        "attendees": ["recruiter@startup.io"],
+        "description": "ראיון טכני שנקבע דרך DevWorkspace Ops Crew"
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('אירוע Calendar הופקד בתור HITL בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data.status).to.eql('pending');
+          pm.environment.set('action_id', data.action_id);
+      });
+    language: text/javascript
+order: 4500

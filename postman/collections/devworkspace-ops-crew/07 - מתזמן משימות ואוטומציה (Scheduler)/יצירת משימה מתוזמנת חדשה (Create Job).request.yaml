@@ -1,0 +1,32 @@
+$kind: http-request
+description: רושם משימה מתוזמנת חדשה ב-scheduler-service (למשל סנכרון SPEC מותאם אישית).
+url: "{{gateway_url}}/api/v1/scheduler/jobs"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "job_id": "custom_sync_job",
+      "name": "Custom Drive SPEC Sync",
+      "job_type": "drive_rag_sync",
+      "interval_minutes": 30,
+      "enabled": true,
+      "payload": {
+        "doc_id": "drv_custom_spec_01",
+        "title": "Custom_Sync_SPEC.md",
+        "project": "{{project}}",
+        "content": "Automated Drive to RAG sync triggered via Postman collection."
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('המשימה המתוזמנת נוצרה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const job = pm.response.json();
+          pm.expect(job.job_id).to.eql('custom_sync_job');
+      });
+    language: text/javascript
+order: 2000

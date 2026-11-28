@@ -1,0 +1,13 @@
+$kind: http-request
+name: ריענון טוקן Google OAuth (Auto Token Refresh)
+description: מחדש את ה-access_token של Google באמצעות refresh_token ומעדכן את קובץ ה-MCP של המשתמש.
+url: "{{gateway_url}}/api/v1/auth/google/refresh"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('בדיקת תשובת ריענון טוקן (200 מחובר או 401/400 ללא טוקן)', function () {
+          pm.expect([200, 400, 401]).to.include(pm.response.code);
+      });
+    language: text/javascript
+order: 5000
