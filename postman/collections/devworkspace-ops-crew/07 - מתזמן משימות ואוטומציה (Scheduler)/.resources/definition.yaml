@@ -1,0 +1,4 @@
+$kind: collection
+name: 07 - מתזמן משימות ואוטומציה (Scheduler Service)
+description: ניהול משימות מתוזמנות (Morning Brief, סנכרון Google Drive -> RAG) והפעלה ידנית דרך scheduler-service עם פרסום ל-Kafka.
+order: 7000

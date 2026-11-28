@@ -1,0 +1,20 @@
+$kind: http-request
+name: חיפוש היברידי חכם (Elasticsearch + ChromaDB RRF)
+description: משלב תוצאות טקסט מלא מ-Elasticsearch עם תוצאות סמנטיות מ-ChromaDB (rag-service) באמצעות Reciprocal Rank Fusion (RRF).
+url: "{{gateway_url}}/api/v1/search/hybrid?q=Kafka Elasticsearch&project={{project}}&top_k=5"
+method: GET
+queryParams:
+  q: Kafka Elasticsearch
+  project: "{{project}}"
+  top_k: "5"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('חיפוש היברידי RRF החזיר תשובה תקינה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('backends_used');
+          pm.expect(data).to.have.property('hits');
+      });
+    language: text/javascript
+order: 1500

@@ -1,0 +1,12 @@
+$kind: http-request
+description: מוחק משימה מתוזמנת מותאמת (custom_sync_job) מ-scheduler-service.
+url: "{{gateway_url}}/api/v1/scheduler/jobs/custom_sync_job"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('המשימה נמחקה או כבר אינה קיימת', function () {
+          pm.expect([200, 404]).to.include(pm.response.code);
+      });
+    language: text/javascript
+order: 4000

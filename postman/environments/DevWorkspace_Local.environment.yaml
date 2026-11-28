@@ -9,8 +9,17 @@ values:
   - key: kafka_ui_url
     value: http://127.0.0.1:8080
     enabled: true
+  - key: prometheus_url
+    value: http://127.0.0.1:9090
+    enabled: true
+  - key: grafana_url
+    value: http://127.0.0.1:3000
+    enabled: true
   - key: project
     value: devworkspace-ops-crew
+    enabled: true
+  - key: job_id
+    value: drive_rag_sync
     enabled: true
   - key: jwt_token
     value: ""
