@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
 
@@ -171,7 +171,7 @@ async def proxy_api(full_path: str, request: Request) -> Response:
                         "detail": "Rate limit exceeded. Please retry later.",
                         "service": settings.service_name,
                         "path": request.url.path,
-                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "timestamp": datetime.now(UTC).isoformat(),
                     },
                     "detail": "Rate limit exceeded. Please retry later.",
                 },

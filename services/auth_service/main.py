@@ -317,14 +317,14 @@ async def refresh_google_token(
                 detail="No Google refresh_token stored for this user. Re-authenticate via /api/v1/auth/google/login.",
             )
         token_data = await _refresh_google_access_token(user.google_refresh_token)
-        expires_at = datetime.now(timezone.utc) + timedelta(
+        expires_at = datetime.now(UTC) + timedelta(
             seconds=int(token_data.get("expires_in", 3600))
         )
         user.google_access_token = token_data.get("access_token", user.google_access_token)
         if token_data.get("refresh_token"):
             user.google_refresh_token = token_data["refresh_token"]
         user.token_expires_at = expires_at
-        user.updated_at = datetime.now(timezone.utc)
+        user.updated_at = datetime.now(UTC)
         session.commit()
         session.refresh(user)
         saved_path = _save_google_mcp_token_file(
