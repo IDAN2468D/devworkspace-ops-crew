@@ -18,7 +18,8 @@ from services.auth_service.db import UserModel, get_auth_session, init_auth_db
 from shared.auth_utils import decode_jwt_token
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_AUTH_USER_AUTHENTICATED, KafkaEventBus
-from shared.schemas import AuthTokenResponse, UserProfile
+from shared.observability import register_observability
+from shared.schemas import AuthTokenResponse, GoogleTokenRefreshResponse, UserProfile
 
 settings = get_auth_settings()
 event_bus = KafkaEventBus(
@@ -39,6 +40,8 @@ GOOGLE_OAUTH_SCOPES = [
     "https://www.googleapis.com/auth/gmail.compose",
     "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events",
 ]
 
 _oauth_states: set[str] = set()
@@ -60,6 +63,7 @@ app = FastAPI(
     description="Dedicated Authentication & Google OAuth 2.0 Microservice",
     lifespan=lifespan,
 )
+register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 
 
@@ -78,6 +82,7 @@ def _create_jwt(user: UserModel) -> str:
 def _save_google_mcp_token_file(
     token_data: dict[str, Any],
     existing_refresh_token: str | None = None,
+    user_id: str | None = None,
 ) -> Path:
     token_path = Path(settings.google_user_token_path)
     token_path.parent.mkdir(parents=True, exist_ok=True)
@@ -90,8 +95,32 @@ def _save_google_mcp_token_file(
         "token_uri": GOOGLE_TOKEN_URL,
         "scopes": token_data.get("scope", " ".join(GOOGLE_OAUTH_SCOPES)).split(),
     }
-    token_path.write_text(json.dumps(mcp_payload, indent=2), encoding="utf-8")
+    serialized = json.dumps(mcp_payload, indent=2)
+    token_path.write_text(serialized, encoding="utf-8")
+    if user_id:
+        per_user_path = token_path.with_name(f"{token_path.stem}_{user_id}{token_path.suffix}")
+        per_user_path.write_text(serialized, encoding="utf-8")
+        return per_user_path
     return token_path
+
+
+async def _refresh_google_access_token(refresh_token: str) -> dict[str, Any]:
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "client_id": settings.google_client_id,
+                "client_secret": settings.google_client_secret,
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            },
+        )
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Google token refresh failed: {resp.text}",
+            )
+        return resp.json()
 
 
 def _to_user_profile(user: UserModel) -> UserProfile:
@@ -237,7 +266,11 @@ async def google_callback(
 
         session.commit()
         session.refresh(user)
-        _save_google_mcp_token_file(token_data, existing_refresh_token=user.google_refresh_token)
+        _save_google_mcp_token_file(
+            token_data,
+            existing_refresh_token=user.google_refresh_token,
+            user_id=user.user_id,
+        )
         jwt_token = _create_jwt(user)
         profile = _to_user_profile(user)
 
@@ -270,6 +303,41 @@ async def google_callback(
 @app.get("/api/v1/auth/me", response_model=UserProfile)
 def get_me(current_user: UserProfile = Depends(get_current_user)) -> UserProfile:
     return current_user
+
+
+@app.post("/api/v1/auth/google/refresh", response_model=GoogleTokenRefreshResponse)
+async def refresh_google_token(
+    current_user: UserProfile = Depends(get_current_user),
+) -> GoogleTokenRefreshResponse:
+    with get_auth_session() as session:
+        user = session.get(UserModel, current_user.user_id)
+        if not user or not user.google_refresh_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No Google refresh_token stored for this user. Re-authenticate via /api/v1/auth/google/login.",
+            )
+        token_data = await _refresh_google_access_token(user.google_refresh_token)
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            seconds=int(token_data.get("expires_in", 3600))
+        )
+        user.google_access_token = token_data.get("access_token", user.google_access_token)
+        if token_data.get("refresh_token"):
+            user.google_refresh_token = token_data["refresh_token"]
+        user.token_expires_at = expires_at
+        user.updated_at = datetime.now(timezone.utc)
+        session.commit()
+        session.refresh(user)
+        saved_path = _save_google_mcp_token_file(
+            token_data,
+            existing_refresh_token=user.google_refresh_token,
+            user_id=user.user_id,
+        )
+    return GoogleTokenRefreshResponse(
+        refreshed=True,
+        expires_at=expires_at,
+        google_mcp_token_saved=True,
+        user_token_path=str(saved_path),
+    )
 
 
 @app.post("/api/v1/auth/logout")

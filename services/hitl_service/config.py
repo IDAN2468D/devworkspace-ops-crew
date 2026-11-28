@@ -10,6 +10,7 @@ class HITLServiceSettings(BaseSettings):
 
     use_real_mcp: bool = False
     github_personal_access_token: str = ""
+    google_user_token_path: str = "./secrets/google_user_token.json"
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"

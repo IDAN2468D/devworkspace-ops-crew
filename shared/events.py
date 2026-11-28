@@ -14,6 +14,8 @@ TOPIC_HITL_ACTION_REQUESTED = "hitl.action.requested"
 TOPIC_HITL_ACTION_DECIDED = "hitl.action.decided"
 TOPIC_RAG_DOCUMENT_INGESTED = "rag.document.ingested"
 TOPIC_AUTH_USER_AUTHENTICATED = "auth.user.authenticated"
+TOPIC_SCHEDULER_JOB_EXECUTED = "scheduler.job.executed"
+TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
     TOPIC_OPS_RUN_COMPLETED,
@@ -21,27 +23,33 @@ ALL_TOPICS = [
     TOPIC_HITL_ACTION_DECIDED,
     TOPIC_RAG_DOCUMENT_INGESTED,
     TOPIC_AUTH_USER_AUTHENTICATED,
+    TOPIC_SCHEDULER_JOB_EXECUTED,
 ]
 
 EventHandler = Callable[[str, DomainEvent], Awaitable[None]]
 
 
 class KafkaEventBus:
-    """Async Kafka event bus backed by aiokafka with graceful in-memory fallback for local/tests."""
+    """Async Kafka event bus backed by aiokafka with graceful in-memory fallback and DLQ retries."""
 
     def __init__(
         self,
         service_name: str,
         bootstrap_servers: str = "kafka:9092",
         enabled: bool = False,
+        max_retries: int = 3,
+        retry_backoff_seconds: float = 0.01,
     ) -> None:
         self.service_name = service_name
         self.bootstrap_servers = bootstrap_servers
         self.enabled = enabled
+        self.max_retries = max_retries
+        self.retry_backoff_seconds = retry_backoff_seconds
         self._producer: Any = None
         self._consumer: Any = None
         self._consumer_task: asyncio.Task[None] | None = None
         self.published_events: list[tuple[str, DomainEvent]] = []
+        self.dlq_events: list[DomainEvent] = []
         self._local_subscribers: dict[str, list[EventHandler]] = {}
 
     def subscribe_local(self, topics: list[str], handler: EventHandler) -> None:
@@ -91,9 +99,64 @@ class KafkaEventBus:
                 logger.warning("Failed publishing Kafka event to %s: %s", topic, exc)
 
         for handler in self._local_subscribers.get(topic, []):
-            await handler(topic, event)
+            await self._dispatch_with_retry(topic, event, handler)
 
         return event
+
+    async def _dispatch_with_retry(
+        self,
+        topic: str,
+        event: DomainEvent,
+        handler: EventHandler,
+    ) -> None:
+        max_attempts = max(1, self.max_retries)
+        last_exc: Exception | None = None
+        for attempt in range(1, max_attempts + 1):
+            try:
+                await handler(topic, event)
+                return
+            except Exception as exc:
+                last_exc = exc
+                logger.warning(
+                    "Handler failed on topic=%s event_id=%s (attempt %d/%d): %s",
+                    topic,
+                    event.event_id,
+                    attempt,
+                    max_attempts,
+                    exc,
+                )
+                if attempt < max_attempts and self.retry_backoff_seconds > 0:
+                    await asyncio.sleep(self.retry_backoff_seconds * attempt)
+
+        dlq_event = DomainEvent(
+            event_type=TOPIC_DLQ,
+            source_service=self.service_name,
+            payload={
+                "original_topic": topic,
+                "original_event_id": event.event_id,
+                "error": str(last_exc) if last_exc is not None else "Unknown error",
+                "attempts": max_attempts,
+                "original_payload": event.payload,
+            },
+        )
+        self.dlq_events.append(dlq_event)
+        logger.error(
+            "Routed event_id=%s from topic=%s to DLQ (%s) after %d attempts",
+            event.event_id,
+            topic,
+            TOPIC_DLQ,
+            max_attempts,
+        )
+
+        if self._producer is not None:
+            try:
+                await self._producer.send_and_wait(
+                    TOPIC_DLQ,
+                    value=dlq_event.model_dump(mode="json"),
+                    key=event.event_id,
+                )
+            except Exception as exc:
+                logger.warning("Failed publishing DLQ event to %s: %s", TOPIC_DLQ, exc)
 
     async def start_consumer(
         self,
@@ -132,9 +195,10 @@ class KafkaEventBus:
             async for msg in self._consumer:
                 try:
                     event = DomainEvent.model_validate(msg.value)
-                    await handler(msg.topic, event)
                 except Exception as exc:
-                    logger.exception("Error processing Kafka message on %s: %s", msg.topic, exc)
+                    logger.exception("Error deserializing Kafka message on %s: %s", msg.topic, exc)
+                    continue
+                await self._dispatch_with_retry(msg.topic, event, handler)
         except asyncio.CancelledError:
             pass
 

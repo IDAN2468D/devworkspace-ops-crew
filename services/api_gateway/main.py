@@ -1,14 +1,18 @@
 import re
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from services.api_gateway.rate_limit import SlidingWindowRateLimiter
 from shared.auth_utils import decode_jwt_token
 from shared.errors import register_error_handlers
+from shared.observability import CORRELATION_ID_HEADER, get_correlation_id, register_observability
 
 
 class GatewaySettings(BaseSettings):
@@ -20,10 +24,17 @@ class GatewaySettings(BaseSettings):
     rag_service_url: str = "http://rag-service:8003"
     ops_agent_service_url: str = "http://ops-agent-service:8004"
     search_service_url: str = "http://search-service:8005"
+    scheduler_service_url: str = "http://scheduler-service:8006"
 
     jwt_secret_key: str = "dev-insecure-change-in-production"
     jwt_algorithm: str = "HS256"
     auth_required: bool = False
+
+    rate_limit_enabled: bool = True
+    rate_limit_requests: int = 120
+    rate_limit_window_seconds: int = 60
+    redis_enabled: bool = False
+    redis_url: str = "redis://redis:6379/0"
 
 
 @lru_cache
@@ -32,11 +43,17 @@ def get_gateway_settings() -> GatewaySettings:
 
 
 settings = get_gateway_settings()
+rate_limiter = SlidingWindowRateLimiter(
+    limit=settings.rate_limit_requests,
+    window_seconds=settings.rate_limit_window_seconds,
+    redis_url=settings.redis_url,
+    redis_enabled=settings.redis_enabled,
+)
 
 app = FastAPI(
     title="DevWorkspace Ops Crew — API Gateway",
     version="2.0.0",
-    description="Unified Microservices Gateway (Auth, HITL, RAG, Search/Elasticsearch, Ops Agents + Kafka)",
+    description="Unified Microservices Gateway (Auth, HITL, RAG, Search/Elasticsearch, Scheduler, Ops Agents + Kafka)",
 )
 
 
@@ -54,6 +71,7 @@ class NormalizePathMiddleware:
 
 
 app.add_middleware(NormalizePathMiddleware)
+register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 
 ROUTE_MAP: list[tuple[str, str]] = [
@@ -63,6 +81,7 @@ ROUTE_MAP: list[tuple[str, str]] = [
     ("/api/v1/ops", settings.ops_agent_service_url),
     ("/api/v1/mcp", settings.ops_agent_service_url),
     ("/api/v1/search", settings.search_service_url),
+    ("/api/v1/scheduler", settings.scheduler_service_url),
 ]
 
 PUBLIC_PREFIXES = ("/health", "/api/v1/auth/google/login", "/api/v1/auth/google/callback", "/api/v1/auth/logout")
@@ -106,6 +125,7 @@ async def aggregated_health() -> dict[str, Any]:
         "rag-service": settings.rag_service_url,
         "ops-agent-service": settings.ops_agent_service_url,
         "search-service": settings.search_service_url,
+        "scheduler-service": settings.scheduler_service_url,
     }
     async with httpx.AsyncClient(timeout=3.0) as client:
         for name, base_url in targets.items():
@@ -122,8 +142,45 @@ async def aggregated_health() -> dict[str, Any]:
     }
 
 
+def _client_rate_limit_key(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 @app.api_route("/api/v1/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_api(full_path: str, request: Request) -> Response:
+    rate_headers: dict[str, str] = {}
+    if settings.rate_limit_enabled:
+        rl_result = await rate_limiter.check(
+            key=_client_rate_limit_key(request),
+            limit=settings.rate_limit_requests,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
+        rate_headers = {
+            "X-RateLimit-Limit": str(rl_result.limit),
+            "X-RateLimit-Remaining": str(rl_result.remaining),
+        }
+        if not rl_result.allowed:
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={
+                    "error": {
+                        "code": status.HTTP_429_TOO_MANY_REQUESTS,
+                        "detail": "Rate limit exceeded. Please retry later.",
+                        "service": settings.service_name,
+                        "path": request.url.path,
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                    },
+                    "detail": "Rate limit exceeded. Please retry later.",
+                },
+                headers={
+                    "Retry-After": str(rl_result.retry_after),
+                    **rate_headers,
+                },
+            )
+
     _enforce_gateway_security(request)
     upstream_base = _resolve_upstream(request.url.path)
     upstream_url = f"{upstream_base}{request.url.path}"
@@ -133,6 +190,10 @@ async def proxy_api(full_path: str, request: Request) -> Response:
         for k, v in request.headers.items()
         if k.lower() not in {"host", "content-length"}
     }
+    corr_id = get_correlation_id() or request.headers.get(CORRELATION_ID_HEADER)
+    if corr_id:
+        forwarded_headers[CORRELATION_ID_HEADER] = corr_id
+
     body = await request.body()
 
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -154,6 +215,7 @@ async def proxy_api(full_path: str, request: Request) -> Response:
     response_headers = {
         k: v for k, v in upstream_resp.headers.items() if k.lower() not in excluded
     }
+    response_headers.update(rate_headers)
     return Response(
         content=upstream_resp.content,
         status_code=upstream_resp.status_code,

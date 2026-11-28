@@ -15,6 +15,7 @@ from shared.events import (
     TOPIC_HITL_ACTION_REQUESTED,
     KafkaEventBus,
 )
+from shared.observability import register_observability
 from shared.schemas import ActionStatus, ApprovalDecision, EnqueueActionRequest, PendingAction
 
 settings = get_hitl_settings()
@@ -41,6 +42,7 @@ app = FastAPI(
     description="Human-in-the-Loop Approval Gate Microservice with Kafka Events",
     lifespan=lifespan,
 )
+register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 
 

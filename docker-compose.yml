@@ -72,6 +72,36 @@ services:
       timeout: 5s
       retries: 15
 
+  redis:
+    image: redis:7-alpine
+    container_name: devworkspace-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: devworkspace-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: devworkspace-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    depends_on:
+      - prometheus
+
   # ============================================================
   # Microservices
   # ============================================================
@@ -110,8 +140,11 @@ services:
       DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/hitl_db
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      GOOGLE_USER_TOKEN_PATH: /app/secrets/google_user_token.json
     ports:
       - "8002:8002"
+    volumes:
+      - ./secrets:/app/secrets:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -179,6 +212,7 @@ services:
     environment:
       ELASTICSEARCH_ENABLED: "true"
       ELASTICSEARCH_URL: http://elasticsearch:9200
+      RAG_SERVICE_URL: http://rag-service:8003
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
@@ -188,6 +222,29 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+
+  scheduler-service:
+    build:
+      context: .
+      dockerfile: services/scheduler_service/Dockerfile
+    container_name: devworkspace-scheduler-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
+      RAG_SERVICE_URL: http://rag-service:8003
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8006:8006"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      ops-agent-service:
+        condition: service_started
+      rag-service:
+        condition: service_started
 
   api-gateway:
     build:
@@ -203,6 +260,9 @@ services:
       RAG_SERVICE_URL: http://rag-service:8003
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
       SEARCH_SERVICE_URL: http://search-service:8005
+      SCHEDULER_SERVICE_URL: http://scheduler-service:8006
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
@@ -211,6 +271,8 @@ services:
       - rag-service
       - ops-agent-service
       - search-service
+      - scheduler-service
+      - redis
 
 volumes:
   postgres_data:
