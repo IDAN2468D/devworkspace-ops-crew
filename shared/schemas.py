@@ -109,6 +109,50 @@ class ElasticsearchResponse(BaseModel):
     hits: list[SearchHit]
 
 
+class HybridSearchHit(BaseModel):
+    doc_id: str
+    title: str
+    project: str
+    snippet: str
+    rrf_score: float
+    sources: list[str] = Field(default_factory=list)
+
+
+class HybridSearchResponse(BaseModel):
+    query: str
+    total: int
+    backends_used: list[str]
+    hits: list[HybridSearchHit]
+
+
+class GoogleTokenRefreshResponse(BaseModel):
+    refreshed: bool
+    expires_at: datetime
+    google_mcp_token_saved: bool
+    user_token_path: str
+
+
+class ScheduledJob(BaseModel):
+    job_id: str
+    name: str
+    job_type: str
+    interval_minutes: int = Field(ge=1)
+    enabled: bool = True
+    payload: dict[str, Any] = Field(default_factory=dict)
+    last_run_at: datetime | None = None
+    last_status: str | None = None
+    last_result: dict[str, Any] | None = None
+
+
+class CreateScheduledJobRequest(BaseModel):
+    job_id: str = Field(..., min_length=2)
+    name: str = Field(..., min_length=2)
+    job_type: str = Field(..., pattern="^(morning_brief|drive_rag_sync|ops_run)$")
+    interval_minutes: int = Field(default=60, ge=1)
+    enabled: bool = True
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
 class DomainEvent(BaseModel):
     event_id: str = Field(default_factory=lambda: str(uuid4()))
     event_type: str

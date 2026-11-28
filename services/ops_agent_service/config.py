@@ -21,6 +21,7 @@ class OpsAgentSettings(BaseSettings):
     google_user_token_path: str = "./secrets/google_user_token.json"
     mcp_gmail_cmd: str = "npx -y @gongrzhe/server-gmail-autoauth-mcp"
     mcp_drive_cmd: str = "npx -y @modelcontextprotocol/server-gdrive"
+    mcp_calendar_cmd: str = "npx -y @cocal/google-calendar-mcp"
     mcp_github_cmd: str = "npx -y @modelcontextprotocol/server-github"
     github_personal_access_token: str = ""
     github_default_repo: str = "IDAN2468D/mcp-ai-ide-core"

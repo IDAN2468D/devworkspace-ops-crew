@@ -9,6 +9,7 @@ from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_connectors import build_mcp_bundle
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_OPS_RUN_COMPLETED, KafkaEventBus
+from shared.observability import register_observability
 from shared.schemas import OpsRunRequest, OpsRunResponse, PendingAction
 
 settings = get_ops_settings()
@@ -50,6 +51,7 @@ app = FastAPI(
     description="Multi-Agent Crew (Agno + Gemini + Read-Only MCP) Microservice",
     lifespan=lifespan,
 )
+register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 
 

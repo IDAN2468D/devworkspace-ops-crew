@@ -1,4 +1,8 @@
+import base64
+import json
 from collections.abc import Callable
+from email.message import EmailMessage
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -8,21 +12,152 @@ from services.hitl_service.config import get_hitl_settings
 settings = get_hitl_settings()
 
 
+def _load_google_access_token() -> str | None:
+    """Read the saved Google OAuth access_token for live Workspace write execution."""
+    token_path = Path(settings.google_user_token_path)
+    if not token_path.exists():
+        return None
+    try:
+        data = json.loads(token_path.read_text(encoding="utf-8"))
+        token = data.get("access_token")
+        return str(token) if token else None
+    except Exception:
+        return None
+
+
 def _execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
+    to_addr = payload["to"]
+    subject = payload["subject"]
+    body = payload.get("body", "")
+
+    access_token = _load_google_access_token() if settings.use_real_mcp else None
+    if settings.use_real_mcp and access_token:
+        msg = EmailMessage()
+        msg["To"] = to_addr
+        msg["Subject"] = subject
+        msg.set_content(body)
+        raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+        resp = httpx.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            },
+            json={"message": {"raw": raw_message}},
+            timeout=15.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return {
+            "mode": "live",
+            "created_draft": True,
+            "draft_id": data.get("id"),
+            "to": to_addr,
+            "subject": subject,
+        }
+
     return {
-        "mode": "live" if settings.use_real_mcp else "dry_run",
+        "mode": "dry_run",
         "created_draft": True,
-        "to": payload["to"],
-        "subject": payload["subject"],
+        "to": to_addr,
+        "subject": subject,
     }
 
 
 def _execute_drive_move(payload: dict[str, Any]) -> dict[str, Any]:
+    file_id = payload["file_id"]
+    target_folder = payload["target_folder"]
+
+    access_token = _load_google_access_token() if settings.use_real_mcp else None
+    if settings.use_real_mcp and access_token:
+        headers = {"Authorization": f"Bearer {access_token}"}
+        meta_resp = httpx.get(
+            f"https://www.googleapis.com/drive/v3/files/{file_id}",
+            headers=headers,
+            params={"fields": "parents"},
+            timeout=15.0,
+        )
+        meta_resp.raise_for_status()
+        previous_parents = ",".join(meta_resp.json().get("parents", []))
+
+        update_params: dict[str, str] = {
+            "addParents": target_folder,
+            "fields": "id, parents",
+        }
+        if previous_parents:
+            update_params["removeParents"] = previous_parents
+
+        move_resp = httpx.patch(
+            f"https://www.googleapis.com/drive/v3/files/{file_id}",
+            headers=headers,
+            params=update_params,
+            timeout=15.0,
+        )
+        move_resp.raise_for_status()
+        data = move_resp.json()
+        return {
+            "mode": "live",
+            "moved": True,
+            "file_id": data.get("id", file_id),
+            "target_folder": target_folder,
+            "parents": data.get("parents", [target_folder]),
+        }
+
     return {
-        "mode": "live" if settings.use_real_mcp else "dry_run",
+        "mode": "dry_run",
         "moved": True,
-        "file_id": payload["file_id"],
-        "target_folder": payload["target_folder"],
+        "file_id": file_id,
+        "target_folder": target_folder,
+    }
+
+
+def _execute_calendar_event(payload: dict[str, Any]) -> dict[str, Any]:
+    summary = payload["summary"]
+    start_iso = payload["start_iso"]
+    end_iso = payload["end_iso"]
+    attendees = payload.get("attendees") or []
+    description = payload.get("description", "")
+
+    access_token = _load_google_access_token() if settings.use_real_mcp else None
+    if settings.use_real_mcp and access_token:
+        event_body: dict[str, Any] = {
+            "summary": summary,
+            "description": description,
+            "start": {"dateTime": start_iso},
+            "end": {"dateTime": end_iso},
+        }
+        if attendees:
+            event_body["attendees"] = [{"email": email} for email in attendees]
+
+        resp = httpx.post(
+            "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            },
+            json=event_body,
+            timeout=15.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return {
+            "mode": "live",
+            "created_event": True,
+            "event_id": data.get("id"),
+            "html_link": data.get("htmlLink"),
+            "summary": summary,
+            "start_iso": start_iso,
+            "end_iso": end_iso,
+        }
+
+    return {
+        "mode": "dry_run",
+        "created_event": True,
+        "summary": summary,
+        "start_iso": start_iso,
+        "end_iso": end_iso,
+        "attendees": attendees,
     }
 
 
@@ -51,5 +186,6 @@ def _execute_github_issue(payload: dict[str, Any]) -> dict[str, Any]:
 WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "gmail_draft": _execute_gmail_draft,
     "drive_move": _execute_drive_move,
+    "calendar_event_create": _execute_calendar_event,
     "github_issue": _execute_github_issue,
 }

@@ -11,6 +11,7 @@ class SearchServiceSettings(BaseSettings):
     elasticsearch_url: str = "http://elasticsearch:9200"
     specs_index: str = "ops-specs"
     events_index: str = "ops-events"
+    rag_service_url: str = "http://rag-service:8003"
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"

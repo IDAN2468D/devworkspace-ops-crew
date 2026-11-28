@@ -39,6 +39,31 @@ def list_drive_inbox_mock() -> str:
     return json.dumps(mock_files, ensure_ascii=False)
 
 
+def list_upcoming_calendar_events_mock() -> str:
+    """List upcoming Google Calendar events & free slots (local fallback when USE_REAL_MCP=false)."""
+    mock_calendar = {
+        "events": [
+            {
+                "id": "evt_201",
+                "summary": "Daily Standup",
+                "start": "2026-11-29T09:30:00+02:00",
+                "end": "2026-11-29T10:00:00+02:00",
+            },
+            {
+                "id": "evt_202",
+                "summary": "Architecture Review",
+                "start": "2026-11-29T14:00:00+02:00",
+                "end": "2026-11-29T15:00:00+02:00",
+            },
+        ],
+        "free_slots": [
+            {"start": "2026-11-29T11:00:00+02:00", "end": "2026-11-29T12:30:00+02:00"},
+            {"start": "2026-11-29T16:00:00+02:00", "end": "2026-11-29T17:30:00+02:00"},
+        ],
+    }
+    return json.dumps(mock_calendar, ensure_ascii=False)
+
+
 def list_open_github_items_mock(repo: str = "") -> str:
     """List open Pull Requests and Issues in GitHub (local fallback when USE_REAL_MCP=false)."""
     target_repo = repo or settings.github_default_repo
@@ -70,6 +95,16 @@ def search_specs_elasticsearch(query: str, project: str | None = None, size: int
     if project:
         params["project"] = project
     resp = httpx.get(f"{settings.search_service_url}/api/v1/search/specs", params=params, timeout=10.0)
+    resp.raise_for_status()
+    return resp.text
+
+
+def search_hybrid_specs(query: str, project: str | None = None, top_k: int = 5) -> str:
+    """Hybrid search (Elasticsearch BM25 + ChromaDB semantic RRF) via search-service."""
+    params: dict[str, str | int] = {"q": query, "top_k": top_k}
+    if project:
+        params["project"] = project
+    resp = httpx.get(f"{settings.search_service_url}/api/v1/search/hybrid", params=params, timeout=10.0)
     resp.raise_for_status()
     return resp.text
 
@@ -123,6 +158,28 @@ def request_drive_organize(file_id: str, target_folder: str) -> str:
         action_type="drive_move",
         summary=f"העברת קובץ {file_id} לתיקייה '{target_folder}'",
         payload={"file_id": file_id, "target_folder": target_folder},
+    )
+
+
+def request_calendar_event(
+    summary: str,
+    start_iso: str,
+    end_iso: str,
+    attendees: list[str] | None = None,
+    description: str = "",
+) -> str:
+    """Queue creating a Google Calendar event in hitl-service for human approval."""
+    return _enqueue_hitl(
+        agent_name="GoogleCalendarAgent",
+        action_type="calendar_event_create",
+        summary=f"קביעת אירוע ביומן '{summary}' ({start_iso})",
+        payload={
+            "summary": summary,
+            "start_iso": start_iso,
+            "end_iso": end_iso,
+            "attendees": attendees or [],
+            "description": description,
+        },
     )
 
 

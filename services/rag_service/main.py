@@ -7,6 +7,7 @@ from services.rag_service.config import get_rag_settings
 from services.rag_service.store import DriveRAGStore
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_RAG_DOCUMENT_INGESTED, KafkaEventBus
+from shared.observability import register_observability
 from shared.schemas import RAGIngestRequest, RAGSearchResponse
 
 settings = get_rag_settings()
@@ -41,6 +42,7 @@ app = FastAPI(
     description="Semantic Vector Search Microservice (ChromaDB) publishing Kafka ingestion events",
     lifespan=lifespan,
 )
+register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 
 

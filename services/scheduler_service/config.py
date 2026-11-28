@@ -1,0 +1,22 @@
+from functools import lru_cache
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class SchedulerSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    service_name: str = "scheduler-service"
+    ops_agent_service_url: str = "http://ops-agent-service:8004"
+    rag_service_url: str = "http://rag-service:8003"
+
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "kafka:9092"
+
+    scheduler_auto_start: bool = False
+    morning_brief_interval_minutes: int = 1440
+    drive_sync_interval_minutes: int = 60
+
+
+@lru_cache
+def get_scheduler_settings() -> SchedulerSettings:
+    return SchedulerSettings()

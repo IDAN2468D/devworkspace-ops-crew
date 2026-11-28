@@ -11,9 +11,12 @@ from services.ops_agent_service.tools import (
     index_doc_to_rag,
     list_drive_inbox_mock,
     list_open_github_items_mock,
+    list_upcoming_calendar_events_mock,
+    request_calendar_event,
     request_drive_organize,
     request_github_issue,
     request_gmail_draft,
+    search_hybrid_specs,
     search_project_specs_rag,
     search_specs_elasticsearch,
 )
@@ -29,8 +32,19 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
 
     drive_tools: list[Any] = [mcp_bundle.drive] if mcp_bundle.drive else [list_drive_inbox_mock]
     drive_tools.extend(
-        [search_project_specs_rag, search_specs_elasticsearch, index_doc_to_rag, request_drive_organize]
+        [
+            search_hybrid_specs,
+            search_project_specs_rag,
+            search_specs_elasticsearch,
+            index_doc_to_rag,
+            request_drive_organize,
+        ]
     )
+
+    calendar_tools: list[Any] = (
+        [mcp_bundle.calendar] if mcp_bundle.calendar else [list_upcoming_calendar_events_mock]
+    )
+    calendar_tools.append(request_calendar_event)
 
     github_tools: list[Any] = [mcp_bundle.github] if mcp_bundle.github else [list_open_github_items_mock]
     github_tools.append(request_github_issue)
@@ -48,12 +62,23 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
 
     drive_agent = Agent(
         name="DriveLibrarianAgent",
-        role="שולף הקשר ממסמכי SPEC דרך rag-service ו-search-service (Elasticsearch) ומציע סידור קבצים",
+        role="שולף הקשר ממסמכי SPEC דרך חיפוש היברידי (RRF), rag-service ו-search-service ומציע סידור קבצים",
         model=model,
         tools=drive_tools,
         instructions=[
-            "חפש הקשר סמנטי דרך search_project_specs_rag או חיפוש טקסט מלא דרך search_specs_elasticsearch.",
+            "העדף חיפוש היברידי דרך search_hybrid_specs, או השתמש ב-search_project_specs_rag ו-search_specs_elasticsearch.",
             "זהה קבצים בתיקיית Inbox והצע להעבירם דרך request_drive_organize.",
+        ],
+    )
+
+    calendar_agent = Agent(
+        name="GoogleCalendarAgent",
+        role="בודק זמינות ביומן Google Calendar ומפקיד הצעות לזימון פגישות ב-hitl-service",
+        model=model,
+        tools=calendar_tools,
+        instructions=[
+            "בדוק אירועים קרובים וחלונות פנויים ביומן Google Calendar לפני הצעת מועד.",
+            "כאשר זוהתה בקשה לפגישה או ראיון עבודה, הפקד הצעת אירוע דרך request_calendar_event לאישור אנושי.",
         ],
     )
 
@@ -72,10 +97,11 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
         name="OpsSupervisor",
         mode="coordinate",
         model=model,
-        members=[gmail_agent, drive_agent, github_agent],
+        members=[gmail_agent, drive_agent, calendar_agent, github_agent],
         instructions=[
             "אתה המתזמר של DevWorkspace Ops Crew.",
-            "הפעל את סוכני Gmail, Drive ו-GitHub לפי הצורך.",
+            "הפעל את סוכני Gmail, Drive, Google Calendar ו-GitHub לפי הצורך.",
+            "שלב תרחישים חוצי-סוכנים: אם זוהתה הזמנה לראיון ב-Gmail, בדוק זמינות ב-GoogleCalendarAgent ושלוף הכנה מ-DriveLibrarianAgent.",
             "אחד את הממצאים לסיכום קצר בעברית עם 3 פעולות מומלצות להיום.",
             "ציין במפורש אילו פעולות הועברו לתור ה-HITL וממתינות לאישור.",
         ],

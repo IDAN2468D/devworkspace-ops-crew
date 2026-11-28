@@ -11,6 +11,7 @@ settings = get_ops_settings()
 # Strict Read-Only allowlists so agents CANNOT bypass HITL via MCP write tools
 GMAIL_READ_TOOLS = ["search_emails", "read_email", "list_email_labels"]
 DRIVE_READ_TOOLS = ["search", "get_file", "list_files"]
+CALENDAR_READ_TOOLS = ["list-events", "search-events", "get-freebusy", "list-calendars"]
 GITHUB_READ_TOOLS = ["list_issues", "list_pull_requests", "get_pull_request", "list_commits"]
 
 
@@ -18,6 +19,7 @@ GITHUB_READ_TOOLS = ["list_issues", "list_pull_requests", "get_pull_request", "l
 class MCPToolBundle:
     gmail: Any = None
     drive: Any = None
+    calendar: Any = None
     github: Any = None
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack, repr=False)
 
@@ -27,14 +29,16 @@ class MCPToolBundle:
         from agno.tools.mcp import MCPTools
 
         google_token_exists = Path(settings.google_user_token_path).exists()
+        resolved_google_creds = (
+            settings.google_user_token_path
+            if google_token_exists
+            else settings.google_oauth_credentials_path
+        )
         google_env = {
             **os.environ,
-            "GDRIVE_CREDENTIALS_PATH": settings.google_user_token_path
-            if google_token_exists
-            else settings.google_oauth_credentials_path,
-            "GMAIL_CREDENTIALS_PATH": settings.google_user_token_path
-            if google_token_exists
-            else settings.google_oauth_credentials_path,
+            "GDRIVE_CREDENTIALS_PATH": resolved_google_creds,
+            "GMAIL_CREDENTIALS_PATH": resolved_google_creds,
+            "GOOGLE_CALENDAR_MCP_TOKEN_PATH": resolved_google_creds,
             "GOOGLE_OAUTH_CREDENTIALS": settings.google_oauth_credentials_path,
         }
 
@@ -45,6 +49,14 @@ class MCPToolBundle:
         if settings.mcp_drive_cmd:
             self.drive = await self._stack.enter_async_context(
                 MCPTools(command=settings.mcp_drive_cmd, env=google_env, include_tools=DRIVE_READ_TOOLS)
+            )
+        if settings.mcp_calendar_cmd:
+            self.calendar = await self._stack.enter_async_context(
+                MCPTools(
+                    command=settings.mcp_calendar_cmd,
+                    env=google_env,
+                    include_tools=CALENDAR_READ_TOOLS,
+                )
             )
         if settings.mcp_github_cmd and settings.github_personal_access_token:
             github_env = {
