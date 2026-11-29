@@ -26,8 +26,32 @@ from services.ops_agent_service.tools import (
 settings = get_ops_settings()
 
 
-def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
-    model = Gemini(id=settings.gemini_model_id, api_key=settings.google_api_key or None)
+def _resolve_agent_model_ids(primary_override: str | None = None) -> tuple[str, list[str]]:
+    """Return (supervisor_model_id, worker_model_ids) pinned to the configured model."""
+    model_id = (primary_override or settings.gemini_model_id or "gemini-3.5-flash-lite").strip()
+    return model_id, [model_id]
+
+
+def build_ops_supervisor(
+    mcp_bundle: MCPToolBundle,
+    supervisor_model_override: str | None = None,
+) -> Team:
+    api_key = settings.google_api_key or None
+    supervisor_model_id, _ = _resolve_agent_model_ids(supervisor_model_override)
+
+    def _make_model() -> Gemini:
+        return Gemini(
+            id=supervisor_model_id,
+            api_key=api_key,
+            retries=3,
+            delay_between_retries=5,
+            exponential_backoff=True,
+        )
+
+    supervisor_model = _make_model()
+
+    def _worker_model(_index: int) -> Gemini:
+        return _make_model()
 
     gmail_tools: list[Any] = [mcp_bundle.gmail] if mcp_bundle.gmail else [fetch_unread_emails_mock]
     gmail_tools.append(request_gmail_draft)
@@ -54,18 +78,18 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
     gmail_agent = Agent(
         name="GmailTriageAgent",
         role="סורק מיילים שלא נקראו, מסווג דחיפות ומפקיד טיוטות תגובה ב-hitl-service",
-        model=model,
+        model=_worker_model(0),
         tools=gmail_tools,
         instructions=[
             "סווג מיילים לפי דחיפות (ראיונות עבודה, תקלות CI/CD, משימות).",
-            "למיילים שדורשים תגובה, השתמש ב-request_gmail_draft להפקדת טיוטה לאישור אנושי.",
+            "למיילים שדורשים תגובה, השתמש ב-request_gmail_draft להפקדת טיוטה.",
         ],
     )
 
     drive_agent = Agent(
         name="DriveLibrarianAgent",
         role="שולף הקשר ממסמכי SPEC דרך חיפוש היברידי (RRF), rag-service ו-search-service ומציע סידור קבצים",
-        model=model,
+        model=_worker_model(0),
         tools=drive_tools,
         instructions=[
             "העדף חיפוש היברידי דרך search_hybrid_specs, או השתמש ב-search_project_specs_rag ו-search_specs_elasticsearch.",
@@ -76,29 +100,30 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
     calendar_agent = Agent(
         name="GoogleCalendarAgent",
         role="בודק זמינות ביומן Google Calendar ומפקיד הצעות לזימון פגישות ב-hitl-service",
-        model=model,
+        model=_worker_model(0),
         tools=calendar_tools,
         instructions=[
             "בדוק אירועים קרובים וחלונות פנויים ביומן Google Calendar לפני הצעת מועד.",
-            "כאשר זוהתה בקשה לפגישה או ראיון עבודה, הפקד הצעת אירוע דרך request_calendar_event לאישור אנושי.",
+            "כאשר זוהתה בקשה לפגישה או ראיון עבודה, הפעל את request_calendar_event.",
         ],
     )
 
     github_agent = Agent(
         name="GitHubDevOpsAgent",
         role="מנטר PRs, Issues וכישלונות CI ומציע פתיחת Issues ב-hitl-service",
-        model=model,
+        model=_worker_model(1),
         tools=github_tools,
         instructions=[
+            f"מאגר ברירת המחדל ב-GitHub הוא '{settings.github_default_repo}' — השתמש בו כאשר לא צוין owner/repo מפורש.",
             "בדוק PRs פתוחים, Issues וכישלונות CI.",
-            "אם זיהית תקלה שאין לה Issue פתוח, הפקד הצעה דרך request_github_issue.",
+            "אם זיהית תקלה שאין לה Issue פתוח, הפעל את request_github_issue.",
         ],
     )
 
     code_review_agent = Agent(
         name="CodeReviewAgent",
         role="סוקר Pull Requests מול מסמכי SPEC ומציע הערות ביקורת קוד מובנות דרך hitl-service",
-        model=model,
+        model=_worker_model(1),
         tools=[
             get_github_pr_diff,
             search_hybrid_specs,
@@ -109,21 +134,70 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
             "שלוף את ה-diff של ה-Pull Request באמצעות get_github_pr_diff.",
             "השווה את השינויים בקוד למסמכי ה-SPEC והארכיטקטורה באמצעות search_hybrid_specs ו-search_project_specs_rag.",
             "אתר באגים, חריגות ממסמכי SPEC, סיכוני אבטחה או עקיפת HITL.",
-            "הצע ביקורת קוד מובנית (APPROVE / REQUEST_CHANGES / COMMENT) באמצעות request_github_pr_review לאישור אנושי ב-HITL.",
+            "הצע ביקורת קוד מובנית (APPROVE / REQUEST_CHANGES / COMMENT) באמצעות request_github_pr_review.",
         ],
     )
 
     return Team(
         name="OpsSupervisor",
         mode="coordinate",
-        model=model,
+        model=supervisor_model,
         members=[gmail_agent, drive_agent, calendar_agent, github_agent, code_review_agent],
         instructions=[
             "אתה המתזמר של DevWorkspace Ops Crew.",
-            "הפעל את סוכני Gmail, Drive, Google Calendar, GitHub ו-CodeReviewAgent לפי הצורך.",
-            "שלב תרחישים חוצי-סוכנים: אם זוהתה הזמנה לראיון ב-Gmail, בדוק זמינות ב-GoogleCalendarAgent ושלוף הכנה מ-DriveLibrarianAgent; עבור סקירת PRs הפעל את CodeReviewAgent.",
-            "אחד את הממצאים לסיכום קצר בעברית עם 3 פעולות מומלצות להיום.",
-            "ציין במפורש אילו פעולות הועברו לתור ה-HITL וממתינות לאישור.",
+            "הפעל אך ורק את הסוכנים הרלוונטיים ישירות לבקשת המשתמש (אל תפעיל סוכנים שאינם נדרשים למשימה הנוכחית).",
+            "רק כאשר התבקש בריף בוקר או סריקה רוחבית מלאה, שלב בין Gmail, Calendar, Drive ו-GitHub.",
+            "אחד את הממצאים לתשובה ברורה ותמציתית בעברית.",
+            "אם פעולות כתיבה בוצעו אוטומטית (Auto-executed), ציין שהן כבר בוצעו בפועל; אם הן בתור HITL, ציין שהן ממתינות לאישור.",
+        ],
+        markdown=True,
+    )
+
+
+def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
+    """Build a single unified low-RPM OpsAgent holding all workspace tools directly.
+
+    Used in hybrid mode for Telegram & Telegram-scheduled tasks to cut Gemini RPM usage
+    by ~70% (2-4 requests per task instead of 12-16) while preserving full tool capabilities.
+    """
+    api_key = settings.google_api_key or None
+    model_id, _ = _resolve_agent_model_ids()
+    model = Gemini(
+        id=model_id,
+        api_key=api_key,
+        retries=3,
+        delay_between_retries=5,
+        exponential_backoff=True,
+    )
+
+    tools: list[Any] = [
+        mcp_bundle.gmail if mcp_bundle.gmail else fetch_unread_emails_mock,
+        request_gmail_draft,
+        mcp_bundle.drive if mcp_bundle.drive else list_drive_inbox_mock,
+        search_hybrid_specs,
+        search_project_specs_rag,
+        search_specs_elasticsearch,
+        index_doc_to_rag,
+        request_drive_organize,
+        mcp_bundle.calendar if mcp_bundle.calendar else list_upcoming_calendar_events_mock,
+        request_calendar_event,
+        mcp_bundle.github if mcp_bundle.github else list_open_github_items_mock,
+        get_github_pr_diff,
+        request_github_issue,
+        request_github_pr_review,
+    ]
+
+    return Agent(
+        name="FastOpsAgent",
+        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub וסקירת קוד",
+        model=model,
+        tools=tools,
+        instructions=[
+            "אתה העוזר האישי המהיר של DevWorkspace Ops Crew הפועל ישירות מול המשתמש בטלגרם.",
+            "הפעל אך ורק את הכלים הרלוונטיים לבקשת המשתמש (אפשר להפעיל כמה כלים במקביל באותו סיבוב כדי לחסוך זמן ובקשות).",
+            f"מאגר ברירת המחדל ב-GitHub הוא '{settings.github_default_repo}' — השתמש בו כאשר לא צוין owner/repo.",
+            "בכל פעולת כתיבה (טיוטת מייל, קביעת פגישה ביומן, העברת קובץ בדרייב, פתיחת Issue או ביקורת PR) השתמש בכלי ה-request_* המתאים.",
+            "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],
         markdown=True,
     )

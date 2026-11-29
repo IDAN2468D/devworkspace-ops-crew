@@ -282,10 +282,10 @@ curl http://127.0.0.1:8000/health
 
 ---
 
-## 📱 חיבור בוט Telegram אישי (אישור חי מ-`localhost`)
+## 📱 חיבור בוט Telegram אישי (הרצת משימות חיה + תזמון + `Auto-Execute` מ-`localhost`)
 
 > [!TIP]
-> **אין צורך ב-`ngrok` או דומיין ציבורי!** שירות `notification-service` מפעיל אוטומטית **`getUpdates` Long Polling** (`TELEGRAM_POLLING_ENABLED=true`) ברגע ש-`TELEGRAM_BOT_TOKEN` מוגדר, כך שלחיצה על כפתורי **Approve / Reject** בטלגרם מפעילה את `hitl-service` ישירות על המחשב המקומי שלך ומחזירה לך הודעת אישור מיידית.
+> **אין צורך ב-`ngrok` או דומיין ציבורי!** שירות `notification-service` מפעיל אוטומטית **`getUpdates` Long Polling** (`TELEGRAM_POLLING_ENABLED=true`) ברגע ש-`TELEGRAM_BOT_TOKEN` מוגדר. ניתן לשלוח לבוט **כל משימה בשפה חופשית** והוא יפעיל את צוות 5 הסוכנים (`OpsSupervisor`), יבצע פעולות כתיבה אוטומטית עבור הצ'אט המורשה שלך (`TELEGRAM_AUTO_EXECUTE=true`), ויתמוך גם ביצירת משימות מתוזמנות ובכפתורי `Approve / Reject`!
 
 1. **צור בוט חדש בטלגרם:** פתח צ'אט עם `@BotFather`, שלח `/newbot`, וקבל את ה-`TELEGRAM_BOT_TOKEN`.
 2. **שלח הודעת פתיחה לבוט שלך** (למשל `/start`) ושלוף את ה-`chat.id` שלך:
@@ -297,25 +297,23 @@ curl http://127.0.0.1:8000/health
    TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrSTUvwxYZ
    TELEGRAM_CHAT_ID=123456789
    TELEGRAM_POLLING_ENABLED=true
+   TELEGRAM_AUTO_EXECUTE=true
    ```
-4. **בנה והפעל מחדש את `notification-service`:**
+4. **בנה והפעל מחדש את השירותים המעודכנים:**
    ```bash
-   docker compose up -d --build notification-service
+   docker compose up -d --build hitl-service ops-agent-service scheduler-service notification-service
    ```
-5. **אמת שה-Polling פעיל ושלח התראת בדיקה:**
-   ```bash
-   curl http://127.0.0.1:8007/health
-   # Expected: {"status":"ok","telegram_configured":true,"telegram_polling_active":true,...}
-
-   curl -X POST http://127.0.0.1:8000/api/v1/hitl/actions \
-     -H "Content-Type: application/json" \
-     -d '{"agent_name":"CodeReviewAgent","action_type":"github_pr_review","summary":"Approve PR #42 after SPEC check","payload":{"repo":"IDAN2468D/mcp-ai-ide-core","pr_number":42,"event":"APPROVE","body":"LGTM!"}}'
-   ```
-   תקבל מיד הודעה בטלגרם עם כפתורי **✅ Approve** ו-**❌ Reject** — לחיצה עליהם תעדכן את `hitl-service` ותשלח חזרה אישור ביצוע בצ'אט!
+5. **שלח משימות ופקודות ישירות בטלגרם:**
+   - **הודעה חופשית (ביצוע מיידי ואוטומטי):** פשוט כתוב בצ'אט, למשל: *"תבדוק מיילים דחופים ותכין טיוטת תשובה"*, *"מה יש לי ביומן היום?"*, או *"תקבע לי פגישה מחר ב-10:00 עד 10:30 בשם סנכרון צוות"*.
+   - **תזמון משימה קבועה (`/schedule`):**
+     - שעה יומית: `/schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן`
+     - מרווח זמן: `/schedule 60m בדוק מיילים דחופים ותכין טיוטות`
+     - ביטוי Cron מלא: `/schedule 0 9 * * 0-4 סקור PRs פתוחים ב-GitHub`
+   - **ניהול ובקרה מהנייד:** `/jobs` (רשימת תזמונים), `/trigger <job_id>` (הפעלה מיידית), `/deletejob <job_id>` (מחיקה), `/pending` (תור HITL), `/clear` (איפוס זיכרון שיחה), ו-`/help` (מדריך מלא).
 
 ---
 
-## 📮 אוסף Postman (`v2` — 9 תיקיות, 36 בקשות)
+## 📮 אוסף Postman (`v3` — 9 תיקיות, 39 בקשות)
 
 הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id` ו-`job_id`):
 

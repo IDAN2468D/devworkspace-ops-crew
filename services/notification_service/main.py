@@ -1,14 +1,20 @@
 import asyncio
 import hmac
 import logging
+import re
 from contextlib import asynccontextmanager
 from typing import Any
+from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from services.notification_service.channels import NotificationDispatcher, NotificationRecord
+from services.notification_service.channels import (
+    NotificationDispatcher,
+    NotificationRecord,
+    build_telegram_payload,
+)
 from services.notification_service.config import get_notification_settings
 from shared.errors import register_error_handlers
 from shared.events import (
@@ -27,6 +33,11 @@ SUBSCRIBED_TOPICS = [
     TOPIC_OPS_RUN_COMPLETED,
     TOPIC_SCHEDULER_JOB_EXECUTED,
 ]
+
+TELEGRAM_MAX_CHUNK_LEN = 3800
+_CRON_TOKEN_RE = re.compile(r"^[\d\*,/\-]+$")
+_DAILY_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})\s+(.+)$", re.DOTALL)
+_INTERVAL_RE = re.compile(r"^(?:every\s+)?(\d+)\s*([mh]?)\s+(.+)$", re.IGNORECASE | re.DOTALL)
 
 settings = get_notification_settings()
 dispatcher = NotificationDispatcher(settings=settings)
@@ -70,6 +81,87 @@ def _parse_decision_token(data: str) -> tuple[bool, str]:
     return verb_norm == "approve", action_id_norm
 
 
+def parse_telegram_schedule_args(raw_args: str) -> dict[str, Any]:
+    """Parse '/schedule <HH:MM | Nm | Nh | 5-field-cron> <prompt>' into scheduler parameters."""
+    cleaned = raw_args.strip()
+    if not cleaned:
+        raise ValueError(
+            "חסרים פרמטרים. דוגמאות:\n"
+            "• /schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן\n"
+            "• /schedule 60m בדוק מיילים דחופים ותכין טיוטות\n"
+            "• /schedule 0 9 * * 0-4 סקור PRs פתוחים ב-GitHub"
+        )
+
+    # 1) 5-field cron prefix: "<m> <h> <dom> <mon> <dow> <prompt>"
+    cron_parts = cleaned.split(None, 5)
+    if len(cron_parts) == 6 and all(_CRON_TOKEN_RE.match(tok) for tok in cron_parts[:5]):
+        prompt = cron_parts[5].strip()
+        if prompt:
+            return {
+                "cron_expression": " ".join(cron_parts[:5]),
+                "interval_minutes": 60,
+                "prompt": prompt,
+            }
+
+    # 2) Daily HH:MM shorthand: "08:30 <prompt>"
+    daily_match = _DAILY_TIME_RE.match(cleaned)
+    if daily_match:
+        hour = int(daily_match.group(1))
+        minute = int(daily_match.group(2))
+        prompt = daily_match.group(3).strip()
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise ValueError("שעה לא תקינה — יש להזין בפורמט HH:MM (למשל 08:30).")
+        if not prompt:
+            raise ValueError("יש להזין תיאור משימה אחרי השעה.")
+        return {
+            "cron_expression": f"{minute} {hour} * * *",
+            "interval_minutes": 1440,
+            "prompt": prompt,
+        }
+
+    # 3) Interval in minutes/hours: "30m <prompt>", "2h <prompt>", "45 <prompt>"
+    interval_match = _INTERVAL_RE.match(cleaned)
+    if interval_match:
+        amount = int(interval_match.group(1))
+        unit = interval_match.group(2).lower()
+        prompt = interval_match.group(3).strip()
+        minutes = amount * 60 if unit == "h" else amount
+        if minutes < 1:
+            raise ValueError("מרווח הזמן חייב להיות דקה אחת לפחות.")
+        if not prompt:
+            raise ValueError("יש להזין תיאור משימה אחרי מרווח הזמן.")
+        return {
+            "cron_expression": None,
+            "interval_minutes": minutes,
+            "prompt": prompt,
+        }
+
+    raise ValueError(
+        "פורמט תזמון לא זוהה. דוגמאות לשימוש:\n"
+        "• /schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן\n"
+        "• /schedule 60m בדוק מיילים דחופים ותכין טיוטות\n"
+        "• /schedule 2h בדוק PRs חדשים ב-GitHub\n"
+        "• /schedule 0 9 * * 0-4 הכן בריף בוקר לימי עבודה"
+    )
+
+
+def _split_telegram_message(text: str, max_len: int = TELEGRAM_MAX_CHUNK_LEN) -> list[str]:
+    """Split long agent responses on newline boundaries to stay within Telegram's 4096-char limit."""
+    if len(text) <= max_len:
+        return [text]
+    chunks: list[str] = []
+    remaining = text
+    while len(remaining) > max_len:
+        split_idx = remaining.rfind("\n", 0, max_len)
+        if split_idx <= 0:
+            split_idx = max_len
+        chunks.append(remaining[:split_idx].rstrip())
+        remaining = remaining[split_idx:].lstrip("\n")
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
+
 async def _forward_decision_to_hitl(
     action_id: str,
     approve: bool,
@@ -77,7 +169,7 @@ async def _forward_decision_to_hitl(
 ) -> dict[str, Any]:
     url = f"{settings.hitl_service_url.rstrip('/')}/api/v1/hitl/{action_id}/decide"
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(url, json={"approve": approve, "note": note})
     except httpx.HTTPError as exc:
         logger.warning("Failed to contact HITL service for action '%s': %s", action_id, exc)
@@ -123,6 +215,9 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
         return
 
     if topic == TOPIC_OPS_RUN_COMPLETED or event.event_type == TOPIC_OPS_RUN_COMPLETED:
+        if payload.get("source") == "telegram":
+            # Interactive Telegram runs already receive the full response directly in chat
+            return
         summary = str(payload.get("summary") or "Ops run finished")
         pending_count = payload.get("pending_actions_count", 0)
         text = (
@@ -142,11 +237,17 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
         name = str(payload.get("name") or job_id)
         status = str(payload.get("status") or "unknown")
         job_type = str(payload.get("job_type") or "job")
+        result_obj = payload.get("result")
+        extra_summary = ""
+        if isinstance(result_obj, dict) and result_obj.get("supervisor_output"):
+            out_snippet = str(result_obj["supervisor_output"])[:500]
+            extra_summary = f"\n• Output:\n{out_snippet}"
         text = (
             f"*Scheduled Job Executed*\n"
             f"• Job: `{name}` (`{job_id}`)\n"
             f"• Type: `{job_type}`\n"
             f"• Status: `{status}`"
+            f"{extra_summary}"
         )
         await dispatcher.dispatch(
             text=text,
@@ -159,19 +260,386 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
 
 
 _telegram_poll_task: asyncio.Task[None] | None = None
+_telegram_bg_tasks: set[asyncio.Task[Any]] = set()
 
 
 async def _telegram_api_post(method: str, payload: dict[str, Any]) -> None:
-    """Best-effort call to Telegram Bot API (answerCallbackQuery / sendMessage)."""
+    """Best-effort call to Telegram Bot API (answerCallbackQuery / sendMessage / setMyCommands)."""
     if not settings.telegram_bot_token:
         return
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}"
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
     except Exception as exc:
         logger.warning("Telegram API '%s' call failed: %s", method, exc)
+
+
+async def _telegram_send_safe(
+    chat_id: str,
+    text: str,
+    reply_markup: dict[str, Any] | None = None,
+) -> None:
+    """Send plain-text message chunks to Telegram without Markdown entity parse failures."""
+    if not chat_id:
+        return
+    chunks = _split_telegram_message(text)
+    for idx, chunk in enumerate(chunks):
+        msg_payload: dict[str, Any] = {"chat_id": chat_id, "text": chunk}
+        if reply_markup is not None and idx == len(chunks) - 1:
+            msg_payload["reply_markup"] = reply_markup
+        await _telegram_api_post("sendMessage", msg_payload)
+
+
+async def _register_telegram_bot_commands() -> None:
+    """Register bot slash-command menu in Telegram mobile/desktop UI."""
+    commands = [
+        {"command": "help", "description": "מדריך שימוש ופקודות הבוט"},
+        {"command": "task", "description": "הרצת משימה מיידית בביצוע אוטומטי"},
+        {"command": "schedule", "description": "יצירת משימה מתוזמנת (שעה / דקות / Cron)"},
+        {"command": "jobs", "description": "רשימת כל המשימות המתוזמנות"},
+        {"command": "trigger", "description": "הפעלה מיידית של משימה מתוזמנת לפי מזהה"},
+        {"command": "deletejob", "description": "מחיקת משימה מתוזמנת לפי מזהה"},
+        {"command": "pending", "description": "צפייה בפעולות ממתינות בתור HITL"},
+        {"command": "clear", "description": "ניקוי זיכרון השיחה של הצ'אט"},
+    ]
+    await _telegram_api_post("setMyCommands", {"commands": commands})
+
+
+def _is_authorized_telegram_chat(chat_id: str) -> bool:
+    configured = settings.telegram_chat_id.strip()
+    if not configured:
+        return True
+    return chat_id.strip() == configured
+
+
+def _build_help_text() -> str:
+    mode_label = "אוטומטי מלא (Auto-Execute)" if settings.telegram_auto_execute else "אישור בלחיצה (HITL)"
+    return (
+        "🤖 DevWorkspace Ops Crew — בוט משימות חכם\n"
+        f"מצב ביצוע פעולות כתיבה: {mode_label}\n\n"
+        "אפשר פשוט לשלוח כל בקשה בשפה חופשית והסוכנים יבצעו אותה מיד! לדוגמה:\n"
+        "• \"מה יש לי היום ביומן?\"\n"
+        "• \"תבדוק מיילים דחופים ותכין טיוטת תשובה\"\n"
+        "• \"תקבע לי פגישה מחר ב-10:00 עד 10:30 בשם סנכרון צוות\"\n"
+        "• \"תסקור את PR #5 ותפרסם Review\"\n\n"
+        "פקודות זמינות:\n"
+        "• /task <משימה> — הרצה מיידית של משימה\n"
+        "• /schedule <זמן> <משימה> — יצירת משימה מתוזמנת קבועה:\n"
+        "   - שעה יומית: /schedule 08:30 הכן לי בריף בוקר\n"
+        "   - מרווח זמן: /schedule 60m בדוק מיילים דחופים\n"
+        "   - Cron מלא: /schedule 0 9 * * 0-4 סקור PRs פתוחים\n"
+        "• /jobs — צפייה בכל המשימות המתוזמנות\n"
+        "• /trigger <job_id> — הרצה מיידית של משימה מתוזמנת\n"
+        "• /deletejob <job_id> — מחיקת משימה מתוזמנת\n"
+        "• /pending — צפייה בפעולות ממתינות לאישור\n"
+        "• /clear — איפוס זיכרון השיחה מול הסוכנים"
+    )
+
+
+def _format_executed_actions_block(executed_actions: list[dict[str, Any]]) -> str:
+    if not executed_actions:
+        return ""
+    lines = ["\n\n⚡ פעולות שבוצעו אוטומטית:"]
+    for act in executed_actions:
+        action_type = act.get("action_type", "action")
+        summary = act.get("summary", "")
+        action_id = act.get("action_id", "")
+        exec_res = act.get("execution_result") or {}
+        mode = exec_res.get("mode", "")
+        link = exec_res.get("html_link") or exec_res.get("url") or ""
+        mode_suffix = f", מצב: {mode}" if mode else ""
+        line = f"• [{action_type}] {summary} (ID: {action_id}{mode_suffix})"
+        if link:
+            line += f"\n  🔗 {link}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
+    """Execute a free-text or /task request against ops-agent-service and reply in Telegram."""
+    await _telegram_api_post("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+    await _telegram_send_safe(chat_id, "⏳ קיבלתי! מפעיל את צוות הסוכנים ומבצע את המשימה...")
+
+    url = f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/ops/run"
+    req_json = {
+        "prompt": prompt,
+        "session_id": f"telegram:{chat_id}",
+        "auto_approve": settings.telegram_auto_execute,
+        "source": "telegram",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(url, json=req_json)
+            resp.raise_for_status()
+            data = resp.json()
+    except Exception as exc:
+        logger.warning("Telegram ops task failed for chat '%s': %s", chat_id, exc)
+        err_msg = f"⚠️ שגיאה בהרצת המשימה מול ops-agent-service: {exc}"
+        await _telegram_send_safe(chat_id, err_msg)
+        return {
+            "ok": False,
+            "source": "telegram",
+            "type": "task",
+            "chat_id": chat_id,
+            "error": str(exc),
+        }
+
+    supervisor_output = str(data.get("supervisor_output") or "המשימה הושלמה.")
+    executed_actions = data.get("executed_actions") or []
+    reply_text = f"✅ תוצאת המשימה:\n\n{supervisor_output}{_format_executed_actions_block(executed_actions)}"
+    await _telegram_send_safe(chat_id, reply_text)
+    return {
+        "ok": True,
+        "source": "telegram",
+        "type": "task",
+        "chat_id": chat_id,
+        "auto_approve": settings.telegram_auto_execute,
+        "executed_actions_count": len(executed_actions),
+        "supervisor_output": supervisor_output,
+    }
+
+
+async def _handle_schedule_command(chat_id: str, args: str) -> dict[str, Any]:
+    try:
+        parsed = parse_telegram_schedule_args(args)
+    except ValueError as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ {exc}")
+        return {"ok": False, "source": "telegram", "type": "schedule", "error": str(exc)}
+
+    job_id = f"tg_{uuid4().hex[:8]}"
+    prompt = parsed["prompt"]
+    cron_expr = parsed["cron_expression"]
+    interval_minutes = parsed["interval_minutes"]
+    job_payload = {
+        "job_id": job_id,
+        "name": prompt[:60],
+        "job_type": "ops_run",
+        "interval_minutes": interval_minutes,
+        "cron_expression": cron_expr,
+        "enabled": True,
+        "payload": {
+            "prompt": prompt,
+            "auto_approve": settings.telegram_auto_execute,
+            "source": "telegram_scheduler",
+        },
+    }
+    url = f"{settings.scheduler_service_url.rstrip('/')}/api/v1/scheduler/jobs"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(url, json=job_payload)
+            if resp.status_code >= 400:
+                detail = resp.json().get("detail", resp.text)
+                raise RuntimeError(str(detail))
+            created = resp.json()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה ביצירת משימה מתוזמנת: {exc}")
+        return {"ok": False, "source": "telegram", "type": "schedule", "error": str(exc)}
+
+    schedule_desc = f"Cron: {cron_expr} (UTC)" if cron_expr else f"כל {interval_minutes} דקות"
+    msg = (
+        "⏰ המשימה המתוזמנת נוצרה בהצלחה!\n"
+        f"• מזהה: {created.get('job_id', job_id)}\n"
+        f"• תזמון: {schedule_desc}\n"
+        f"• משימה: {prompt}\n\n"
+        f"להפעלה מיידית שלח: /trigger {job_id}\n"
+        f"למחיקה שלח: /deletejob {job_id}"
+    )
+    await _telegram_send_safe(chat_id, msg)
+    return {"ok": True, "source": "telegram", "type": "schedule", "job_id": job_id, "job": created}
+
+
+async def _handle_jobs_command(chat_id: str) -> dict[str, Any]:
+    url = f"{settings.scheduler_service_url.rstrip('/')}/api/v1/scheduler/jobs"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            jobs = resp.json()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה בשליפת משימות מתוזמנות: {exc}")
+        return {"ok": False, "source": "telegram", "type": "jobs", "error": str(exc)}
+
+    if not jobs:
+        await _telegram_send_safe(chat_id, "📭 אין כרגע משימות מתוזמנות פעילות.")
+        return {"ok": True, "source": "telegram", "type": "jobs", "count": 0}
+
+    lines = [f"⏰ משימות מתוזמנות ({len(jobs)}):"]
+    for job in jobs:
+        jid = job.get("job_id", "")
+        name = job.get("name", jid)
+        cron = job.get("cron_expression")
+        sched = f"Cron: {cron}" if cron else f"כל {job.get('interval_minutes')} דק'"
+        status = job.get("last_status") or "טרם רץ"
+        lines.append(f"• {jid} — {name}\n  תזמון: {sched} | סטטוס אחרון: {status}")
+    await _telegram_send_safe(chat_id, "\n".join(lines))
+    return {"ok": True, "source": "telegram", "type": "jobs", "count": len(jobs)}
+
+
+async def _handle_trigger_command(chat_id: str, job_id: str) -> dict[str, Any]:
+    target = job_id.strip()
+    if not target:
+        await _telegram_send_safe(chat_id, "⚠️ שימוש: /trigger <job_id> (למשל /trigger morning_brief)")
+        return {"ok": False, "source": "telegram", "type": "trigger", "error": "missing_job_id"}
+
+    await _telegram_send_safe(chat_id, f"⏳ מפעיל כעת את המשימה המתוזמנת '{target}'...")
+    url = f"{settings.scheduler_service_url.rstrip('/')}/api/v1/scheduler/jobs/{target}/trigger"
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(url)
+            if resp.status_code == 404:
+                await _telegram_send_safe(chat_id, f"⚠️ משימה '{target}' לא נמצאה. שלח /jobs לרשימה.")
+                return {"ok": False, "source": "telegram", "type": "trigger", "error": "not_found"}
+            resp.raise_for_status()
+            result = resp.json()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה בהפעלת '{target}': {exc}")
+        return {"ok": False, "source": "telegram", "type": "trigger", "error": str(exc)}
+
+    last_status = result.get("last_status", "unknown")
+    last_res = result.get("last_result") or {}
+    out = last_res.get("supervisor_output") or ""
+    msg = f"✅ משימה '{target}' הסתיימה בסטטוס: {last_status}"
+    if out:
+        msg += f"\n\n{out}"
+    await _telegram_send_safe(chat_id, msg)
+    return {"ok": True, "source": "telegram", "type": "trigger", "job_id": target, "status": last_status}
+
+
+async def _handle_delete_job_command(chat_id: str, job_id: str) -> dict[str, Any]:
+    target = job_id.strip()
+    if not target:
+        await _telegram_send_safe(chat_id, "⚠️ שימוש: /deletejob <job_id>")
+        return {"ok": False, "source": "telegram", "type": "deletejob", "error": "missing_job_id"}
+
+    url = f"{settings.scheduler_service_url.rstrip('/')}/api/v1/scheduler/jobs/{target}"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.delete(url)
+            if resp.status_code == 404:
+                await _telegram_send_safe(chat_id, f"⚠️ משימה '{target}' לא נמצאה.")
+                return {"ok": False, "source": "telegram", "type": "deletejob", "error": "not_found"}
+            resp.raise_for_status()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה במחיקת '{target}': {exc}")
+        return {"ok": False, "source": "telegram", "type": "deletejob", "error": str(exc)}
+
+    await _telegram_send_safe(chat_id, f"🗑️ המשימה המתוזמנת '{target}' נמחקה בהצלחה.")
+    return {"ok": True, "source": "telegram", "type": "deletejob", "job_id": target}
+
+
+async def _handle_pending_command(chat_id: str) -> dict[str, Any]:
+    url = f"{settings.hitl_service_url.rstrip('/')}/api/v1/hitl/pending"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            pending = resp.json()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה בשליפת תור HITL: {exc}")
+        return {"ok": False, "source": "telegram", "type": "pending", "error": str(exc)}
+
+    if not pending:
+        await _telegram_send_safe(chat_id, "✅ אין כרגע פעולות הממתינות לאישור בתור ה-HITL.")
+        return {"ok": True, "source": "telegram", "type": "pending", "count": 0}
+
+    for act in pending[:10]:
+        action_id = str(act.get("action_id") or "")
+        text = (
+            f"🛡️ פעולה ממתינה לאישור\n"
+            f"• מזהה: {action_id}\n"
+            f"• סוכן: {act.get('agent_name')}\n"
+            f"• סוג: {act.get('action_type')}\n"
+            f"• תקציר: {act.get('summary')}"
+        )
+        kb = build_telegram_payload(chat_id=chat_id, text=text, action_id=action_id).get("reply_markup")
+        await _telegram_send_safe(chat_id, text, reply_markup=kb)
+    return {"ok": True, "source": "telegram", "type": "pending", "count": len(pending)}
+
+
+async def _handle_clear_session_command(chat_id: str) -> dict[str, Any]:
+    url = f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/ops/sessions/telegram:{chat_id}"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.delete(url)
+            resp.raise_for_status()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה בניקוי זיכרון השיחה: {exc}")
+        return {"ok": False, "source": "telegram", "type": "clear", "error": str(exc)}
+
+    await _telegram_send_safe(chat_id, "🧹 זיכרון השיחה של הצ'אט מול הסוכנים אופס בהצלחה.")
+    return {"ok": True, "source": "telegram", "type": "clear", "chat_id": chat_id}
+
+
+async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
+    """Process an incoming Telegram text message or slash command."""
+    if (message.get("from") or {}).get("is_bot") is True:
+        return {"ok": True, "source": "telegram", "type": "ignored_bot"}
+
+    chat_id = str((message.get("chat") or {}).get("id") or "")
+    text = str(message.get("text") or "").strip()
+    if not chat_id or not text:
+        return {"ok": True, "source": "telegram", "type": "ignored_empty"}
+
+    if not _is_authorized_telegram_chat(chat_id):
+        logger.warning("Rejected unauthorized Telegram message from chat_id='%s'", chat_id)
+        await _telegram_send_safe(
+            chat_id,
+            "⛔ צ'אט זה אינו מורשה להפעיל משימות ב-DevWorkspace Ops Crew.",
+        )
+        return {
+            "ok": False,
+            "source": "telegram",
+            "type": "unauthorized",
+            "authorized": False,
+            "chat_id": chat_id,
+        }
+
+    if text.startswith("/"):
+        cmd_token, _, rest = text.partition(" ")
+        cmd = cmd_token.split("@", 1)[0].lower()
+        args = rest.strip()
+
+        if cmd in ("/start", "/help"):
+            await _telegram_send_safe(chat_id, _build_help_text())
+            return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
+
+        if cmd in ("/task", "/run"):
+            if not args:
+                await _telegram_send_safe(
+                    chat_id,
+                    "✍️ שלח משימה אחרי הפקודה (למשל: /task בדוק מיילים דחופים) — או פשוט כתוב הודעה רגילה בצ'אט!",
+                )
+                return {"ok": False, "source": "telegram", "type": "task", "error": "empty_prompt"}
+            return await _run_telegram_ops_task(chat_id, args)
+
+        if cmd == "/schedule":
+            return await _handle_schedule_command(chat_id, args)
+
+        if cmd == "/jobs":
+            return await _handle_jobs_command(chat_id)
+
+        if cmd == "/trigger":
+            return await _handle_trigger_command(chat_id, args)
+
+        if cmd in ("/deletejob", "/unschedule"):
+            return await _handle_delete_job_command(chat_id, args)
+
+        if cmd == "/pending":
+            return await _handle_pending_command(chat_id)
+
+        if cmd == "/clear":
+            return await _handle_clear_session_command(chat_id)
+
+        await _telegram_send_safe(
+            chat_id,
+            f"❓ פקודה לא מוכרת '{cmd}'. שלח /help לרשימת הפקודות, או כתוב הודעה חופשית לביצוע משימה.",
+        )
+        return {"ok": False, "source": "telegram", "type": "unknown_command", "command": cmd}
+
+    # Any regular free-text message runs OpsSupervisor immediately!
+    return await _run_telegram_ops_task(chat_id, text)
 
 
 async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> dict[str, Any]:
@@ -227,16 +695,23 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
     return result
 
 
+def _spawn_bg_task(coro: Any) -> None:
+    task = asyncio.create_task(coro)
+    _telegram_bg_tasks.add(task)
+    task.add_done_callback(_telegram_bg_tasks.discard)
+
+
 async def _telegram_poll_loop() -> None:
-    """Long-poll Telegram getUpdates for callback_query button clicks on localhost."""
+    """Long-poll Telegram getUpdates for interactive task messages and HITL button clicks."""
     offset: int | None = None
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/getUpdates"
     logger.info("Telegram getUpdates long-polling started for %s", settings.service_name)
+    await _register_telegram_bot_commands()
     try:
         while True:
             req_payload: dict[str, Any] = {
                 "timeout": 15,
-                "allowed_updates": ["callback_query"],
+                "allowed_updates": ["message", "callback_query"],
             }
             if offset is not None:
                 req_payload["offset"] = offset
@@ -254,6 +729,10 @@ async def _telegram_poll_loop() -> None:
                         cb_data = str(cb.get("data") or "")
                         if cb_data.startswith(("approve:", "reject:")):
                             await _process_telegram_callback_query(cb)
+                        continue
+                    msg = update.get("message")
+                    if isinstance(msg, dict):
+                        _spawn_bg_task(_process_telegram_message(msg))
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -283,13 +762,18 @@ async def lifespan(_: FastAPI):
             except asyncio.CancelledError:
                 pass
             _telegram_poll_task = None
+        for bg in list(_telegram_bg_tasks):
+            bg.cancel()
+        if _telegram_bg_tasks:
+            await asyncio.gather(*_telegram_bg_tasks, return_exceptions=True)
+            _telegram_bg_tasks.clear()
         await event_bus.stop()
 
 
 app = FastAPI(
     title="DevWorkspace Notification Service",
     version="2.0.0",
-    description="Kafka alert dispatcher and Telegram/Slack mobile HITL approval callbacks",
+    description="Kafka alert dispatcher, interactive Telegram task runner, and Telegram/Slack mobile HITL callbacks",
     lifespan=lifespan,
 )
 register_error_handlers(app, settings.service_name)
@@ -304,6 +788,7 @@ def health() -> dict[str, Any]:
         "kafka_enabled": settings.kafka_enabled,
         "telegram_configured": dispatcher.telegram_configured,
         "telegram_polling_active": _telegram_poll_task is not None and not _telegram_poll_task.done(),
+        "telegram_auto_execute": settings.telegram_auto_execute,
         "slack_configured": dispatcher.slack_configured,
         "history_count": len(dispatcher.history),
     }
@@ -352,24 +837,31 @@ async def telegram_callback(
             raise HTTPException(status_code=403, detail="Invalid Telegram webhook secret token")
 
     callback_query = update.get("callback_query")
-    if not isinstance(callback_query, dict):
-        raise HTTPException(status_code=400, detail="Missing 'callback_query' object in update")
+    if isinstance(callback_query, dict):
+        raw_data = str(callback_query.get("data") or "")
+        approve, action_id = _parse_decision_token(raw_data)
 
-    raw_data = str(callback_query.get("data") or "")
-    approve, action_id = _parse_decision_token(raw_data)
+        hitl_response = await _forward_decision_to_hitl(
+            action_id=action_id,
+            approve=approve,
+            note="Decided via Telegram",
+        )
+        return {
+            "ok": True,
+            "source": "telegram",
+            "action_id": action_id,
+            "approved": approve,
+            "hitl_response": hitl_response,
+        }
 
-    hitl_response = await _forward_decision_to_hitl(
-        action_id=action_id,
-        approve=approve,
-        note="Decided via Telegram",
+    message = update.get("message")
+    if isinstance(message, dict):
+        return await _process_telegram_message(message)
+
+    raise HTTPException(
+        status_code=400,
+        detail="Missing 'callback_query' or 'message' object in update",
     )
-    return {
-        "ok": True,
-        "source": "telegram",
-        "action_id": action_id,
-        "approved": approve,
-        "hitl_response": hitl_response,
-    }
 
 
 @app.post("/api/v1/notifications/slack/interactive")

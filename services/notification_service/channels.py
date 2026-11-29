@@ -147,6 +147,9 @@ class NotificationDispatcher:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, json=payload)
+                if resp.status_code == 400 and payload.get("parse_mode"):
+                    fallback_payload = {k: v for k, v in payload.items() if k != "parse_mode"}
+                    resp = await client.post(url, json=fallback_payload)
                 resp.raise_for_status()
             record = NotificationRecord(
                 channel="telegram",

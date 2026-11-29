@@ -39,6 +39,8 @@ class EnqueueActionRequest(BaseModel):
     action_type: str
     summary: str
     payload: dict[str, Any]
+    auto_approve: bool = False
+    decision_note: str | None = None
 
 
 class PendingAction(BaseModel):
@@ -62,11 +64,17 @@ class OpsRunRequest(BaseModel):
         description="הנחיה ל-Ops Supervisor",
     )
     session_id: str = Field(default="default", description="מזהה שיחה לזיכרון רציף")
+    auto_approve: bool = Field(
+        default=False,
+        description="אישור וביצוע אוטומטי מיידי של פעולות כתיבה שנוצרו בריצה זו",
+    )
+    source: str = Field(default="api", description="מקור ההרצה (api / telegram / scheduler / webhook)")
 
 
 class OpsRunResponse(BaseModel):
     supervisor_output: str
     pending_actions: list[PendingAction]
+    executed_actions: list[PendingAction] = Field(default_factory=list)
 
 
 class ApprovalDecision(BaseModel):

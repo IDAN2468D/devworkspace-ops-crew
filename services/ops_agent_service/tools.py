@@ -1,10 +1,59 @@
 import json
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any
 
 import httpx
 
 from services.ops_agent_service.config import get_ops_settings
 
 settings = get_ops_settings()
+
+_auto_approve_var: ContextVar[bool] = ContextVar("_auto_approve_var", default=False)
+_decision_note_var: ContextVar[str | None] = ContextVar("_decision_note_var", default=None)
+_executed_collector_var: ContextVar[list[dict[str, Any]] | None] = ContextVar(
+    "_executed_collector_var",
+    default=None,
+)
+_thread_fallback_lock = threading.Lock()
+_active_auto_approve_stack: list[tuple[str | None, list[dict[str, Any]]]] = []
+
+
+@contextmanager
+def hitl_execution_scope(
+    auto_approve: bool = False,
+    decision_note: str | None = None,
+) -> Iterator[list[dict[str, Any]]]:
+    """Scope HITL auto-execution and collect executed actions across async tasks and worker threads."""
+    collector: list[dict[str, Any]] = []
+    tok_auto = _auto_approve_var.set(auto_approve)
+    tok_note = _decision_note_var.set(decision_note)
+    tok_coll = _executed_collector_var.set(collector)
+    if auto_approve:
+        with _thread_fallback_lock:
+            _active_auto_approve_stack.append((decision_note, collector))
+    try:
+        yield collector
+    finally:
+        if auto_approve:
+            with _thread_fallback_lock:
+                if _active_auto_approve_stack:
+                    _active_auto_approve_stack.pop()
+        _executed_collector_var.reset(tok_coll)
+        _decision_note_var.reset(tok_note)
+        _auto_approve_var.reset(tok_auto)
+
+
+def _current_auto_approve_context() -> tuple[bool, str | None, list[dict[str, Any]] | None]:
+    if _auto_approve_var.get():
+        return True, _decision_note_var.get(), _executed_collector_var.get()
+    with _thread_fallback_lock:
+        if _active_auto_approve_stack:
+            note, collector = _active_auto_approve_stack[-1]
+            return True, note, collector
+    return False, None, None
 
 
 # ============================================================
@@ -159,18 +208,34 @@ def index_doc_to_rag(doc_id: str, title: str, content: str, project: str = "gene
 # ============================================================
 
 def _enqueue_hitl(agent_name: str, action_type: str, summary: str, payload: dict) -> str:
+    auto_approve, decision_note, collector = _current_auto_approve_context()
+    req_body: dict[str, Any] = {
+        "agent_name": agent_name,
+        "action_type": action_type,
+        "summary": summary,
+        "payload": payload,
+    }
+    if auto_approve:
+        req_body["auto_approve"] = True
+        if decision_note:
+            req_body["decision_note"] = decision_note
+
     resp = httpx.post(
         f"{settings.hitl_service_url}/api/v1/hitl/enqueue",
-        json={
-            "agent_name": agent_name,
-            "action_type": action_type,
-            "summary": summary,
-            "payload": payload,
-        },
-        timeout=10.0,
+        json=req_body,
+        timeout=20.0 if auto_approve else 10.0,
     )
     resp.raise_for_status()
-    action_id = resp.json()["action_id"]
+    data = resp.json()
+    action_id = data["action_id"]
+    if auto_approve and data.get("status") == "executed":
+        if collector is not None:
+            collector.append(data)
+        exec_res = json.dumps(data.get("execution_result") or {}, ensure_ascii=False)
+        return (
+            f"Auto-executed immediately via hitl-service "
+            f"(action_id={action_id}, status=executed, result={exec_res})."
+        )
     return f"Queued for HITL approval via hitl-service (action_id={action_id})."
 
 
@@ -218,11 +283,12 @@ def request_calendar_event(
 
 def request_github_issue(repo: str, title: str, body: str) -> str:
     """Queue opening a GitHub Issue in hitl-service for human approval."""
+    target_repo = repo if (repo and "/" in repo) else settings.github_default_repo
     return _enqueue_hitl(
         agent_name="GitHubDevOpsAgent",
         action_type="github_issue",
-        summary=f"פתיחת Issue חדש ב-{repo}: '{title}'",
-        payload={"repo": repo, "title": title, "body": body},
+        summary=f"פתיחת Issue חדש ב-{target_repo}: '{title}'",
+        payload={"repo": target_repo, "title": title, "body": body},
     )
 
 

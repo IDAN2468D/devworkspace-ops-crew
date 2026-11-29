@@ -401,3 +401,39 @@ def test_hitl_service_executes_github_pr_review_and_streams_to_ops_memory(
     assert prefs[0]["action_type"] == "github_pr_review"
     assert prefs[0]["status"] == "executed"
     assert prefs[0]["note"] == "ביקורת מדויקת ומועילה"
+
+
+def test_model_pinning_and_429_rate_limit_graceful_recovery(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(ops_agents.settings, "gemini_model_id", "gemini-3.5-flash-lite")
+    sup_model, workers = ops_agents._resolve_agent_model_ids()
+    assert sup_model == "gemini-3.5-flash-lite"
+    assert workers == ["gemini-3.5-flash-lite"]
+
+    team = ops_agents.build_ops_supervisor(MCPToolBundle())
+    assert team.model.id == "gemini-3.5-flash-lite"
+    assert team.model.retries == 3
+    assert all(m.model.id == "gemini-3.5-flash-lite" for m in team.members)
+
+    fast_agent = ops_agents.build_fast_ops_agent(MCPToolBundle())
+    assert fast_agent.name == "FastOpsAgent"
+    assert fast_agent.model.id == "gemini-3.5-flash-lite"
+    assert len(fast_agent.tools or []) >= 12
+
+    # Memory store filters out any historical RESOURCE_EXHAUSTED error turn
+    store = ConversationMemoryStore(enabled=False)
+    store.append_turn("tg-1", "user", "בדוק מיילים")
+    store.append_turn("tg-1", "assistant", '{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}')
+    ctx = store.build_context_block("tg-1")
+    assert "RESOURCE_EXHAUSTED" not in ctx
+    assert "בדוק מיילים" in ctx
+
+    # GitHub issue tool normalizes bare service name to owner/repo default
+    captured_repo: dict[str, Any] = {}
+
+    def fake_post(url: str, json: dict[str, Any], timeout: float):
+        captured_repo["repo"] = json["payload"]["repo"]
+        return httpx.Response(200, json={"action_id": "iss-1"}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(ops_tools.httpx, "post", fake_post)
+    ops_tools.request_github_issue(repo="hitl-service", title="CI failed", body="Fix test")
+    assert "/" in captured_repo["repo"]

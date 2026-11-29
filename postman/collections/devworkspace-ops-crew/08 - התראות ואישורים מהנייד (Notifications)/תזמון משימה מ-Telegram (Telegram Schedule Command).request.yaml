@@ -1,0 +1,28 @@
+$kind: http-request
+description: מדמה שליחת פקודת /schedule ב-Telegram ליצירת משימת Cron קבועה ב-scheduler-service עם ביצוע אוטומטי.
+url: "{{gateway_url}}/api/v1/notifications/telegram/callback"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "update_id": 100003,
+      "message": {
+        "chat": {
+          "id": 123456
+        },
+        "text": "/schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן"
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('פקודת /schedule מ-Telegram טופלה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('source', 'telegram');
+      });
+    language: text/javascript
+order: 6000

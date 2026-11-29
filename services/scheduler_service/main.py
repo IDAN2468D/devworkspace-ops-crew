@@ -284,15 +284,19 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
     run_status: str
     run_result: dict[str, Any]
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=90.0) as client:
             if job.job_type in ("morning_brief", "ops_run"):
                 prompt = str(
                     job.payload.get("prompt")
                     or "הכן לי בריף בוקר מהמיילים, הדרייב ו-GitHub, והצע פעולות נדרשות."
                 )
+                ops_payload: dict[str, Any] = {"prompt": prompt}
+                if job.payload.get("auto_approve"):
+                    ops_payload["auto_approve"] = True
+                    ops_payload["source"] = str(job.payload.get("source") or "scheduler")
                 resp = await client.post(
                     f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/ops/run",
-                    json={"prompt": prompt},
+                    json=ops_payload,
                 )
                 resp.raise_for_status()
                 raw_result = resp.json()
