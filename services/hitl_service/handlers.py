@@ -1,28 +1,19 @@
 import base64
-import json
 from collections.abc import Callable
 from email.message import EmailMessage
-from pathlib import Path
 from typing import Any
 
 import httpx
 
 from services.hitl_service.config import get_hitl_settings
+from shared.google_auth import load_google_access_token, refresh_google_access_token
 
 settings = get_hitl_settings()
 
 
 def _load_google_access_token() -> str | None:
     """Read the saved Google OAuth access_token for live Workspace write execution."""
-    token_path = Path(settings.google_user_token_path)
-    if not token_path.exists():
-        return None
-    try:
-        data = json.loads(token_path.read_text(encoding="utf-8"))
-        token = data.get("access_token")
-        return str(token) if token else None
-    except Exception:
-        return None
+    return load_google_access_token(settings.google_user_token_path)
 
 
 def _execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
@@ -47,6 +38,18 @@ def _execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
             json={"message": {"raw": raw_message}},
             timeout=15.0,
         )
+        if resp.status_code == 401:
+            refreshed = refresh_google_access_token(settings.google_user_token_path)
+            if refreshed:
+                resp = httpx.post(
+                    "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+                    headers={
+                        "Authorization": f"Bearer {refreshed}",
+                        "Content-Type": "application/json",
+                    },
+                    json={"message": {"raw": raw_message}},
+                    timeout=15.0,
+                )
         resp.raise_for_status()
         data = resp.json()
         return {
@@ -78,6 +81,16 @@ def _execute_drive_move(payload: dict[str, Any]) -> dict[str, Any]:
             params={"fields": "parents"},
             timeout=15.0,
         )
+        if meta_resp.status_code == 401:
+            refreshed = refresh_google_access_token(settings.google_user_token_path)
+            if refreshed:
+                headers = {"Authorization": f"Bearer {refreshed}"}
+                meta_resp = httpx.get(
+                    f"https://www.googleapis.com/drive/v3/files/{file_id}",
+                    headers=headers,
+                    params={"fields": "parents"},
+                    timeout=15.0,
+                )
         meta_resp.raise_for_status()
         previous_parents = ",".join(meta_resp.json().get("parents", []))
 
@@ -139,6 +152,18 @@ def _execute_calendar_event(payload: dict[str, Any]) -> dict[str, Any]:
             json=event_body,
             timeout=15.0,
         )
+        if resp.status_code == 401:
+            refreshed = refresh_google_access_token(settings.google_user_token_path)
+            if refreshed:
+                resp = httpx.post(
+                    "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+                    headers={
+                        "Authorization": f"Bearer {refreshed}",
+                        "Content-Type": "application/json",
+                    },
+                    json=event_body,
+                    timeout=15.0,
+                )
         resp.raise_for_status()
         data = resp.json()
         return {

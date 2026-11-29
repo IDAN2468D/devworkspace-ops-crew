@@ -3,11 +3,13 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
 from services.ops_agent_service.config import get_ops_settings
+from shared.google_auth import google_api_request
 
 settings = get_ops_settings()
 
@@ -61,7 +63,48 @@ def _current_auto_approve_context() -> tuple[bool, str | None, list[dict[str, An
 # ============================================================
 
 def fetch_unread_emails_mock(limit: int = 5) -> str:
-    """Fetch recent unread Gmail messages (local fallback when USE_REAL_MCP=false)."""
+    """Fetch recent unread Gmail messages (live Gmail API when USE_REAL_MCP=true, else local mock)."""
+    if settings.use_real_mcp:
+        try:
+            list_resp = google_api_request(
+                "GET",
+                "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+                settings.google_user_token_path,
+                params={"q": "is:unread", "maxResults": max(1, min(limit, 10))},
+            )
+            if list_resp is not None and list_resp.status_code == 200:
+                messages = list_resp.json().get("messages") or []
+                items: list[dict[str, Any]] = []
+                for msg in messages[:limit]:
+                    msg_id = msg.get("id")
+                    if not msg_id:
+                        continue
+                    detail_resp = google_api_request(
+                        "GET",
+                        f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{msg_id}",
+                        settings.google_user_token_path,
+                        params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]},
+                    )
+                    if detail_resp is not None and detail_resp.status_code == 200:
+                        d = detail_resp.json()
+                        hdrs = {
+                            h["name"].lower(): h["value"]
+                            for h in (d.get("payload") or {}).get("headers", [])
+                            if "name" in h and "value" in h
+                        }
+                        items.append(
+                            {
+                                "id": msg_id,
+                                "from": hdrs.get("from", ""),
+                                "subject": hdrs.get("subject", "(No Subject)"),
+                                "date": hdrs.get("date", ""),
+                                "snippet": d.get("snippet", ""),
+                            }
+                        )
+                return json.dumps({"mode": "live", "unread_emails": items}, ensure_ascii=False)
+        except Exception:
+            pass
+
     mock_emails = [
         {
             "id": "msg_101",
@@ -80,7 +123,26 @@ def fetch_unread_emails_mock(limit: int = 5) -> str:
 
 
 def list_drive_inbox_mock() -> str:
-    """List recent files in Google Drive Inbox (local fallback when USE_REAL_MCP=false)."""
+    """List recent files in Google Drive (live Drive API when USE_REAL_MCP=true, else local mock)."""
+    if settings.use_real_mcp:
+        try:
+            resp = google_api_request(
+                "GET",
+                "https://www.googleapis.com/drive/v3/files",
+                settings.google_user_token_path,
+                params={
+                    "pageSize": 10,
+                    "q": "trashed = false",
+                    "orderBy": "modifiedTime desc",
+                    "fields": "files(id,name,mimeType,modifiedTime)",
+                },
+            )
+            if resp is not None and resp.status_code == 200:
+                files = resp.json().get("files") or []
+                return json.dumps({"mode": "live", "files": files}, ensure_ascii=False)
+        except Exception:
+            pass
+
     mock_files = [
         {"file_id": "drv_spec_001", "name": "DevWorkspace_SPEC_v1.md", "folder": "Inbox"},
         {"file_id": "drv_notes_003", "name": "Interview_Prep_Notes.gdoc", "folder": "Inbox"},
@@ -89,7 +151,39 @@ def list_drive_inbox_mock() -> str:
 
 
 def list_upcoming_calendar_events_mock() -> str:
-    """List upcoming Google Calendar events & free slots (local fallback when USE_REAL_MCP=false)."""
+    """List upcoming Google Calendar events (live Calendar API when USE_REAL_MCP=true, else local mock)."""
+    if settings.use_real_mcp:
+        try:
+            now_iso = datetime.now(UTC).isoformat()
+            resp = google_api_request(
+                "GET",
+                "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+                settings.google_user_token_path,
+                params={
+                    "timeMin": now_iso,
+                    "singleEvents": "true",
+                    "orderBy": "startTime",
+                    "maxResults": 10,
+                },
+            )
+            if resp is not None and resp.status_code == 200:
+                raw_events = resp.json().get("items") or []
+                events = [
+                    {
+                        "id": ev.get("id"),
+                        "summary": ev.get("summary", "(ללא כותרת)"),
+                        "start": (ev.get("start") or {}).get("dateTime")
+                        or (ev.get("start") or {}).get("date"),
+                        "end": (ev.get("end") or {}).get("dateTime")
+                        or (ev.get("end") or {}).get("date"),
+                        "html_link": ev.get("htmlLink"),
+                    }
+                    for ev in raw_events
+                ]
+                return json.dumps({"mode": "live", "events": events}, ensure_ascii=False)
+        except Exception:
+            pass
+
     mock_calendar = {
         "events": [
             {
@@ -114,8 +208,43 @@ def list_upcoming_calendar_events_mock() -> str:
 
 
 def list_open_github_items_mock(repo: str = "") -> str:
-    """List open Pull Requests and Issues in GitHub (local fallback when USE_REAL_MCP=false)."""
-    target_repo = repo or settings.github_default_repo
+    """List open Pull Requests and Issues in GitHub (live GitHub API when USE_REAL_MCP=true, else mock)."""
+    target_repo = repo if (repo and "/" in repo) else settings.github_default_repo
+    if settings.use_real_mcp:
+        try:
+            headers = {"Accept": "application/vnd.github+json"}
+            if settings.github_personal_access_token and not settings.github_personal_access_token.endswith("xxx"):
+                headers["Authorization"] = f"Bearer {settings.github_personal_access_token}"
+            resp = httpx.get(
+                f"https://api.github.com/repos/{target_repo}/issues",
+                headers=headers,
+                params={"state": "open", "per_page": 10},
+                timeout=10.0,
+            )
+            if resp.status_code == 200:
+                raw = resp.json()
+                open_prs = [
+                    {"number": it["number"], "title": it["title"], "url": it.get("html_url")}
+                    for it in raw
+                    if "pull_request" in it
+                ]
+                open_issues = [
+                    {"number": it["number"], "title": it["title"], "url": it.get("html_url")}
+                    for it in raw
+                    if "pull_request" not in it
+                ]
+                return json.dumps(
+                    {
+                        "mode": "live",
+                        "repo": target_repo,
+                        "open_prs": open_prs,
+                        "open_issues": open_issues,
+                    },
+                    ensure_ascii=False,
+                )
+        except Exception:
+            pass
+
     mock_items = {
         "repo": target_repo,
         "open_prs": [{"number": 14, "title": "Add HITL middleware", "status": "checks_failed"}],

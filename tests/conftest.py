@@ -1,18 +1,22 @@
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+# Always keep unit/integration test runs isolated from local .env USE_REAL_MCP=true
+os.environ["USE_REAL_MCP"] = "false"
 
-from app import auth as app_auth
-from app import db as app_db
-from app import hitl as app_hitl
-from app import main as app_main
-from app.rag import DriveRAGStore
-from app.tools import request_gmail_draft
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+
+from app import auth as app_auth  # noqa: E402
+from app import db as app_db  # noqa: E402
+from app import hitl as app_hitl  # noqa: E402
+from app import main as app_main  # noqa: E402
+from app.rag import DriveRAGStore  # noqa: E402
+from app.tools import request_gmail_draft  # noqa: E402
 
 
 @dataclass
