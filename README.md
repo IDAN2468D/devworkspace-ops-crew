@@ -13,7 +13,7 @@
 [![Redis 7](https://img.shields.io/badge/Redis-7%20(Memory%20%2B%20Rate%20Limit)-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-15%20Containers-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
-[![Tests](https://img.shields.io/badge/Tests-90%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Tests-95%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
 
 [יכולות מרכזיות](#-יכולות-מרכזיות) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-5-הסוכנים-opssupervisor) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [מדריך API](#-נקודות-קצה-מרכזיות-api-gateway--8000) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [חיבור Telegram](#-חיבור-בוט-telegram-אישי-אישור-חי-מ-localhost)
@@ -28,9 +28,9 @@
 
 | יכולת | תיאור |
 | :--- | :--- |
-| 🤖 **צוות 5 סוכני AI (`Agno` + `Gemini`)** | תזמור אוטונומי דרך `OpsSupervisor` של `GmailAgent`, `DriveLibrarianAgent`, `GoogleCalendarAgent`, `GitHubDevOpsAgent` ו-`CodeReviewAgent` לסקירת PR מול מסמכי `SPEC`. |
-| 🛡️ **שער אישורים אנושי (`HITL Gate`)** | הסוכנים פועלים ב-`Read-Only MCP Allowlists` בלבד; כל פעולת כתיבה (`gmail_draft`, `drive_move`, `calendar_event_create`, `github_issue`, `github_pr_review`) ממתינה לאישור אנושי מפורש. |
-| 📱 **אישורים חיים מהנייד (`Telegram` & `Slack`)** | `notification-service` מאזין ל-Kafka ושולח התראות עם כפתורי `Approve / Reject`, כולל תמיכה ב-**`getUpdates` Long Polling** לעבודה חלקה על `localhost` ללא `ngrok`. |
+| 🤖 **מצב היברידי: 5 סוכנים + `FastOpsAgent`** | תזמור אוטונומי דרך `OpsSupervisor` (`GmailAgent`, `DriveLibrarianAgent`, `GoogleCalendarAgent`, `GitHubDevOpsAgent`, `CodeReviewAgent`) ל-API, לצד **`FastOpsAgent`** אחוד ומהיר לטלגרם (`OPS_FAST_SINGLE_AGENT_FOR_TELEGRAM=true`) החוסך ~70% בצריכת `RPM` על `gemini-3.5-flash-lite`. |
+| 🛡️ **שער אישורים (`HITL`) + `Auto-Execute` חכם** | כל פעולת כתיבה (`gmail_draft`, `drive_move`, `calendar_event_create`, `github_issue`, `github_pr_review`) עוברת דרך `hitl-service` עם תיעוד מלא ב-`PostgreSQL`/`Kafka`, תמיכה באישור אנושי או בביצוע אוטומטי מלא מהצ'אט המורשה בטלגרם, ורענון טוקן `Google OAuth` אוטומטי (`shared/google_auth.py`). |
+| 📱 **בוט משימות ותזמון חי ב-`Telegram` & `Slack`** | `notification-service` מאזין ל-`getUpdates` (`message` + `callback_query`) לעבודה חלקה על `localhost` ללא `ngrok` — תומך במשימות חופשיות, `/schedule`, `/jobs`, `/trigger`, `/deletejob`, `/pending`, `/clear` וכפתורי `Approve / Reject`. |
 | 🧠 **זיכרון שיחה ולמידת העדפות (`Redis`)** | `ops-agent-service` שומר היסטוריית שיחות לפי `session_id` ומאזין ל-`hitl.action.decided` כדי ללמוד העדפות והערות דחייה ולהעשיר פרומפטים עתידיים. |
 | ⏰ **מתזמן Cron מתמיד (`PostgreSQL`)** | `scheduler-service` שומר משימות (`scheduled_jobs`) והיסטוריית ריצות (`job_runs`) ב-`scheduler_db`, עם תמיכת `5-field Cron` (כגון `0 8 * * 0-4` לבריף בוקר א׳–ה׳). |
 | 🔎 **חיפוש היברידי חכם (`RRF`)** | שילוב `Reciprocal Rank Fusion` בין חיפוש סמנטי (`ChromaDB RAG`) לחיפוש טקסט מלא (`Elasticsearch 8.15`) + אינדוקס בזמן אמת של אירועי Kafka. |
@@ -333,10 +333,10 @@ curl http://127.0.0.1:8000/health
 
 ## 🧪 הרצת טסטים ובדיקות איכות
 
-כל 90 הטסטים רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים):
+כל 95 הטסטים רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
 
 ```bash
-# הרצת כלל 90 הטסטים (10 קבצי טסטים)
+# הרצת כלל 95 הטסטים (11 קבצי טסטים)
 uv run --with-requirements requirements.txt pytest -v
 
 # בדיקת Lint ופורמט עם Ruff (0 שגיאות)
@@ -360,20 +360,21 @@ devworkspace-ops-crew/
 │   ├── auth_utils.py                   # אימות והנפקת JWT
 │   ├── errors.py                       # טיפול שגיאות אחיד (JSON Error Schema)
 │   ├── events.py                       # KafkaEventBus + 9 Topics + Retry & DLQ
+│   ├── google_auth.py                  # רענון אוטומטי של Google OAuth 2.0 Access Token
 │   ├── observability.py                # X-Correlation-ID + מדדי Prometheus
 │   └── schemas.py                      # מודלי Pydantic משותפים
 ├── services/
 │   ├── api_gateway/                    # פורט 8000 — Proxy, Rate Limiting, Webhooks (GitHub/Gmail)
 │   ├── auth_service/                   # פורט 8001 — Google OAuth 2.0, JWT, Token Refresh
-│   ├── hitl_service/                   # פורט 8002 — HITL Queue + Live Write Handlers
+│   ├── hitl_service/                   # פורט 8002 — HITL Queue + Auto-Execute + Live Write Handlers
 │   ├── rag_service/                    # פורט 8003 — ChromaDB Semantic SPEC Search
-│   ├── ops_agent_service/              # פורט 8004 — 5 Agno Agents, MCP, Redis Memory & Learning
+│   ├── ops_agent_service/              # פורט 8004 — 5 Agno Agents + FastOpsAgent, Live Google API/MCP, Redis Memory
 │   ├── search_service/                 # פורט 8015->8005 — Elasticsearch + Hybrid Search (RRF)
 │   ├── scheduler_service/              # פורט 8006 — Persistent PostgreSQL Cron + Run History
-│   └── notification_service/           # פורט 8007 — Telegram Long Polling/Webhook + Slack HITL
+│   └── notification_service/           # פורט 8007 — Telegram Interactive Task/Schedule Bot + Slack HITL
 ├── infra/
 │   ├── postgres/init-dbs.sql           # יצירת auth_db, hitl_db, scheduler_db
 │   └── prometheus/prometheus.yml       # הגדרות Scrape ל-8 המיקרוסרוויסים
-├── postman/                            # אוסף Postman v2 (9 תיקיות, 36 בקשות)
-└── tests/                              # 90 טסטים יחידתיים ואינטגרטיביים
+├── postman/                            # אוסף Postman v3 (9 תיקיות, 39 בקשות — מסונכרן לענן)
+└── tests/                              # 95 טסטים יחידתיים ואינטגרטיביים
 ```
