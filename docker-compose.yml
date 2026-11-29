@@ -281,6 +281,32 @@ services:
       scheduler-service:
         condition: service_started
 
+  mcp-server-service:
+    build:
+      context: .
+      dockerfile: services/mcp_server_service/Dockerfile
+    container_name: devworkspace-mcp-server-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/hitl_db
+      SEARCH_SERVICE_URL: http://search-service:8005
+      HITL_SERVICE_URL: http://hitl-service:8002
+      SCHEDULER_SERVICE_URL: http://scheduler-service:8006
+      OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
+    ports:
+      - "8008:8008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      hitl-service:
+        condition: service_started
+      search-service:
+        condition: service_started
+      scheduler-service:
+        condition: service_started
+
   api-gateway:
     build:
       context: .
@@ -297,6 +323,7 @@ services:
       SEARCH_SERVICE_URL: http://search-service:8005
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
       NOTIFICATION_SERVICE_URL: http://notification-service:8007
+      MCP_SERVER_SERVICE_URL: http://mcp-server-service:8008
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_ENABLED: "true"
@@ -311,6 +338,7 @@ services:
       - search-service
       - scheduler-service
       - notification-service
+      - mcp-server-service
       - redis
 
 volumes:

@@ -1,11 +1,12 @@
 import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from services.ops_agent_service.agents import (
@@ -14,8 +15,11 @@ from services.ops_agent_service.agents import (
     build_ops_supervisor,
 )
 from services.ops_agent_service.config import get_ops_settings
+from services.ops_agent_service.context_manager import ContextManager
+from services.ops_agent_service.guardrails import AgentGuardrails
 from services.ops_agent_service.mcp_connectors import build_mcp_bundle
 from services.ops_agent_service.memory import ConversationMemoryStore
+from services.ops_agent_service.telemetry import AgentTelemetryTracker, CircuitBreakerTripped
 from services.ops_agent_service.tools import hitl_execution_scope
 from shared.errors import register_error_handlers
 from shared.events import (
@@ -103,8 +107,14 @@ app = FastAPI(
     description="Multi-Agent Crew (Agno + Gemini + Read-Only MCP) Microservice",
     lifespan=lifespan,
 )
-register_observability(app, settings.service_name)
+metrics_registry = register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
+guardrails = AgentGuardrails()
+context_manager = ContextManager()
+telemetry_tracker = AgentTelemetryTracker(
+    service_name=settings.service_name,
+    registry=metrics_registry,
+)
 
 
 def _is_rate_limit_error_text(text: str) -> bool:
@@ -167,21 +177,32 @@ def health() -> dict[str, Any]:
 
 @app.post("/api/v1/ops/run", response_model=OpsRunResponse)
 async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
+    t0 = time.perf_counter()
+    input_check = guardrails.check_input(req.prompt)
+    if not input_check.allowed:
+        telemetry_tracker.record_guardrail_block(input_check.stage, input_check.reason)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Blocked by Input Guardrail ({input_check.reason})",
+        )
+    safe_prompt = input_check.sanitized_text or req.prompt
+
     session_id = req.session_id or "default"
     context_block = memory_store.build_context_block(session_id)
-    prompt_parts: list[str] = [
+    sys_parts: list[str] = [
         f"[התאריך והשעה הנוכחיים (UTC): {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')} — "
         "בעת קביעת אירועים ביומן בישראל השתמש באזור זמן +02:00 / Asia/Jerusalem.]"
     ]
-    if context_block:
-        prompt_parts.append(context_block)
     if req.auto_approve:
-        prompt_parts.append(
+        sys_parts.append(
             "[מצב ביצוע אוטומטי מלא (Auto-Execute) מופעל: כל כלי כתיבה שתפעיל יבוצע מיד בפועל "
             "ללא המתנה לאישור אנושי. דווח למשתמש בצורה ברורה אילו פעולות בוצעו בפועל.]"
         )
-    prompt_parts.append(req.prompt)
-    enriched_prompt = "\n\n".join(prompt_parts)
+    enriched_prompt, _ctx_report = context_manager.assemble(
+        system_note="\n".join(sys_parts),
+        memory_block=context_block,
+        user_prompt=safe_prompt,
+    )
 
     use_fast_agent = (
         settings.ops_fast_single_agent_for_telegram
@@ -206,7 +227,7 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     is_rate_limited = _is_rate_limit_error_text(output_text)
     if is_rate_limited:
         if executed_actions:
-            output_text = await _synthesize_executed_actions_summary(req.prompt, executed_actions)
+            output_text = await _synthesize_executed_actions_summary(safe_prompt, executed_actions)
             is_rate_limited = False
         else:
             output_text = (
@@ -214,9 +235,27 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
                 "המתן כ-30 שניות ושלח שוב את ההודעה."
             )
 
+    output_check = guardrails.check_output(output_text)
+    if output_check.masked_entities:
+        telemetry_tracker.record_guardrail_block(output_check.stage, output_check.reason)
+    output_text = output_check.sanitized_text or output_text
+
     if not is_rate_limited:
-        memory_store.append_turn(session_id, "user", req.prompt)
+        memory_store.append_turn(session_id, "user", safe_prompt)
         memory_store.append_turn(session_id, "assistant", output_text)
+
+    try:
+        run_tel = telemetry_tracker.record_run(
+            model_name=settings.gemini_model_id,
+            prompt_text=enriched_prompt,
+            output_text=output_text,
+            latency_seconds=time.perf_counter() - t0,
+            steps=max(1, len(executed_actions) + 1),
+        )
+        telemetry_dict = run_tel.to_dict()
+    except CircuitBreakerTripped as exc:
+        telemetry_tracker.record_guardrail_block("telemetry", "circuit_breaker")
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
 
     pending = await _fetch_pending_actions()
 
@@ -226,10 +265,11 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
         payload={
             "session_id": session_id,
             "source": req.source,
-            "prompt": req.prompt,
+            "prompt": safe_prompt,
             "summary": output_text[:300],
             "pending_actions_count": len(pending),
             "executed_actions_count": len(executed_actions),
+            "telemetry": telemetry_dict,
         },
     )
     return OpsRunResponse(

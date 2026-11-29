@@ -1,4 +1,4 @@
-name: CI - Lint & Pytest
+name: CI - Lint, Pytest & Agents Evals Gate
 
 on:
   push:
@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-and-test:
-    name: Ruff Lint & Pytest (Monolith + Microservices)
+  lint-test-evals:
+    name: Ruff, 200-Line Ceiling, Pytest & Evals Gate
     runs-on: ubuntu-latest
 
     steps:
@@ -31,7 +31,35 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Ruff lint
-        run: ruff check app shared services tests
+        run: ruff check app shared services evals tests
+
+      - name: Enforce 200-line ceiling on new modular files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          targets = [
+              "services/ops_agent_service/guardrails.py",
+              "services/ops_agent_service/context_manager.py",
+              "services/ops_agent_service/telemetry.py",
+              "services/mcp_server_service/config.py",
+              "services/mcp_server_service/server.py",
+              "services/mcp_server_service/tools_ops.py",
+              "services/mcp_server_service/tools_dev.py",
+              "evals/runner.py",
+              "evals/scorers.py",
+              "evals/report.py",
+          ]
+          failed = []
+          for t in targets:
+              lines = len(Path(t).read_text(encoding="utf-8").splitlines())
+              print(f"{t}: {lines} lines")
+              if lines > 200:
+                  failed.append((t, lines))
+          if failed:
+              print(f"ERROR: Files exceed 200-line ceiling: {failed}")
+              sys.exit(1)
+          PY
 
       - name: Validate Docker Compose config
         run: docker compose config -q
@@ -43,3 +71,10 @@ jobs:
           ELASTICSEARCH_ENABLED: "false"
           GOOGLE_API_KEY: "test-placeholder-key"
         run: pytest -v
+
+      - name: Run Deterministic Agents Evals Gate
+        env:
+          USE_REAL_MCP: "false"
+          KAFKA_ENABLED: "false"
+          ELASTICSEARCH_ENABLED: "false"
+        run: python -m evals.runner --mode deterministic --strict

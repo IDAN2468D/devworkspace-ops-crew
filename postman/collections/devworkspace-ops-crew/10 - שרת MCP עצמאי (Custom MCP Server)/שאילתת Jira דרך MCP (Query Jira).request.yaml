@@ -1,0 +1,22 @@
+$kind: http-request
+description: מפעיל את כלי ה-MCP jira_query_or_create במצב קריאה בטוח (query).
+url: "{{gateway_url}}/api/v1/mcp-server/tools/jira_query_or_create"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "action": "query",
+      "jql": "ORDER BY updated DESC"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('שאילתת Jira דרך MCP Server הצליחה', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json()).to.have.property('result');
+      });
+    language: text/javascript
+order: 2000

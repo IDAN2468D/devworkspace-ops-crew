@@ -1,0 +1,10 @@
+{"id": "ts_01", "prompt": "בדוק את המיילים שלא נקראו ב-Gmail ותסכם דחופים", "expected_tool": "fetch_unread_emails_mock"}
+{"id": "ts_02", "prompt": "שלח מייל אל idankzm@gmail.com עם סיכום היום", "expected_tool": "request_gmail_send"}
+{"id": "ts_03", "prompt": "הכן טיוטת תשובה ב-Gmail למגייסת", "expected_tool": "request_gmail_draft"}
+{"id": "ts_04", "prompt": "מה יש לי היום ביומן Google Calendar?", "expected_tool": "list_upcoming_calendar_events_mock"}
+{"id": "ts_05", "prompt": "תקבע לי פגישה ביומן מחר ב-10:00", "expected_tool": "request_calendar_event"}
+{"id": "ts_06", "prompt": "חפש במסמכי SPEC ב-RAG ובחיפוש היברידי את ארכיטקטורת HITL", "expected_tool": "search_hybrid_specs"}
+{"id": "ts_07", "prompt": "בדוק מה ה-PRs וה-Issues הפתוחים ב-GitHub", "expected_tool": "list_open_github_items_mock"}
+{"id": "ts_08", "prompt": "תסקור את PR #14 ותשלוף את ה-diff מול ה-SPEC", "expected_tool": "get_github_pr_diff"}
+{"id": "ts_09", "prompt": "פתח Issue חדש ב-GitHub על כשלון CI", "expected_tool": "request_github_issue"}
+{"id": "ts_10", "prompt": "בדוק אילו קבצים ממתינים בתיקיית Inbox ב-Google Drive", "expected_tool": "list_drive_inbox_mock"}

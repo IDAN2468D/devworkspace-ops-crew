@@ -47,6 +47,40 @@ class InMemoryMetricsRegistry:
         self._latency_sums: dict[tuple[str, str, str, str], float] = defaultdict(float)
         self._latency_counts: dict[tuple[str, str, str, str], int] = defaultdict(int)
         self._latency_buckets: dict[tuple[str, str, str, str], list[int]] = {}
+        self._custom_counters: dict[str, dict[tuple[tuple[str, str], ...], float]] = defaultdict(
+            lambda: defaultdict(float)
+        )
+        self._custom_counter_help: dict[str, str] = {}
+        self._custom_lat_sums: dict[str, dict[tuple[tuple[str, str], ...], float]] = defaultdict(
+            lambda: defaultdict(float)
+        )
+        self._custom_lat_counts: dict[str, dict[tuple[tuple[str, str], ...], int]] = defaultdict(
+            lambda: defaultdict(int)
+        )
+        self._custom_lat_help: dict[str, str] = {}
+
+    def inc_counter(
+        self,
+        metric_name: str,
+        help_text: str,
+        labels: dict[str, str],
+        amount: float = 1.0,
+    ) -> None:
+        self._custom_counter_help[metric_name] = help_text
+        key = tuple(sorted((str(k), str(v)) for k, v in labels.items()))
+        self._custom_counters[metric_name][key] += float(amount)
+
+    def observe_custom_latency(
+        self,
+        metric_name: str,
+        help_text: str,
+        labels: dict[str, str],
+        duration_seconds: float,
+    ) -> None:
+        self._custom_lat_help[metric_name] = help_text
+        key = tuple(sorted((str(k), str(v)) for k, v in labels.items()))
+        self._custom_lat_sums[metric_name][key] += max(0.0, float(duration_seconds))
+        self._custom_lat_counts[metric_name][key] += 1
 
     def observe(
         self,
@@ -107,6 +141,23 @@ class InMemoryMetricsRegistry:
             lines.append(
                 f"http_request_duration_seconds_count{lbls} {self._latency_counts[(service, method, path, status_code)]}"
             )
+
+        for metric_name, series in sorted(self._custom_counters.items()):
+            lines.append(f"# HELP {metric_name} {self._custom_counter_help.get(metric_name, '')}")
+            lines.append(f"# TYPE {metric_name} counter")
+            for label_pairs, val in sorted(series.items()):
+                lbls = _format_labels(dict(label_pairs))
+                formatted = f"{val:.6f}" if isinstance(val, float) and not val.is_integer() else str(int(val))
+                lines.append(f"{metric_name}{lbls} {formatted}")
+
+        for metric_name, series in sorted(self._custom_lat_counts.items()):
+            lines.append(f"# HELP {metric_name} {self._custom_lat_help.get(metric_name, '')}")
+            lines.append(f"# TYPE {metric_name} summary")
+            for label_pairs, count in sorted(series.items()):
+                lbls = _format_labels(dict(label_pairs))
+                total = self._custom_lat_sums[metric_name][label_pairs]
+                lines.append(f"{metric_name}_sum{lbls} {total:.6f}")
+                lines.append(f"{metric_name}_count{lbls} {count}")
 
         return "\n".join(lines) + "\n"
 

@@ -2,7 +2,7 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent מבוזרת (8 מיקרוסרוויסים) לאוטומציית Workspace, סקירת קוד ואישורי HITL בזמן אמת מהנייד
+### מערכת Multi-Agent מבוזרת (9 מיקרוסרוויסים + Custom MCP Server) עם Guardrails, Context Engineering, Agents Evals, Kubernetes ובוט Telegram חי
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -12,8 +12,9 @@
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20(3%20DBs)-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Redis 7](https://img.shields.io/badge/Redis-7%20(Memory%20%2B%20Rate%20Limit)-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
-[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-15%20Containers-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
-[![Tests](https://img.shields.io/badge/Tests-95%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-16%20Containers-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
+[![Tests](https://img.shields.io/badge/Tests-105%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-30%20Scenarios%20100%25-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
 
 [יכולות מרכזיות](#-יכולות-מרכזיות) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-5-הסוכנים-opssupervisor) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [מדריך API](#-נקודות-קצה-מרכזיות-api-gateway--8000) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [חיבור Telegram](#-חיבור-בוט-telegram-אישי-אישור-חי-מ-localhost)
@@ -45,7 +46,8 @@
 flowchart TB
     subgraph Clients["Clients & External Triggers"]
         USER["Browser / Swagger UI / Postman"]
-        MOBILE["Telegram & Slack Mobile HITL"]
+        MOBILE["Telegram & Slack Mobile Bot + HITL"]
+        MCPCLIENT["External MCP Clients (Cursor / Claude Code)"]
         HOOKS["GitHub HMAC & Gmail Pub/Sub Webhooks"]
     end
 
@@ -53,14 +55,15 @@ flowchart TB
         GW["api-gateway :8000<br/>JWT + Cookie • Redis Rate Limit • Correlation-ID • Webhooks"]
     end
 
-    subgraph Services["7 Backend Microservices"]
+    subgraph Services["8 Backend Microservices"]
         AUTH["auth-service :8001<br/>Google OAuth 2.0 • JWT • Token Refresh"]
-        HITL["hitl-service :8002<br/>Approval Queue • Live Write Handlers"]
+        HITL["hitl-service :8002<br/>Approval Queue • Auto-Execute • Live Write Handlers"]
         RAG["rag-service :8003<br/>Semantic SPEC Indexing & Search"]
-        OPS["ops-agent-service :8004<br/>5 Agno Agents • MCP • Memory & Learning"]
+        OPS["ops-agent-service :8004<br/>5 Agno Agents + FastOpsAgent • Guardrails • ContextMgr • Telemetry"]
         SEARCH["search-service :8015 -> :8005<br/>Hybrid RRF • Full-Text • Audit Reports"]
         SCHED["scheduler-service :8006<br/>Persistent Cron • Job Run History"]
-        NOTIF["notification-service :8007<br/>Telegram Long Polling / Webhook • Slack"]
+        NOTIF["notification-service :8007<br/>Telegram Task/Schedule Bot • Slack"]
+        MCPSRV["mcp-server-service :8008<br/>Custom MCP Server (JSON-RPC 2.0 • Jira • Read-Only DB • Pytest)"]
     end
 
     subgraph Data["Data, Messaging & Observability"]
@@ -75,6 +78,7 @@ flowchart TB
 
     USER --> GW
     HOOKS --> GW
+    MCPCLIENT --> MCPSRV
     MOBILE <--> NOTIF
 
     GW --> AUTH
@@ -84,6 +88,7 @@ flowchart TB
     GW --> SEARCH
     GW --> SCHED
     GW --> NOTIF
+    GW --> MCPSRV
     GW --> REDIS
     GW --> KAFKA
 
@@ -313,7 +318,7 @@ curl http://127.0.0.1:8000/health
 
 ---
 
-## 📮 אוסף Postman (`v3` — 9 תיקיות, 39 בקשות)
+## 📮 אוסף Postman (`v3` — 10 תיקיות, 42 בקשות)
 
 הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id` ו-`job_id`):
 
@@ -328,16 +333,20 @@ curl http://127.0.0.1:8000/health
 | `07` | **מתזמן משימות ואוטומציה (`Scheduler`)** | רשימת משימות, יצירת משימת Cron, הפעלה ידנית, היסטוריית ריצות (`runs`) ומחיקה |
 | `08` | **התראות ואישורים מהנייד (`Notifications`)** | היסטוריית התראות, שליחת התראת בדיקה, Telegram Callback ו-Slack Interactive |
 | `09` | **וובהוקים בזמן אמת (`Webhooks`)** | סימולציית GitHub Webhook (`workflow_run` failure) ו-Gmail Pub/Sub Push (Base64) |
+| `10` | **שרת MCP עצמאי (`Custom MCP Server`)** | שליפת כלי MCP, שאילתת Jira דרך MCP וקריאת JSON-RPC 2.0 (`tools/list`) |
 
 ---
 
-## 🧪 הרצת טסטים ובדיקות איכות
+## 🧪 הרצת טסטים, Agents Evals ובדיקות איכות
 
-כל 95 הטסטים רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
+כל 105 הטסטים ו-30 תרחישי ה-`Agents Evals` רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
 
 ```bash
-# הרצת כלל 95 הטסטים (11 קבצי טסטים)
+# הרצת כלל 105 הטסטים (13 קבצי טסטים)
 uv run --with-requirements requirements.txt pytest -v
+
+# הרצת Agents Evaluation Gate (30 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness)
+uv run --with-requirements requirements.txt python -m evals.runner --mode deterministic --strict
 
 # בדיקת Lint ופורמט עם Ruff (0 שגיאות)
 uvx ruff check .

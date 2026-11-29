@@ -1,0 +1,14 @@
+$kind: http-request
+description: שולף את רשימת כל כלי ה-MCP החשופים ב-mcp-server-service.
+url: "{{gateway_url}}/api/v1/mcp-server/tools"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('רשימת כלי MCP הוחזרה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data.tools).to.be.an('array').that.is.not.empty;
+      });
+    language: text/javascript
+order: 1000

@@ -15,6 +15,7 @@ class OpsAgentSettings(BaseSettings):
     hitl_service_url: str = "http://hitl-service:8002"
     rag_service_url: str = "http://rag-service:8003"
     search_service_url: str = "http://search-service:8005"
+    mcp_server_service_url: str = "http://mcp-server-service:8008"
 
     # MCP Configuration
     use_real_mcp: bool = False
@@ -24,6 +25,8 @@ class OpsAgentSettings(BaseSettings):
     mcp_drive_cmd: str = "npx -y @modelcontextprotocol/server-gdrive"
     mcp_calendar_cmd: str = "npx -y @cocal/google-calendar-mcp"
     mcp_github_cmd: str = "npx -y @modelcontextprotocol/server-github"
+    mcp_jira_cmd: str = ""
+    mcp_postgres_cmd: str = ""
     github_personal_access_token: str = ""
     github_default_repo: str = "IDAN2468D/mcp-ai-ide-core"
 
