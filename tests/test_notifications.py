@@ -418,3 +418,267 @@ def test_telegram_polling_callback_query_processor(monkeypatch: pytest.MonkeyPat
     assert "already" in res_err["error"]
     assert calls[1][0].endswith("/answerCallbackQuery")
     assert "already" in calls[2][1]["text"]
+
+
+def test_parse_telegram_schedule_args_formats():
+    daily = notif_main.parse_telegram_schedule_args("08:30 הכן לי בריף בוקר מהמיילים")
+    assert daily == {
+        "cron_expression": "30 8 * * *",
+        "interval_minutes": 1440,
+        "prompt": "הכן לי בריף בוקר מהמיילים",
+    }
+
+    mins = notif_main.parse_telegram_schedule_args("45m בדוק מיילים דחופים")
+    assert mins == {
+        "cron_expression": None,
+        "interval_minutes": 45,
+        "prompt": "בדוק מיילים דחופים",
+    }
+
+    hours = notif_main.parse_telegram_schedule_args("2h סקור PRs פתוחים")
+    assert hours == {
+        "cron_expression": None,
+        "interval_minutes": 120,
+        "prompt": "סקור PRs פתוחים",
+    }
+
+    cron = notif_main.parse_telegram_schedule_args("0 9 * * 0-4 בריף בוקר לימי עבודה")
+    assert cron == {
+        "cron_expression": "0 9 * * 0-4",
+        "interval_minutes": 60,
+        "prompt": "בריף בוקר לימי עבודה",
+    }
+
+    with pytest.raises(ValueError):
+        notif_main.parse_telegram_schedule_args("")
+    with pytest.raises(ValueError):
+        notif_main.parse_telegram_schedule_args("25:99 שעה שגויה")
+
+
+def test_telegram_free_text_task_auto_executes_and_rejects_unauthorized_chat(
+    isolated_notification_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    calls: list[tuple[str, str, dict[str, Any] | None]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any] | None = None) -> _MockResponse:
+            calls.append(("POST", url, json))
+            if url.endswith("/api/v1/ops/run"):
+                return _MockResponse(
+                    {
+                        "supervisor_output": "קבעתי עבורך פגישת סנכרון מחר ב-10:00.",
+                        "pending_actions": [],
+                        "executed_actions": [
+                            {
+                                "action_id": "act_auto1",
+                                "agent_name": "GoogleCalendarAgent",
+                                "action_type": "calendar_event_create",
+                                "summary": "קביעת אירוע ביומן 'סנכרון צוות'",
+                                "payload": {"summary": "סנכרון צוות"},
+                                "status": "executed",
+                                "execution_result": {
+                                    "mode": "live",
+                                    "created_event": True,
+                                    "html_link": "https://calendar.google.com/event?eid=123",
+                                },
+                            }
+                        ],
+                    }
+                )
+            return _MockResponse({"ok": True})
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(notif_main.settings, "telegram_bot_token", "999:TASK_TOKEN")
+    monkeypatch.setattr(notif_main.settings, "telegram_chat_id", "123456")
+    monkeypatch.setattr(notif_main.settings, "telegram_auto_execute", True)
+
+    # 1) Unauthorized chat is blocked before calling ops-agent-service
+    unauth_resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        json={"message": {"chat": {"id": 999999}, "text": "תקבע לי פגישה"}},
+    )
+    assert unauth_resp.status_code == 200
+    assert unauth_resp.json()["authorized"] is False
+    assert not any(url.endswith("/api/v1/ops/run") for _, url, _ in calls)
+
+    # 2) Authorized chat runs OpsSupervisor with auto_approve=True and sends full reply
+    calls.clear()
+    ok_resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        json={"message": {"chat": {"id": 123456}, "text": "תקבע לי פגישת סנכרון מחר ב-10:00"}},
+    )
+    assert ok_resp.status_code == 200
+    body = ok_resp.json()
+    assert body["ok"] is True
+    assert body["type"] == "task"
+    assert body["auto_approve"] is True
+    assert body["executed_actions_count"] == 1
+
+    ops_calls = [payload for _, url, payload in calls if url.endswith("/api/v1/ops/run")]
+    assert len(ops_calls) == 1
+    assert ops_calls[0] == {
+        "prompt": "תקבע לי פגישת סנכרון מחר ב-10:00",
+        "session_id": "telegram:123456",
+        "auto_approve": True,
+        "source": "telegram",
+    }
+
+    tg_messages = [
+        payload["text"]
+        for _, url, payload in calls
+        if url.endswith("/sendMessage") and isinstance(payload, dict)
+    ]
+    assert any("קבעתי עבורך פגישת סנכרון" in m for m in tg_messages)
+    assert any("calendar_event_create" in m and "act_auto1" in m for m in tg_messages)
+
+
+def test_telegram_schedule_jobs_trigger_and_delete_commands(monkeypatch: pytest.MonkeyPatch):
+    calls: list[tuple[str, str, dict[str, Any] | None]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any] | None = None) -> _MockResponse:
+            calls.append(("POST", url, json))
+            if url.endswith("/api/v1/scheduler/jobs"):
+                assert json is not None
+                return _MockResponse(json)
+            if url.endswith("/trigger"):
+                return _MockResponse(
+                    {
+                        "job_id": "tg_abcd1234",
+                        "last_status": "succeeded",
+                        "last_result": {"supervisor_output": "בריף בוקר בוצע בהצלחה"},
+                    }
+                )
+            return _MockResponse({"ok": True})
+
+        async def get(self, url: str) -> _MockResponse:
+            calls.append(("GET", url, None))
+            return _MockResponse(
+                [  # type: ignore[arg-type]
+                    {
+                        "job_id": "tg_abcd1234",
+                        "name": "הכן בריף בוקר",
+                        "cron_expression": "30 8 * * *",
+                        "interval_minutes": 1440,
+                        "last_status": "succeeded",
+                    }
+                ]
+            )
+
+        async def delete(self, url: str) -> _MockResponse:
+            calls.append(("DELETE", url, None))
+            return _MockResponse({"deleted": True, "job_id": "tg_abcd1234"})
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(notif_main.settings, "telegram_bot_token", "999:SCHED_TOKEN")
+    monkeypatch.setattr(notif_main.settings, "telegram_chat_id", "123456")
+    monkeypatch.setattr(notif_main.settings, "telegram_auto_execute", True)
+
+    # /schedule
+    sched_res = asyncio.run(
+        notif_main._process_telegram_message(
+            {"chat": {"id": 123456}, "text": "/schedule 08:30 הכן בריף בוקר"}
+        )
+    )
+    assert sched_res["ok"] is True
+    assert sched_res["type"] == "schedule"
+    created_job_calls = [p for m, u, p in calls if m == "POST" and u.endswith("/api/v1/scheduler/jobs")]
+    assert len(created_job_calls) == 1
+    assert created_job_calls[0]["cron_expression"] == "30 8 * * *"
+    assert created_job_calls[0]["payload"]["auto_approve"] is True
+
+    # /jobs
+    jobs_res = asyncio.run(
+        notif_main._process_telegram_message({"chat": {"id": 123456}, "text": "/jobs"})
+    )
+    assert jobs_res["ok"] is True
+    assert jobs_res["count"] == 1
+
+    # /trigger
+    trig_res = asyncio.run(
+        notif_main._process_telegram_message(
+            {"chat": {"id": 123456}, "text": "/trigger tg_abcd1234"}
+        )
+    )
+    assert trig_res["ok"] is True
+    assert trig_res["status"] == "succeeded"
+
+    # /deletejob
+    del_res = asyncio.run(
+        notif_main._process_telegram_message(
+            {"chat": {"id": 123456}, "text": "/deletejob tg_abcd1234"}
+        )
+    )
+    assert del_res["ok"] is True
+
+
+def test_hitl_auto_approve_executes_immediately_without_pending_alert(
+    tmp_path: Any,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from services.hitl_service import db as hitl_db
+    from services.hitl_service import main as hitl_main
+    from services.ops_agent_service import tools as ops_tools
+    from shared.events import TOPIC_HITL_ACTION_DECIDED, TOPIC_HITL_ACTION_REQUESTED
+
+    db_file = tmp_path / "hitl_auto.db"
+    engine = create_engine(
+        f"sqlite:///{db_file}",
+        future=True,
+        connect_args={"check_same_thread": False},
+    )
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    hitl_db.HITLBase.metadata.create_all(bind=engine)
+    monkeypatch.setattr(hitl_db, "engine", engine)
+    monkeypatch.setattr(hitl_db, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(hitl_main, "get_hitl_session", lambda: SessionLocal())
+    hitl_main.event_bus.published_events.clear()
+    hitl_main.event_bus._local_subscribers.clear()
+
+    with TestClient(hitl_main.app) as hitl_client:
+        def fake_post(url: str, json: dict[str, Any], timeout: float):
+            resp = hitl_client.post("/api/v1/hitl/enqueue", json=json)
+            return httpx.Response(resp.status_code, json=resp.json(), request=httpx.Request("POST", url))
+
+        monkeypatch.setattr(ops_tools.httpx, "post", fake_post)
+
+        with ops_tools.hitl_execution_scope(auto_approve=True, decision_note="Auto-executed via telegram") as executed:
+            tool_msg = ops_tools.request_gmail_draft(
+                to="dev@company.io",
+                subject="סיכום משימה",
+                body="בוצע אוטומטית מהטלגרם",
+            )
+
+        assert "Auto-executed immediately" in tool_msg
+        assert len(executed) == 1
+        assert executed[0]["status"] == "executed"
+        assert executed[0]["decision_note"] == "Auto-executed via telegram"
+        assert hitl_client.get("/api/v1/hitl/pending").json() == []
+
+        topics = [evt_topic for evt_topic, _ in hitl_main.event_bus.published_events]
+        assert TOPIC_HITL_ACTION_DECIDED in topics
+        assert TOPIC_HITL_ACTION_REQUESTED not in topics
+
+    engine.dispose()

@@ -184,11 +184,18 @@ class ConversationMemoryStore:
             sections.append("\n".join(pref_lines))
 
         if history:
-            hist_lines = [f"[היסטוריית שיחה אחרונה עבור session '{session_id}']:" ]
-            for turn in history:
-                role = turn.get("role", "user")
-                content = turn.get("content", "")
-                hist_lines.append(f"{role}: {content}")
-            sections.append("\n".join(hist_lines))
+            clean_turns = [
+                t
+                for t in history
+                if "RESOURCE_EXHAUSTED" not in str(t.get("content", ""))
+                and "QuotaFailure" not in str(t.get("content", ""))
+            ]
+            if clean_turns:
+                hist_lines = [f"[היסטוריית שיחה אחרונה עבור session '{session_id}']:"]
+                for turn in clean_turns:
+                    role = turn.get("role", "user")
+                    content = turn.get("content", "")
+                    hist_lines.append(f"{role}: {content}")
+                sections.append("\n".join(hist_lines))
 
         return "\n\n".join(sections)

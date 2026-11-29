@@ -8,7 +8,8 @@ class OpsAgentSettings(BaseSettings):
 
     service_name: str = "ops-agent-service"
     google_api_key: str = ""
-    gemini_model_id: str = "gemini-2.5-flash"
+    gemini_model_id: str = "gemini-3.5-flash-lite"
+    ops_fast_single_agent_for_telegram: bool = True
 
     # Inter-service REST URLs
     hitl_service_url: str = "http://hitl-service:8002"

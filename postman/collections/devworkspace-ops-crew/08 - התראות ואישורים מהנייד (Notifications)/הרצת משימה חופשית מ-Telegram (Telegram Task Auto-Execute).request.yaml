@@ -1,0 +1,28 @@
+$kind: http-request
+description: מדמה שליחת הודעה חופשית לבוט ב-Telegram שמריצה את FastOpsAgent בביצוע אוטומטי מלא ומחזירה תשובה ישירות לצ'אט.
+url: "{{gateway_url}}/api/v1/notifications/telegram/callback"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "update_id": 100002,
+      "message": {
+        "chat": {
+          "id": 123456
+        },
+        "text": "בדוק מה יש לי ביומן היום וקבע פגישת סנכרון ב-11:00"
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Telegram Task טופל או נחסם עקב chat_id לא מורשה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('source', 'telegram');
+      });
+    language: text/javascript
+order: 5000

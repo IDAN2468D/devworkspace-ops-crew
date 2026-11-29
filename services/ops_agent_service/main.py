@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -5,10 +7,15 @@ import httpx
 from fastapi import FastAPI, Query
 from pydantic import BaseModel, Field
 
-from services.ops_agent_service.agents import build_ops_supervisor
+from services.ops_agent_service.agents import (
+    _resolve_agent_model_ids,
+    build_fast_ops_agent,
+    build_ops_supervisor,
+)
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_connectors import build_mcp_bundle
 from services.ops_agent_service.memory import ConversationMemoryStore
+from services.ops_agent_service.tools import hitl_execution_scope
 from shared.errors import register_error_handlers
 from shared.events import (
     TOPIC_HITL_ACTION_DECIDED,
@@ -17,6 +24,8 @@ from shared.events import (
 )
 from shared.observability import register_observability
 from shared.schemas import DomainEvent, OpsRunRequest, OpsRunResponse, PendingAction
+
+logger = logging.getLogger(__name__)
 
 settings = get_ops_settings()
 state: dict[str, Any] = {}
@@ -73,6 +82,7 @@ async def lifespan(_: FastAPI):
     await mcp_bundle.connect()
     state["mcp_bundle"] = mcp_bundle
     state["supervisor"] = build_ops_supervisor(mcp_bundle)
+    state["fast_agent"] = build_fast_ops_agent(mcp_bundle)
     await event_bus.start_producer()
     await event_bus.start_consumer(
         topics=[TOPIC_HITL_ACTION_DECIDED],
@@ -96,8 +106,51 @@ register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 
 
+def _is_rate_limit_error_text(text: str) -> bool:
+    """Detect Gemini 429 RESOURCE_EXHAUSTED JSON payloads returned inline by Agno."""
+    return "RESOURCE_EXHAUSTED" in text or ('"code": 429' in text and "Quota" in text)
+
+
+async def _synthesize_executed_actions_summary(
+    prompt: str,
+    executed_actions: list[PendingAction],
+) -> str:
+    """Produce a clean Hebrew summary when sub-agents succeeded but coordinator synthesis hit 429."""
+    bullet_lines = [f"- [{a.action_type}] {a.summary}" for a in executed_actions]
+    deterministic = "המשימה בוצעה בהצלחה! הפעולות הבאות הושלמו אוטומטית:\n" + "\n".join(bullet_lines)
+
+    if not settings.google_api_key:
+        return deterministic
+
+    synth_prompt = (
+        f"בקשת המשתמש: {prompt}\n"
+        f"הפעולות שבוצעו בפועל על ידי הסוכנים:\n" + "\n".join(bullet_lines) + "\n\n"
+        "כתוב תשובה קצרה, טבעית וברורה בעברית המסכמת למשתמש שהבקשה טופלה ומה בוצע."
+    )
+    candidate_models = [settings.gemini_model_id or "gemini-3.5-flash-lite"]
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        for model_id in candidate_models:
+            try:
+                resp = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent",
+                    params={"key": settings.google_api_key},
+                    json={"contents": [{"parts": [{"text": synth_prompt}]}]},
+                )
+                if resp.status_code == 200:
+                    candidates = resp.json().get("candidates") or []
+                    if candidates:
+                        parts = (candidates[0].get("content") or {}).get("parts") or []
+                        text = "".join(str(p.get("text", "")) for p in parts).strip()
+                        if text:
+                            return text
+            except Exception as exc:
+                logger.debug("Fallback synthesis on %s failed: %s", model_id, exc)
+    return deterministic
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
+    supervisor_model_id, worker_models = _resolve_agent_model_ids()
     return {
         "service": settings.service_name,
         "status": "ok",
@@ -105,6 +158,9 @@ def health() -> dict[str, Any]:
         "kafka_enabled": settings.kafka_enabled,
         "redis_enabled": settings.redis_enabled,
         "memory_backend": memory_store.backend,
+        "supervisor_model": supervisor_model_id,
+        "worker_models": worker_models,
+        "fast_single_agent_for_telegram": settings.ops_fast_single_agent_for_telegram,
     }
 
 
@@ -112,14 +168,51 @@ def health() -> dict[str, Any]:
 async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     session_id = req.session_id or "default"
     context_block = memory_store.build_context_block(session_id)
-    enriched_prompt = f"{context_block}\n\n{req.prompt}" if context_block else req.prompt
+    prompt_parts: list[str] = []
+    if context_block:
+        prompt_parts.append(context_block)
+    if req.auto_approve:
+        prompt_parts.append(
+            "[מצב ביצוע אוטומטי מלא (Auto-Execute) מופעל: כל כלי כתיבה שתפעיל יבוצע מיד בפועל "
+            "ללא המתנה לאישור אנושי. דווח למשתמש בצורה ברורה אילו פעולות בוצעו בפועל.]"
+        )
+    prompt_parts.append(req.prompt)
+    enriched_prompt = "\n\n".join(prompt_parts)
 
-    supervisor = state["supervisor"]
-    result = await supervisor.arun(enriched_prompt)
-    output_text = str(result.content)
+    use_fast_agent = (
+        settings.ops_fast_single_agent_for_telegram
+        and req.source in ("telegram", "telegram_scheduler")
+        and state.get("fast_agent") is not None
+    )
+    runner = state["fast_agent"] if use_fast_agent else state["supervisor"]
+    note = f"Auto-executed via {req.source}" if req.auto_approve else None
+    with hitl_execution_scope(auto_approve=req.auto_approve, decision_note=note) as raw_executed:
+        result = await runner.arun(enriched_prompt)
+        output_text = str(result.content)
 
-    memory_store.append_turn(session_id, "user", req.prompt)
-    memory_store.append_turn(session_id, "assistant", output_text)
+        # If still rate-limited after built-in exponential backoff before any action ran, retry once after cooldown
+        if _is_rate_limit_error_text(output_text) and not raw_executed:
+            logger.warning("Runner hit 429 on '%s'; waiting briefly and retrying", settings.gemini_model_id)
+            await asyncio.sleep(5.0)
+            retry_res = await runner.arun(enriched_prompt)
+            output_text = str(retry_res.content)
+
+    executed_actions = [PendingAction.model_validate(item) for item in raw_executed]
+
+    is_rate_limited = _is_rate_limit_error_text(output_text)
+    if is_rate_limited:
+        if executed_actions:
+            output_text = await _synthesize_executed_actions_summary(req.prompt, executed_actions)
+            is_rate_limited = False
+        else:
+            output_text = (
+                "⏳ חרגת זמנית ממכסת הבקשות לדקה של Gemini Free Tier (15 בקשות בדקה למודל). "
+                "המתן כ-30 שניות ושלח שוב את ההודעה."
+            )
+
+    if not is_rate_limited:
+        memory_store.append_turn(session_id, "user", req.prompt)
+        memory_store.append_turn(session_id, "assistant", output_text)
 
     pending = await _fetch_pending_actions()
 
@@ -128,12 +221,18 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
         event_type="ops.run.completed",
         payload={
             "session_id": session_id,
+            "source": req.source,
             "prompt": req.prompt,
             "summary": output_text[:300],
             "pending_actions_count": len(pending),
+            "executed_actions_count": len(executed_actions),
         },
     )
-    return OpsRunResponse(supervisor_output=output_text, pending_actions=pending)
+    return OpsRunResponse(
+        supervisor_output=output_text,
+        pending_actions=pending,
+        executed_actions=executed_actions,
+    )
 
 
 @app.get("/api/v1/ops/sessions/{session_id}")
@@ -179,4 +278,5 @@ async def reconnect_google_mcp() -> dict[str, Any]:
     await new_bundle.connect()
     state["mcp_bundle"] = new_bundle
     state["supervisor"] = build_ops_supervisor(new_bundle)
+    state["fast_agent"] = build_fast_ops_agent(new_bundle)
     return {"reconnected": True, "use_real_mcp": settings.use_real_mcp}

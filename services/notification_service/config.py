@@ -8,6 +8,8 @@ class NotificationSettings(BaseSettings):
 
     service_name: str = "notification-service"
     hitl_service_url: str = "http://hitl-service:8002"
+    ops_agent_service_url: str = "http://ops-agent-service:8004"
+    scheduler_service_url: str = "http://scheduler-service:8006"
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
@@ -17,6 +19,7 @@ class NotificationSettings(BaseSettings):
     telegram_chat_id: str = ""
     telegram_webhook_secret: str = ""
     telegram_polling_enabled: bool = True
+    telegram_auto_execute: bool = True
 
     slack_webhook_url: str = ""
     slack_signing_secret: str = ""

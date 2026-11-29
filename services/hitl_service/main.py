@@ -57,10 +57,61 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/api/v1/hitl/enqueue", response_model=PendingAction)
+@app.post("/api/v1/hitl/actions", response_model=PendingAction, include_in_schema=False)
 async def enqueue_action(req: EnqueueActionRequest) -> PendingAction:
     now = datetime.now(UTC)
+    action_id = str(uuid4())[:8]
+
+    if req.auto_approve:
+        handler = WRITE_HANDLERS.get(req.action_type)
+        if not handler:
+            raise HTTPException(
+                status_code=500,
+                detail=f"No execution handler registered for '{req.action_type}'",
+            )
+        note = req.decision_note or "Auto-executed via authorized Telegram task"
+        record = PendingActionModel(
+            action_id=action_id,
+            agent_name=req.agent_name,
+            action_type=req.action_type,
+            summary=req.summary,
+            payload=req.payload,
+            decision_note=note,
+            status=ActionStatus.APPROVED.value,
+            created_at=now,
+            updated_at=now,
+        )
+        with get_hitl_session() as session:
+            session.add(record)
+            try:
+                record.execution_result = handler(req.payload)
+                record.status = ActionStatus.EXECUTED.value
+            except Exception as exc:
+                record.status = ActionStatus.FAILED.value
+                record.execution_result = {"error": str(exc)}
+                record.updated_at = datetime.now(UTC)
+                session.commit()
+                session.refresh(record)
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Execution failed for '{action_id}': {exc}",
+                ) from exc
+
+            record.updated_at = datetime.now(UTC)
+            session.commit()
+            session.refresh(record)
+            action = PendingAction.model_validate(record)
+
+        await event_bus.publish(
+            topic=TOPIC_HITL_ACTION_DECIDED,
+            event_type="hitl.action.decided",
+            key=action.action_id,
+            payload=action.model_dump(mode="json"),
+        )
+        return action
+
     record = PendingActionModel(
-        action_id=str(uuid4())[:8],
+        action_id=action_id,
         agent_name=req.agent_name,
         action_type=req.action_type,
         summary=req.summary,
