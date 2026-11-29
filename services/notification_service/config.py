@@ -16,6 +16,7 @@ class NotificationSettings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     telegram_webhook_secret: str = ""
+    telegram_polling_enabled: bool = True
 
     slack_webhook_url: str = ""
     slack_signing_secret: str = ""

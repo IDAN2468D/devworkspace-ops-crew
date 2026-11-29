@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import logging
 from contextlib import asynccontextmanager
@@ -157,16 +158,131 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
     logger.debug("Ignoring unhandled topic=%s event_type=%s", topic, event.event_type)
 
 
+_telegram_poll_task: asyncio.Task[None] | None = None
+
+
+async def _telegram_api_post(method: str, payload: dict[str, Any]) -> None:
+    """Best-effort call to Telegram Bot API (answerCallbackQuery / sendMessage)."""
+    if not settings.telegram_bot_token:
+        return
+    url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload)
+            resp.raise_for_status()
+    except Exception as exc:
+        logger.warning("Telegram API '%s' call failed: %s", method, exc)
+
+
+async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> dict[str, Any]:
+    """Process a Telegram inline-button callback_query, decide in HITL, and confirm in chat."""
+    callback_query_id = str(callback_query.get("id") or "")
+    raw_data = str(callback_query.get("data") or "")
+    chat_id = str(
+        (callback_query.get("message") or {}).get("chat", {}).get("id")
+        or settings.telegram_chat_id
+        or ""
+    )
+
+    approve, action_id = _parse_decision_token(raw_data)
+
+    try:
+        hitl_response = await _forward_decision_to_hitl(
+            action_id=action_id,
+            approve=approve,
+            note="Decided via Telegram",
+        )
+        ack_text = (
+            f"✅ Action {action_id} approved and executed"
+            if approve
+            else f"❌ Action {action_id} rejected"
+        )
+        result: dict[str, Any] = {
+            "ok": True,
+            "source": "telegram",
+            "action_id": action_id,
+            "approved": approve,
+            "hitl_response": hitl_response,
+        }
+    except HTTPException as exc:
+        ack_text = f"⚠️ Action {action_id}: {exc.detail}"
+        result = {
+            "ok": False,
+            "source": "telegram",
+            "action_id": action_id,
+            "approved": approve,
+            "error": str(exc.detail),
+        }
+
+    if callback_query_id:
+        await _telegram_api_post(
+            "answerCallbackQuery",
+            {"callback_query_id": callback_query_id, "text": ack_text[:200]},
+        )
+    if chat_id:
+        await _telegram_api_post(
+            "sendMessage",
+            {"chat_id": chat_id, "text": ack_text},
+        )
+    return result
+
+
+async def _telegram_poll_loop() -> None:
+    """Long-poll Telegram getUpdates for callback_query button clicks on localhost."""
+    offset: int | None = None
+    url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/getUpdates"
+    logger.info("Telegram getUpdates long-polling started for %s", settings.service_name)
+    try:
+        while True:
+            req_payload: dict[str, Any] = {
+                "timeout": 15,
+                "allowed_updates": ["callback_query"],
+            }
+            if offset is not None:
+                req_payload["offset"] = offset
+            try:
+                async with httpx.AsyncClient(timeout=25.0) as client:
+                    resp = await client.post(url, json=req_payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                for update in data.get("result", []):
+                    update_id = update.get("update_id")
+                    if update_id is not None:
+                        offset = int(update_id) + 1
+                    cb = update.get("callback_query")
+                    if isinstance(cb, dict):
+                        cb_data = str(cb.get("data") or "")
+                        if cb_data.startswith(("approve:", "reject:")):
+                            await _process_telegram_callback_query(cb)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("Telegram polling error: %s", exc)
+                await asyncio.sleep(3)
+    except asyncio.CancelledError:
+        logger.info("Telegram getUpdates long-polling stopped")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    global _telegram_poll_task
     await event_bus.start_consumer(
         topics=SUBSCRIBED_TOPICS,
         group_id=settings.kafka_group_id,
         handler=handle_kafka_event,
     )
+    if settings.telegram_polling_enabled and settings.telegram_bot_token:
+        _telegram_poll_task = asyncio.create_task(_telegram_poll_loop())
     try:
         yield
     finally:
+        if _telegram_poll_task is not None:
+            _telegram_poll_task.cancel()
+            try:
+                await _telegram_poll_task
+            except asyncio.CancelledError:
+                pass
+            _telegram_poll_task = None
         await event_bus.stop()
 
 
@@ -187,6 +303,7 @@ def health() -> dict[str, Any]:
         "status": "ok",
         "kafka_enabled": settings.kafka_enabled,
         "telegram_configured": dispatcher.telegram_configured,
+        "telegram_polling_active": _telegram_poll_task is not None and not _telegram_poll_task.done(),
         "slack_configured": dispatcher.slack_configured,
         "history_count": len(dispatcher.history),
     }

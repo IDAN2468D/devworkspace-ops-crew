@@ -336,3 +336,85 @@ def test_slack_interactive_forwards_to_hitl(
         json={},
     )
     assert resp5.status_code == 400
+
+
+def test_telegram_polling_callback_query_processor(monkeypatch: pytest.MonkeyPatch):
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any]) -> _MockResponse:
+            calls.append((url, json))
+            if "already_done" in url:
+                return _MockResponse(
+                    {"detail": "Action 'already_done' is already 'executed'"},
+                    status_code=409,
+                )
+            return _MockResponse({"ok": True, "status": "executed"})
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(notif_main.settings, "telegram_bot_token", "999:POLL_TOKEN")
+    monkeypatch.setattr(notif_main.settings, "telegram_chat_id", "123456")
+
+    # 1) Approve flow
+    res_approve = asyncio.run(
+        notif_main._process_telegram_callback_query(
+            {
+                "id": "cb_approve_1",
+                "data": "approve:act_501",
+                "message": {"chat": {"id": 777888}},
+            }
+        )
+    )
+    assert res_approve["ok"] is True
+    assert res_approve["approved"] is True
+    assert calls[0][0].endswith("/api/v1/hitl/act_501/decide")
+    assert calls[0][1] == {"approve": True, "note": "Decided via Telegram"}
+    assert calls[1][0] == "https://api.telegram.org/bot999:POLL_TOKEN/answerCallbackQuery"
+    assert calls[1][1]["callback_query_id"] == "cb_approve_1"
+    assert "approved and executed" in calls[1][1]["text"]
+    assert calls[2][0] == "https://api.telegram.org/bot999:POLL_TOKEN/sendMessage"
+    assert calls[2][1]["chat_id"] == "777888"
+    assert calls[2][1]["text"] == "✅ Action act_501 approved and executed"
+
+    # 2) Reject flow
+    calls.clear()
+    res_reject = asyncio.run(
+        notif_main._process_telegram_callback_query(
+            {
+                "id": "cb_reject_2",
+                "data": "reject:act_502",
+                "message": {"chat": {"id": 777888}},
+            }
+        )
+    )
+    assert res_reject["ok"] is True
+    assert res_reject["approved"] is False
+    assert calls[0][0].endswith("/api/v1/hitl/act_502/decide")
+    assert calls[0][1] == {"approve": False, "note": "Decided via Telegram"}
+    assert calls[1][0].endswith("/answerCallbackQuery")
+    assert calls[2][1]["text"] == "❌ Action act_502 rejected"
+
+    # 3) Already-decided / error flow (409) still answers callback and informs user
+    calls.clear()
+    res_err = asyncio.run(
+        notif_main._process_telegram_callback_query(
+            {
+                "id": "cb_err_3",
+                "data": "approve:already_done",
+                "message": {"chat": {"id": 777888}},
+            }
+        )
+    )
+    assert res_err["ok"] is False
+    assert "already" in res_err["error"]
+    assert calls[1][0].endswith("/answerCallbackQuery")
+    assert "already" in calls[2][1]["text"]
