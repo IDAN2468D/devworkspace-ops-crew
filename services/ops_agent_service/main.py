@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -168,7 +169,10 @@ def health() -> dict[str, Any]:
 async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     session_id = req.session_id or "default"
     context_block = memory_store.build_context_block(session_id)
-    prompt_parts: list[str] = []
+    prompt_parts: list[str] = [
+        f"[התאריך והשעה הנוכחיים (UTC): {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')} — "
+        "בעת קביעת אירועים ביומן בישראל השתמש באזור זמן +02:00 / Asia/Jerusalem.]"
+    ]
     if context_block:
         prompt_parts.append(context_block)
     if req.auto_approve:

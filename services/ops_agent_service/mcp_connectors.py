@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
@@ -6,6 +7,7 @@ from typing import Any
 
 from services.ops_agent_service.config import get_ops_settings
 
+logger = logging.getLogger(__name__)
 settings = get_ops_settings()
 
 # Strict Read-Only allowlists so agents CANNOT bypass HITL via MCP write tools
@@ -43,29 +45,41 @@ class MCPToolBundle:
         }
 
         if settings.mcp_gmail_cmd:
-            self.gmail = await self._stack.enter_async_context(
-                MCPTools(command=settings.mcp_gmail_cmd, env=google_env, include_tools=GMAIL_READ_TOOLS)
-            )
-        if settings.mcp_drive_cmd:
-            self.drive = await self._stack.enter_async_context(
-                MCPTools(command=settings.mcp_drive_cmd, env=google_env, include_tools=DRIVE_READ_TOOLS)
-            )
-        if settings.mcp_calendar_cmd:
-            self.calendar = await self._stack.enter_async_context(
-                MCPTools(
-                    command=settings.mcp_calendar_cmd,
-                    env=google_env,
-                    include_tools=CALENDAR_READ_TOOLS,
+            try:
+                self.gmail = await self._stack.enter_async_context(
+                    MCPTools(command=settings.mcp_gmail_cmd, env=google_env, include_tools=GMAIL_READ_TOOLS)
                 )
-            )
-        if settings.mcp_github_cmd and settings.github_personal_access_token:
+            except Exception as exc:
+                logger.warning("Gmail MCP server unavailable (%s); falling back to direct live Google API", exc)
+        if settings.mcp_drive_cmd:
+            try:
+                self.drive = await self._stack.enter_async_context(
+                    MCPTools(command=settings.mcp_drive_cmd, env=google_env, include_tools=DRIVE_READ_TOOLS)
+                )
+            except Exception as exc:
+                logger.warning("Drive MCP server unavailable (%s); falling back to direct live Google API", exc)
+        if settings.mcp_calendar_cmd:
+            try:
+                self.calendar = await self._stack.enter_async_context(
+                    MCPTools(
+                        command=settings.mcp_calendar_cmd,
+                        env=google_env,
+                        include_tools=CALENDAR_READ_TOOLS,
+                    )
+                )
+            except Exception as exc:
+                logger.warning("Calendar MCP server unavailable (%s); falling back to direct live Google API", exc)
+        if settings.mcp_github_cmd and settings.github_personal_access_token and not settings.github_personal_access_token.endswith("xxx"):
             github_env = {
                 **os.environ,
                 "GITHUB_PERSONAL_ACCESS_TOKEN": settings.github_personal_access_token,
             }
-            self.github = await self._stack.enter_async_context(
-                MCPTools(command=settings.mcp_github_cmd, env=github_env, include_tools=GITHUB_READ_TOOLS)
-            )
+            try:
+                self.github = await self._stack.enter_async_context(
+                    MCPTools(command=settings.mcp_github_cmd, env=github_env, include_tools=GITHUB_READ_TOOLS)
+                )
+            except Exception as exc:
+                logger.warning("GitHub MCP server unavailable (%s); falling back to direct GitHub REST API", exc)
 
     async def close(self) -> None:
         await self._stack.aclose()
