@@ -1,11 +1,11 @@
 import base64
 from collections.abc import Callable
-from email.message import EmailMessage
 from typing import Any
 
 import httpx
 
 from services.hitl_service.config import get_hitl_settings
+from services.hitl_service.email_templates import build_styled_email_message
 from shared.google_auth import load_google_access_token, refresh_google_access_token
 
 settings = get_hitl_settings()
@@ -23,10 +23,7 @@ def _execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
 
     access_token = _load_google_access_token() if settings.use_real_mcp else None
     if settings.use_real_mcp and access_token:
-        msg = EmailMessage()
-        msg["To"] = to_addr
-        msg["Subject"] = subject
-        msg.set_content(body)
+        msg = build_styled_email_message(to_addr=to_addr, subject=subject, body=body)
         raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
 
         resp = httpx.post(
@@ -75,10 +72,7 @@ def _execute_gmail_send(payload: dict[str, Any]) -> dict[str, Any]:
 
     access_token = _load_google_access_token() if settings.use_real_mcp else None
     if settings.use_real_mcp and access_token:
-        msg = EmailMessage()
-        msg["To"] = to_addr
-        msg["Subject"] = subject
-        msg.set_content(body)
+        msg = build_styled_email_message(to_addr=to_addr, subject=subject, body=body)
         raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
 
         resp = httpx.post(

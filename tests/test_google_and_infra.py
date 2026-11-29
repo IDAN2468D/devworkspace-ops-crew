@@ -364,3 +364,33 @@ async def test_kafka_event_bus_retries_and_routes_to_dlq():
     )
     assert flaky_calls == 2
     assert len(bus2.dlq_events) == 0
+
+
+def test_executive_light_rtl_email_template_and_mime_builder():
+    from services.hitl_service.email_templates import (
+        build_styled_email_message,
+        render_executive_email_html,
+    )
+
+    body = (
+        "### סיכום יומי\n"
+        "- **פגישות:** `Daily Standup` בשעה 09:30\n"
+        "- קישור: https://github.com/IDAN2468D/devworkspace-ops-crew\n"
+        "---\n"
+        "בדיקת אבטחה: <script>alert(1)</script>"
+    )
+    rendered = render_executive_email_html(subject="בריף בוקר מעוצב", body=body)
+    assert 'dir="rtl"' in rendered
+    assert "linear-gradient(135deg,#1e3a8a 0%,#4f46e5 100%)" in rendered
+    assert "עידן כזם" in rendered
+    assert "DevWorkspace Ops Crew" in rendered
+    assert "<strong" in rendered
+    assert "<code" in rendered
+    assert "<script>" not in rendered
+    assert "&lt;script&gt;" in rendered
+
+    mime_msg = build_styled_email_message("idankzm@gmail.com", "בריף בוקר מעוצב", body)
+    assert mime_msg.is_multipart()
+    content_types = [part.get_content_type() for part in mime_msg.walk()]
+    assert "text/plain" in content_types
+    assert "text/html" in content_types
