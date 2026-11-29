@@ -1,82 +1,381 @@
-# DevWorkspace Ops Crew — Microservices Architecture
+<div align="center">
 
-מערכת `Multi-Agent` מבוזרת (`Microservices`) מבוססת `FastAPI`, `Agno`, `MCP`, `ChromaDB RAG`, `Apache Kafka` + `Kafka UI`, `Elasticsearch`, `PostgreSQL`, `Redis`, `Prometheus` ו-`Grafana` לאוטומציה יומיומית של `Gmail`, `Google Drive`, `Google Calendar` ו-`GitHub` עם שער אישורים אנושי (`HITL`).
+# 🚀 DevWorkspace Ops Crew
 
-## ארכיטקטורת השירותים (8 מיקרוסרוויסים)
+### מערכת Multi-Agent מבוזרת (8 מיקרוסרוויסים) לאוטומציית Workspace, סקירת קוד ואישורי HITL בזמן אמת מהנייד
 
-| שירות | פורט | תפקיד | אחסון / תשתית |
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Agno Multi-Agent](https://img.shields.io/badge/Agno-5%20AI%20Agents%20%2B%20MCP-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
+[![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%20%2B%20DLQ-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
+[![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20(3%20DBs)-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Redis 7](https://img.shields.io/badge/Redis-7%20(Memory%20%2B%20Rate%20Limit)-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
+[![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-15%20Containers-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![Tests](https://img.shields.io/badge/Tests-90%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
+
+[יכולות מרכזיות](#-יכולות-מרכזיות) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-5-הסוכנים-opssupervisor) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [מדריך API](#-נקודות-קצה-מרכזיות-api-gateway--8000) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [חיבור Telegram](#-חיבור-בוט-telegram-אישי-אישור-חי-מ-localhost)
+
+</div>
+
+---
+
+## ✨ יכולות מרכזיות
+
+מערכת `DevWorkspace Ops Crew` מאחדת אוטומציה יומיומית של **Gmail**, **Google Drive**, **Google Calendar** ו-**GitHub** מעל ארכיטקטורת `8` מיקרוסרוויסים מונחית-אירועים (`Event-Driven`), עם אבטחת `Read-Only MCP` ושער אישורים אנושי (`Human-in-the-Loop`) המאפשר אישור או דחייה בלחיצת כפתור ישירות מ-**Telegram** או **Slack**.
+
+| יכולת | תיאור |
+| :--- | :--- |
+| 🤖 **צוות 5 סוכני AI (`Agno` + `Gemini`)** | תזמור אוטונומי דרך `OpsSupervisor` של `GmailAgent`, `DriveLibrarianAgent`, `GoogleCalendarAgent`, `GitHubDevOpsAgent` ו-`CodeReviewAgent` לסקירת PR מול מסמכי `SPEC`. |
+| 🛡️ **שער אישורים אנושי (`HITL Gate`)** | הסוכנים פועלים ב-`Read-Only MCP Allowlists` בלבד; כל פעולת כתיבה (`gmail_draft`, `drive_move`, `calendar_event_create`, `github_issue`, `github_pr_review`) ממתינה לאישור אנושי מפורש. |
+| 📱 **אישורים חיים מהנייד (`Telegram` & `Slack`)** | `notification-service` מאזין ל-Kafka ושולח התראות עם כפתורי `Approve / Reject`, כולל תמיכה ב-**`getUpdates` Long Polling** לעבודה חלקה על `localhost` ללא `ngrok`. |
+| 🧠 **זיכרון שיחה ולמידת העדפות (`Redis`)** | `ops-agent-service` שומר היסטוריית שיחות לפי `session_id` ומאזין ל-`hitl.action.decided` כדי ללמוד העדפות והערות דחייה ולהעשיר פרומפטים עתידיים. |
+| ⏰ **מתזמן Cron מתמיד (`PostgreSQL`)** | `scheduler-service` שומר משימות (`scheduled_jobs`) והיסטוריית ריצות (`job_runs`) ב-`scheduler_db`, עם תמיכת `5-field Cron` (כגון `0 8 * * 0-4` לבריף בוקר א׳–ה׳). |
+| 🔎 **חיפוש היברידי חכם (`RRF`)** | שילוב `Reciprocal Rank Fusion` בין חיפוש סמנטי (`ChromaDB RAG`) לחיפוש טקסט מלא (`Elasticsearch 8.15`) + אינדוקס בזמן אמת של אירועי Kafka. |
+| ⚡ **Webhooks בזמן אמת (`GitHub` & `Gmail`)** | קליטת `GitHub Webhooks` מאומתי `HMAC-SHA256` (כשלון CI / פתיחת PR) והתראות `Gmail Pub/Sub Push` (פענוח Base64) עם פרסום ל-Kafka וטריאז' אוטומטי אופציונלי. |
+| 📊 **ניטור מלא (`Observability`)** | `X-Correlation-ID` מקצה לקצה, מדדי `/metrics` מכל 8 המיקרוסרוויסים ל-`Prometheus`, דשבורדים ב-`Grafana`, `Kafka UI` ו-`Dead Letter Queue` (`ops.dlq`). |
+
+---
+
+## 🏗️ ארכיטקטורת המערכת
+
+```mermaid
+flowchart TB
+    subgraph Clients["Clients & External Triggers"]
+        USER["Browser / Swagger UI / Postman"]
+        MOBILE["Telegram & Slack Mobile HITL"]
+        HOOKS["GitHub HMAC & Gmail Pub/Sub Webhooks"]
+    end
+
+    subgraph Edge["Unified Edge Layer"]
+        GW["api-gateway :8000<br/>JWT + Cookie • Redis Rate Limit • Correlation-ID • Webhooks"]
+    end
+
+    subgraph Services["7 Backend Microservices"]
+        AUTH["auth-service :8001<br/>Google OAuth 2.0 • JWT • Token Refresh"]
+        HITL["hitl-service :8002<br/>Approval Queue • Live Write Handlers"]
+        RAG["rag-service :8003<br/>Semantic SPEC Indexing & Search"]
+        OPS["ops-agent-service :8004<br/>5 Agno Agents • MCP • Memory & Learning"]
+        SEARCH["search-service :8015 -> :8005<br/>Hybrid RRF • Full-Text • Audit Reports"]
+        SCHED["scheduler-service :8006<br/>Persistent Cron • Job Run History"]
+        NOTIF["notification-service :8007<br/>Telegram Long Polling / Webhook • Slack"]
+    end
+
+    subgraph Data["Data, Messaging & Observability"]
+        PG[("PostgreSQL 16 :5432<br/>auth_db • hitl_db • scheduler_db")]
+        KAFKA{{"Apache Kafka KRaft :9092/:29092<br/>9 Topics + ops.dlq • Kafka UI :8080"}}
+        CHROMA[("ChromaDB<br/>Vector Store")]
+        ES[("Elasticsearch 8.15 :9200<br/>ops-specs • ops-events")]
+        REDIS[("Redis 7 :6379<br/>Rate Limit • Session Memory")]
+        PROM["Prometheus :9090<br/>Scrapes 8 Services /metrics"]
+        GRAF["Grafana :3000<br/>Dashboards & Alerts"]
+    end
+
+    USER --> GW
+    HOOKS --> GW
+    MOBILE <--> NOTIF
+
+    GW --> AUTH
+    GW --> HITL
+    GW --> RAG
+    GW --> OPS
+    GW --> SEARCH
+    GW --> SCHED
+    GW --> NOTIF
+    GW --> REDIS
+    GW --> KAFKA
+
+    AUTH --> PG
+    AUTH --> KAFKA
+    HITL --> PG
+    HITL --> KAFKA
+    RAG --> CHROMA
+    RAG --> KAFKA
+    OPS --> REDIS
+    OPS --> HITL
+    OPS --> RAG
+    OPS --> SEARCH
+    OPS <--> KAFKA
+    SEARCH --> ES
+    SEARCH --> RAG
+    KAFKA --> SEARCH
+    SCHED --> PG
+    SCHED --> OPS
+    SCHED --> RAG
+    SCHED --> KAFKA
+    KAFKA --> NOTIF
+    NOTIF --> HITL
+
+    PROM --> GW
+    PROM --> AUTH
+    PROM --> HITL
+    PROM --> RAG
+    PROM --> OPS
+    PROM --> SEARCH
+    PROM --> SCHED
+    PROM --> NOTIF
+    PROM --> GRAF
+```
+
+---
+
+## 🧩 קטלוג מיקרוסרוויסים ותשתיות
+
+### 8 המיקרוסרוויסים
+
+| שירות | פורט (Host → Container) | תפקיד עיקרי | אחסון ותשתית |
 | :--- | :--- | :--- | :--- |
-| `api-gateway` | `8000` | נקודת כניסה אחידה, אבטחת `JWT` + `HttpOnly Cookie`, הגבלת קצב (`Rate Limiting`), `X-Correlation-ID`, קליטת `Webhooks` בזמן אמת (`GitHub HMAC`, `Gmail Push`) וניתוב לשירותים | `Redis` + `Kafka` |
-| `auth-service` | `8001` | `Google OAuth 2.0` (`Gmail`, `Drive`, `Calendar`), הנפקת `JWT`, רענון טוקנים אוטומטי (`/google/refresh`) ושמירת טוקני `MCP` מבודדים לכל משתמש | `PostgreSQL` (`auth_db`) + `Kafka` |
-| `hitl-service` | `8002` | תור אישורים אנושי (`HITL`) והרצת `Write Handlers` חיים (`Gmail API`, `Drive API`, `Calendar API`, `GitHub API` כולל `github_pr_review`) רק לאחר אישור | `PostgreSQL` (`hitl_db`) + `Kafka` |
-| `rag-service` | `8003` | אינדוקס וחיפוש סמנטי במסמכי `SPEC` | `ChromaDB` + `Kafka` |
-| `ops-agent-service` | `8004` | צוות 5 סוכני `Agno` + `Gemini` (`Gmail`, `Drive`, `Google Calendar`, `GitHub`, ו-`CodeReviewAgent` לסקירת PR מול מסמכי `SPEC`), זיכרון שיחה מתמשך (`Session Memory`) ולמידת העדפות `HITL` | `Redis` (עם `in-memory fallback`) + `Kafka` |
-| `search-service` | `8015` (`8005` פנימי) | צרכן `Kafka` בזמן אמת המאנדקס ל-`Elasticsearch`, חיפוש טקסט מלא, דוחות, ו**חיפוש היברידי (`RRF`)** המשלב `Elasticsearch` + `ChromaDB` | `Elasticsearch 8` + `Kafka` |
-| `scheduler-service` | `8006` | מתזמן משימות אוטומטי (`morning_brief`, `drive_rag_sync`) עם תמיכת `Cron`, שמירה מתמדת והיסטוריית ריצות (`job_runs`) | `PostgreSQL` (`scheduler_db`) + `Kafka` |
-| `notification-service` | `8007` | התראות `Kafka` בזמן אמת ל-`Telegram` ו-`Slack` עם כפתורי אישור/דחייה (`Mobile HITL`) והיסטוריית התראות (`dry_run` ללא טוקנים) | `HTTP` + `Kafka` |
-| `kafka-ui` | `8080` | ממשק ניהול ויזואלי לצפייה ב-Topics, הודעות, `DLQ` ו-Consumer Groups | `Apache Kafka (KRaft)` |
-| `elasticsearch` | `9200` | מנוע חיפוש טקסט מלא וסינון בזמן אמת (`ops-specs`, `ops-events`) | `Elasticsearch 8.15` |
-| `redis` | `6379` | אחסון `Sliding Window Rate Limiting` (`api-gateway`) וזיכרון שיחה + העדפות `HITL` (`ops-agent-service`) | `Redis 7` |
-| `prometheus` | `9090` | איסוף מדדי `/metrics` מכל `8` המיקרוסרוויסים | `Prometheus` |
-| `grafana` | `3000` | דשבורדים וניטור מדדי מערכת וזמני תגובה | `Grafana` |
+| **`api-gateway`** | `8000 → 8000` | נקודת כניסה אחידה, אימות `JWT` + `HttpOnly Cookie`, `Sliding Window Rate Limiting`, `X-Correlation-ID`, קליטת Webhooks (`GitHub`/`Gmail`) וניתוב לשירותים | `Redis` (עם `in-memory fallback`) + `Kafka` |
+| **`auth-service`** | `8001 → 8001` | `Google OAuth 2.0` (`Gmail`, `Drive`, `Calendar`), הנפקת `JWT`, רענון טוקנים (`/google/refresh`) ושמירת טוקני `MCP` מבודדים לכל משתמש | `PostgreSQL` (`auth_db`) + `Kafka` |
+| **`hitl-service`** | `8002 → 8002` | תור אישורים אנושי (`HITL`) והרצת `Write Handlers` חיים (`Gmail`, `Drive`, `Calendar`, `GitHub` כולל `github_pr_review`) רק לאחר אישור | `PostgreSQL` (`hitl_db`) + `Kafka` |
+| **`rag-service`** | `8003 → 8003` | חלוקת מסמכי `SPEC` למקטעים (`Chunking`), אינדוקס וחיפוש סמנטי | `ChromaDB` + `Kafka` |
+| **`ops-agent-service`** | `8004 → 8004` | צוות 5 סוכני `Agno` + `Gemini` עם חיבורי `MCP` בקריאה בלבד, זיכרון שיחה מתמשך (`Session Memory`) ולמידת העדפות מהחלטות `HITL` | `Redis` (עם `in-memory fallback`) + `Kafka` |
+| **`search-service`** | `8015 → 8005` | צרכן Kafka בזמן אמת המאנדקס ל-Elasticsearch, חיפוש טקסט מלא, דוחות ו**חיפוש היברידי (`RRF`)** המשלב `Elasticsearch` + `ChromaDB` | `Elasticsearch 8.15` + `Kafka` |
+| **`scheduler-service`** | `8006 → 8006` | מתזמן משימות אוטומטי (`morning_brief`, `drive_rag_sync`) עם תמיכת `5-field Cron`, שמירה מתמדת והיסטוריית ריצות (`job_runs`) | `PostgreSQL` (`scheduler_db`) + `Kafka` |
+| **`notification-service`** | `8007 → 8007` | התראות Kafka בזמן אמת ל-`Telegram` ו-`Slack` עם כפתורי אישור/דחייה (`Mobile HITL`), תמיכה ב-`getUpdates` Long Polling ומצב `dry_run` אוטומטי ללא טוקנים | `HTTP` + `Kafka` |
 
-## צוות הסוכנים (`OpsSupervisor`)
+### 7 שירותי תשתית (`Docker Compose`)
 
-- **GmailAgent**: סריקת תיבת הדואר וסיכום הודעות דחופות (קריאה בלבד + הצעת טיוטות דרך `HITL`).
-- **DriveAgent**: סריקת קבצי Google Drive וחיפוש מסמכי `SPEC` ב-`ChromaDB RAG` ובחיפוש היברידי (`RRF`).
-- **CalendarAgent**: בדיקת לוח השנה וזמינות פגישות (+ הצעת יצירת אירועים דרך `HITL`).
-- **GitHubAgent**: בדיקת Issues, PRs ו-CI Workflows (+ הצעת פתיחת Issues דרך `HITL`).
-- **CodeReviewAgent**: סוכן מומחה לסקירת קוד (`PR Diff`) מול מסמכי `SPEC` קיימים והצעת תגובות סקירה מובנות (`github_pr_review`) דרך שער האישורים (`HITL`).
+| תשתית | פורט | תפקיד |
+| :--- | :--- | :--- |
+| **`postgres`** | `5432` | מסד נתונים `PostgreSQL 16` עם 3 בסיסי נתונים מבודדים: `auth_db`, `hitl_db`, `scheduler_db` |
+| **`kafka`** | `29092` (`9092` פנימי) | `Apache Kafka 3.8 (KRaft)` להעברת אירועים אסינכרוניים בין כלל השירותים |
+| **`kafka-ui`** | `8080` | ממשק ווב לצפייה ב-Topics, הודעות, Consumer Groups ו-`ops.dlq` |
+| **`elasticsearch`** | `9200` | מנוע חיפוש טקסט מלא ואודיט בזמן אמת (`ops-specs`, `ops-events`) |
+| **`redis`** | `6379` | אחסון `Sliding Window Rate Limiting` (`api-gateway`) וזיכרון שיחה + העדפות `HITL` (`ops-agent-service`) |
+| **`prometheus`** | `9090` | איסוף מדדי `/metrics` מכל 8 המיקרוסרוויסים כל 15 שניות |
+| **`grafana`** | `3000` | דשבורדים וניטור מדדי מערכת, קצב בקשות וזמני תגובה |
 
-## אירועי Kafka (`Topics`) ו-`Dead Letter Queue`
+---
 
-- `auth.user.authenticated` — מפורסם ע"י `auth-service` בהתחברות/הרשמה.
-- `hitl.action.requested` — מפורסם ע"י `hitl-service` בעת הפקדת פעולה לאישור (`gmail_draft`, `drive_move`, `calendar_event_create`, `github_issue`, `github_pr_review`).
-- `hitl.action.decided` — מפורסם ע"י `hitl-service` לאחר אישור/ביצוע/דחייה (נצרך גם ע"י `ops-agent-service` ללמידת העדפות).
-- `rag.document.ingested` — מפורסם ע"י `rag-service` ומאונדקס בזמן אמת ע"י `search-service` ל-`Elasticsearch`.
-- `ops.run.completed` — מפורסם ע"י `ops-agent-service` בסיום הרצת `OpsSupervisor`.
-- `scheduler.job.executed` — מפורסם ע"י `scheduler-service` בסיום הרצת משימה מתוזמנת.
-- `webhook.github.received` — מפורסם ע"י `api-gateway` בעת קבלת Webhook מאומת (`HMAC-SHA256`) מ-GitHub (כשל CI או פתיחת/עדכון PR).
-- `webhook.gmail.received` — מפורסם ע"י `api-gateway` בעת קבלת התראת `Google Pub/Sub` מ-Gmail.
-- `notification.sent` — מפורסם ע"י `notification-service` לאחר שליחת (או `dry_run`) התראה ל-Telegram/Slack.
-- `ops.dlq` — תור `Dead Letter Queue` שאליו מנותבות הודעות לאחר מיצוי ניסיונות `Retry` אוטומטיים בצרכנים.
+## 🤖 צוות 5 הסוכנים (`OpsSupervisor`)
 
-## נקודות קצה מרכזיות (`API Gateway` — פורט `8000`)
+> [!IMPORTANT]
+> **עקרון בטיחות (`Read-Only MCP` + `HITL Gate`):** לכל סוכן גישה לקריאה בלבד דרך `MCP Allowlists`. אף סוכן אינו מבצע שינוי ישיר ב-Gmail, Drive, Calendar או GitHub — כל הצעת פעולה מופקדת ב-`hitl-service` ומבוצעת אך ורק לאחר אישור אנושי מפורש (דרך API, Postman, Telegram או Slack).
 
-- **Swagger UI**: `http://127.0.0.1:8000/docs`
-- **Aggregated Health**: `GET /health`
-- **Prometheus Metrics**: `GET /metrics` (זמין בכל אחד מ-`8` המיקרוסרוויסים)
-- **Google OAuth Login & Refresh**: `GET /api/v1/auth/google/login`, `POST /api/v1/auth/google/refresh`
-- **Ops Crew, Session Memory & Preferences**: `POST /api/v1/ops/run`, `GET /api/v1/ops/sessions/{session_id}`, `DELETE /api/v1/ops/sessions/{session_id}`, `GET /api/v1/ops/preferences`
-- **HITL Queue & Decisions**: `GET /api/v1/hitl/pending`, `POST /api/v1/hitl/{action_id}/decide`
-- **Hybrid Search (`Elasticsearch` + `ChromaDB RRF`)**: `GET /api/v1/search/hybrid?q=...`
-- **Full-Text Search & Reports**: `GET /api/v1/search/specs?q=...`, `GET /api/v1/search/events?q=...`, `GET /api/v1/search/reports/summary`
-- **Scheduler Jobs & Run History**: `GET /api/v1/scheduler/jobs`, `POST /api/v1/scheduler/jobs`, `POST /api/v1/scheduler/jobs/{job_id}/trigger`, `GET /api/v1/scheduler/jobs/{job_id}/runs`
-- **Notifications (Telegram / Slack HITL)**: `GET /api/v1/notifications/history`, `POST /api/v1/notifications/test`, `POST /api/v1/notifications/telegram/callback`, `POST /api/v1/notifications/slack/interactive`
-- **Real-Time Webhooks**: `POST /api/v1/webhooks/github`, `POST /api/v1/webhooks/gmail`
+| סוכן | תחומי אחריות וכלים (קריאה בלבד) | פעולות כתיבה מוצעות (`HITL Action Type`) |
+| :--- | :--- | :--- |
+| 📧 **`GmailAgent`** | סריקת תיבת הדואר, זיהוי מיילים דחופים וסיכום שרשורים (`Gmail MCP Read-Only`) | `gmail_draft` — יצירת טיוטת תגובה |
+| 📁 **`DriveLibrarianAgent`** | סריקת תיקיות Drive וחיפוש מסמכי `SPEC` ב-`ChromaDB RAG` ובחיפוש היברידי (`RRF`) | `drive_move` — ארגון/העברת מסמכים |
+| 📅 **`GoogleCalendarAgent`** | קריאת אירועים, בדיקת חלונות זמן פנויים והכנת סדר יום (`Calendar MCP Read-Only`) | `calendar_event_create` — יצירת פגישה חדשה |
+| 🐙 **`GitHubDevOpsAgent`** | בדיקת Issues, Pull Requests וסטטוס ריצות CI (`GitHub MCP Read-Only`) | `github_issue` — פתיחת Issue חדש |
+| 🔍 **`CodeReviewAgent`** | שליפת `PR Diff` (`get_github_pr_diff`), הצלבה מול מסמכי `SPEC` ב-RAG/Hybrid Search וכתיבת סקירת קוד מובנית | `github_pr_review` — פרסום Review על Pull Request |
 
-## הרצה מהירה עם Docker Compose
+---
 
-1. העתק את קובץ המשתנים והכנס את ה-`GOOGLE_API_KEY`:
+## 📡 ארכיטקטורת אירועים (`Kafka` + `DLQ`)
+
+| Topic | מפרסם (`Producer`) | צרכנים (`Consumers`) | תיאור האירוע |
+| :--- | :--- | :--- | :--- |
+| `auth.user.authenticated` | `auth-service` | `search-service` | התחברות/הרשמה של משתמש דרך Google OAuth |
+| `hitl.action.requested` | `hitl-service` | `search-service`, `notification-service` | הפקדת פעולה חדשה לתור האישורים (`gmail_draft`, `github_pr_review` וכו') |
+| `hitl.action.decided` | `hitl-service` | `search-service`, `ops-agent-service` | אישור, ביצוע או דחיית פעולה (משמש גם ללמידת העדפות בסוכנים) |
+| `rag.document.ingested` | `rag-service` | `search-service` | אינדוקס מסמך `SPEC` חדש ל-ChromaDB וסנכרון ל-Elasticsearch |
+| `ops.run.completed` | `ops-agent-service` | `search-service`, `notification-service` | סיום הרצת `OpsSupervisor` כולל סיכום ומספר פעולות ממתינות |
+| `scheduler.job.executed` | `scheduler-service` | `search-service`, `notification-service` | סיום הרצת משימה מתוזמנת (`morning_brief`, `drive_rag_sync`) |
+| `webhook.github.received` | `api-gateway` | `search-service` | קבלת GitHub Webhook מאומת `HMAC-SHA256` (כשלון CI / PR) |
+| `webhook.gmail.received` | `api-gateway` | `search-service` | קבלת התראת `Google Cloud Pub/Sub` מ-Gmail |
+| `notification.sent` | `notification-service` | `search-service` | תיעוד משלוח (או `dry_run`) של התראה ל-Telegram / Slack |
+| `ops.dlq` | כל צרכני Kafka | ניטור (`Kafka UI`) | תור `Dead Letter Queue` להודעות שכשלו לאחר מיצוי `Retries` |
+
+---
+
+## 🌐 נקודות קצה מרכזיות (`API Gateway` — `:8000`)
+
+### 🩺 בריאות ומדדים (`Health & Observability`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `GET` | `/health` | בדיקת בריאות מאוחדת של ה-Gateway וכל 7 השירותים הפנימיים |
+| `GET` | `/metrics` | מדדי `Prometheus` (זמין בכל אחד מ-8 המיקרוסרוויסים) |
+| `GET` | `/docs` | ממשק `Swagger UI` אינטראקטיבי |
+
+### 🔐 אימות ואבטחה (`Auth Service`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/auth/google/login` | קבלת כתובת התחברות Google OAuth 2.0 (כולל Scopes ל-MCP) |
+| `GET` | `/api/v1/auth/google/callback` | השלמת OAuth, שמירת טוקן משתמש והנפקת `JWT` + `HttpOnly Cookie` |
+| `POST` | `/api/v1/auth/google/refresh` | רענון אוטומטי של `Google OAuth Access Token` |
+| `GET` | `/api/v1/auth/me` | החזרת פרטי המשתמש המחובר |
+| `POST` | `/api/v1/auth/logout` | התנתקות ומחיקת עוגיית הסשן |
+
+### 🤖 צוות הסוכנים, זיכרון ולמידת העדפות (`Ops Agent Service`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/ops/run` | הרצת `OpsSupervisor` (תומך ב-`session_id` להעשרת קונטקסט והתמדת שיחה) |
+| `POST` | `/api/v1/mcp/reconnect` | חיבור מחדש לשרתי Google MCP ללא הפעלה מחדש |
+| `GET` | `/api/v1/ops/sessions/{session_id}` | שליפת היסטוריית שיחה שמורה מ-Redis (או בזיכרון) |
+| `DELETE` | `/api/v1/ops/sessions/{session_id}` | ניקוי זיכרון שיחה עבור סשן מסוים |
+| `GET` | `/api/v1/ops/preferences` | צפייה בהעדפות HITL שנלמדו מהחלטות עבר |
+| `POST` | `/api/v1/ops/feedback` | הזנת משוב/העדפה ידנית לסוכנים |
+
+### 🛡️ שער אישורים אנושי (`HITL Service`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/hitl/pending` | רשימת כל הפעולות הממתינות לאישור |
+| `POST` | `/api/v1/hitl/actions` | הפקדת פעולה חדשה לתור (`gmail_draft`, `drive_move`, `calendar_event_create`, `github_issue`, `github_pr_review`) |
+| `GET` | `/api/v1/hitl/{action_id}` | צפייה בפרטי פעולה וסטטוס ביצוע |
+| `POST` | `/api/v1/hitl/{action_id}/decide` | אישור (`approve: true`) וביצוע ה-Handler או דחייה (`approve: false`) |
+
+### 🔎 חיפוש סמנטי והיברידי (`RAG` & `Search Service`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/rag/ingest` | אינדוקס מסמך `SPEC` ל-ChromaDB ופרסום `rag.document.ingested` |
+| `GET` | `/api/v1/rag/search?q=...` | חיפוש סמנטי וקטורי במסמכי `SPEC` |
+| `GET` | `/api/v1/search/hybrid?q=...` | חיפוש היברידי חכם (`RRF`) המשלב Elasticsearch + ChromaDB |
+| `GET` | `/api/v1/search/specs?q=...` | חיפוש טקסט מלא במסמכי `SPEC` ב-Elasticsearch |
+| `GET` | `/api/v1/search/events?q=...` | חיפוש בזמן אמת ביומן אירועי Kafka (`ops-events`) |
+| `GET` | `/api/v1/search/reports/summary` | דוח סיכום אירועים ומסמכים מאונדקסים |
+
+### ⏰ מתזמן Cron מתמיד (`Scheduler Service`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/scheduler/jobs` | רשימת כל המשימות המתוזמנות (כולל `cron_expression` וסטטוס אחרון) |
+| `POST` | `/api/v1/scheduler/jobs` | יצירת משימה מתוזמנת חדשה עם תמיכה באימות `5-field Cron` |
+| `POST` | `/api/v1/scheduler/jobs/{job_id}/trigger` | הפעלה ידנית מיידית של משימה ושמירת הריצה ב-`job_runs` |
+| `GET` | `/api/v1/scheduler/jobs/{job_id}/runs` | שליפת היסטוריית הריצות השמורה ב-`PostgreSQL` (מהחדש לישן) |
+| `DELETE` | `/api/v1/scheduler/jobs/{job_id}` | מחיקת משימה והיסטוריית הריצות שלה |
+
+### 📱 התראות ואישורים מהנייד (`Notification Service`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/notifications/history` | היסטוריית ההתראות שנשלחו (כולל מצב `dry_run`) |
+| `POST` | `/api/v1/notifications/test` | שליחת התראת בדיקה ל-Telegram / Slack |
+| `POST` | `/api/v1/notifications/telegram/callback` | קליטת לחיצת כפתור `Approve/Reject` מ-Telegram Webhook |
+| `POST` | `/api/v1/notifications/slack/interactive` | קליטת פעולה אינטראקטיבית מ-Slack והעברתה ל-`hitl-service` |
+
+### ⚡ Webhooks בזמן אמת (`API Gateway`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/webhooks/github` | קליטת GitHub Webhook (`workflow_run` / `pull_request`), אימות `X-Hub-Signature-256` (`HMAC-SHA256`), פרסום ל-Kafka וטריאז' אוטומטי |
+| `POST` | `/api/v1/webhooks/gmail` | קליטת התראת `Google Pub/Sub Push`, אימות `X-Webhook-Token`, פענוח Base64 ופרסום ל-Kafka |
+
+---
+
+## 🚀 הרצה מהירה עם Docker Compose
+
+### 1. הכנת קובץ משתני הסביבה
+```bash
+cp .env.example .env
+```
+ערוך את `.env` והזן לכל הפחות את `GOOGLE_API_KEY` (מפתח Gemini). שאר המשתנים (`TELEGRAM_*`, `SLACK_*`, `GITHUB_WEBHOOK_SECRET`) הם אופציונליים — ללא הגדרתם השירותים עובדים במצב `dry_run` נוח לפיתוח מקומי.
+
+### 2. הרמת כל 15 הקונטיינרים
+```bash
+docker compose up -d --build
+```
+
+### 3. בדיקת תקינות וממשקי ניטור
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+| ממשק | כתובת מקומית | הערות |
+| :--- | :--- | :--- |
+| **API Gateway Swagger UI** | `http://127.0.0.1:8000/docs` | נקודת הכניסה המרכזית לכל 8 השירותים |
+| **Aggregated Health Check** | `http://127.0.0.1:8000/health` | מאמת שכל 7 השירותים הפנימיים מדווחים `ok` |
+| **Kafka UI** | `http://127.0.0.1:8080` | צפייה ב-9 ה-Topics וב-`ops.dlq` |
+| **Elasticsearch** | `http://127.0.0.1:9200` | אשכול `8.15` מקומי (`search-service` על פורט `8015`) |
+| **Prometheus** | `http://127.0.0.1:9090` | איסוף `/metrics` מכל 8 המיקרוסרוויסים |
+| **Grafana** | `http://127.0.0.1:3000` | התחברות ברירת מחדל: `admin` / `admin` |
+
+---
+
+## 📱 חיבור בוט Telegram אישי (אישור חי מ-`localhost`)
+
+> [!TIP]
+> **אין צורך ב-`ngrok` או דומיין ציבורי!** שירות `notification-service` מפעיל אוטומטית **`getUpdates` Long Polling** (`TELEGRAM_POLLING_ENABLED=true`) ברגע ש-`TELEGRAM_BOT_TOKEN` מוגדר, כך שלחיצה על כפתורי **Approve / Reject** בטלגרם מפעילה את `hitl-service` ישירות על המחשב המקומי שלך ומחזירה לך הודעת אישור מיידית.
+
+1. **צור בוט חדש בטלגרם:** פתח צ'אט עם `@BotFather`, שלח `/newbot`, וקבל את ה-`TELEGRAM_BOT_TOKEN`.
+2. **שלח הודעת פתיחה לבוט שלך** (למשל `/start`) ושלוף את ה-`chat.id` שלך:
    ```bash
-   cp .env.example .env
+   curl "https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates"
    ```
-2. הרם את כל המיקרוסרוויסים והתשתיות (`PostgreSQL`, `Kafka`, `Kafka UI`, `Elasticsearch`, `Redis`, `Prometheus`, `Grafana`):
+3. **הוסף את המשתנים לקובץ `.env`** (לעולם אל תעלה את `.env` ל-Git!):
+   ```env
+   TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrSTUvwxYZ
+   TELEGRAM_CHAT_ID=123456789
+   TELEGRAM_POLLING_ENABLED=true
+   ```
+4. **בנה והפעל מחדש את `notification-service`:**
    ```bash
-   docker compose up -d --build
+   docker compose up -d --build notification-service
    ```
-3. ממשקי ניטור וניהול זמינים:
-   * **API Gateway Swagger**: `http://127.0.0.1:8000/docs`
-   * **Aggregated Health**: `http://127.0.0.1:8000/health`
-   * **Kafka UI**: `http://127.0.0.1:8080`
-   * **Elasticsearch**: `http://127.0.0.1:9200`
-   * **Prometheus**: `http://127.0.0.1:9090`
-   * **Grafana**: `http://127.0.0.1:3000`
+5. **אמת שה-Polling פעיל ושלח התראת בדיקה:**
+   ```bash
+   curl http://127.0.0.1:8007/health
+   # Expected: {"status":"ok","telegram_configured":true,"telegram_polling_active":true,...}
 
-## הרצת טסטים (`pytest`)
+   curl -X POST http://127.0.0.1:8000/api/v1/hitl/actions \
+     -H "Content-Type: application/json" \
+     -d '{"agent_name":"CodeReviewAgent","action_type":"github_pr_review","summary":"Approve PR #42 after SPEC check","payload":{"repo":"IDAN2468D/mcp-ai-ide-core","pr_number":42,"event":"APPROVE","body":"LGTM!"}}'
+   ```
+   תקבל מיד הודעה בטלגרם עם כפתורי **✅ Approve** ו-**❌ Reject** — לחיצה עליהם תעדכן את `hitl-service` ותשלח חזרה אישור ביצוע בצ'אט!
 
-הטסטים רצים בצורה מבודדת (ללא תלות בשרתי `Kafka` / `Elasticsearch` / `Redis` / `Gemini` חיצוניים):
+---
+
+## 📮 אוסף Postman (`v2` — 9 תיקיות, 36 בקשות)
+
+הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id` ו-`job_id`):
+
+| # | תיקייה | תכולה עיקרית |
+| :---: | :--- | :--- |
+| `01` | **בדיקות תקינות (`Health Checks`)** | Aggregated Health (כל 8 השירותים), Elasticsearch Cluster Health, Prometheus `/metrics` |
+| `02` | **התחברות ואבטחה (`Auth & Google OAuth`)** | Google Login URL, Token Refresh, `/me`, Logout |
+| `03` | **צוות הסוכנים ו-MCP (`Ops Agent Crew`)** | הרצת `OpsSupervisor`, חיבור מחדש ל-MCP, `GET/DELETE` לזיכרון שיחה והעדפות HITL |
+| `04` | **שער אישורים אנושי (`HITL Gate`)** | רשימת ממתינים, הפקדת פעולות (כולל Calendar), צפייה בפרטים, Approve ו-Reject |
+| `05` | **חיפוש סמנטי (`RAG - ChromaDB`)** | אינדוקס מסמך `SPEC` חדש (ChromaDB + Kafka) וחיפוש סמנטי |
+| `06` | **חיפוש טקסט מלא ודוחות (`Elasticsearch`)** | חיפוש היברידי (`RRF`), חיפוש `SPEC`, חיפוש אירועי Kafka ודוח סיכום |
+| `07` | **מתזמן משימות ואוטומציה (`Scheduler`)** | רשימת משימות, יצירת משימת Cron, הפעלה ידנית, היסטוריית ריצות (`runs`) ומחיקה |
+| `08` | **התראות ואישורים מהנייד (`Notifications`)** | היסטוריית התראות, שליחת התראת בדיקה, Telegram Callback ו-Slack Interactive |
+| `09` | **וובהוקים בזמן אמת (`Webhooks`)** | סימולציית GitHub Webhook (`workflow_run` failure) ו-Gmail Pub/Sub Push (Base64) |
+
+---
+
+## 🧪 הרצת טסטים ובדיקות איכות
+
+כל 90 הטסטים רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים):
 
 ```bash
+# הרצת כלל 90 הטסטים (10 קבצי טסטים)
 uv run --with-requirements requirements.txt pytest -v
+
+# בדיקת Lint ופורמט עם Ruff (0 שגיאות)
+uvx ruff check .
+
+# אימות תחביר Docker Compose
+docker compose config -q
+```
+
+---
+
+## 📂 מבנה הפרויקט
+
+```text
+devworkspace-ops-crew/
+├── docker-compose.yml                  # 8 מיקרוסרוויסים + 7 תשתיות (15 קונטיינרים)
+├── .env.example                        # תבנית משתני סביבה (ללא סודות)
+├── pyproject.toml                      # הגדרות pytest ו-ruff
+├── requirements.txt                    # תלויות ראשיות להרצת טסטים ופיתוח
+├── shared/                             # ספריות משותפות לכל המיקרוסרוויסים
+│   ├── auth_utils.py                   # אימות והנפקת JWT
+│   ├── errors.py                       # טיפול שגיאות אחיד (JSON Error Schema)
+│   ├── events.py                       # KafkaEventBus + 9 Topics + Retry & DLQ
+│   ├── observability.py                # X-Correlation-ID + מדדי Prometheus
+│   └── schemas.py                      # מודלי Pydantic משותפים
+├── services/
+│   ├── api_gateway/                    # פורט 8000 — Proxy, Rate Limiting, Webhooks (GitHub/Gmail)
+│   ├── auth_service/                   # פורט 8001 — Google OAuth 2.0, JWT, Token Refresh
+│   ├── hitl_service/                   # פורט 8002 — HITL Queue + Live Write Handlers
+│   ├── rag_service/                    # פורט 8003 — ChromaDB Semantic SPEC Search
+│   ├── ops_agent_service/              # פורט 8004 — 5 Agno Agents, MCP, Redis Memory & Learning
+│   ├── search_service/                 # פורט 8015->8005 — Elasticsearch + Hybrid Search (RRF)
+│   ├── scheduler_service/              # פורט 8006 — Persistent PostgreSQL Cron + Run History
+│   └── notification_service/           # פורט 8007 — Telegram Long Polling/Webhook + Slack HITL
+├── infra/
+│   ├── postgres/init-dbs.sql           # יצירת auth_db, hitl_db, scheduler_db
+│   └── prometheus/prometheus.yml       # הגדרות Scrape ל-8 המיקרוסרוויסים
+├── postman/                            # אוסף Postman v2 (9 תיקיות, 36 בקשות)
+└── tests/                              # 90 טסטים יחידתיים ואינטגרטיביים
 ```
