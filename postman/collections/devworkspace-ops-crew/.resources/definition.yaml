@@ -2,7 +2,7 @@ $kind: collection
 id: 13046260-d837def9-6ca2-4c05-9e28-f54669017640
 name: DevWorkspace Ops Crew — מיקרוסרוויסים (בעברית)
 description: |-
-  אוסף בקשות מלא ומסודר עבור ארכיטקטורת 7 המיקרוסרוויסים של DevWorkspace Ops Crew: API Gateway (עם Rate Limiting ו-X-Correlation-ID), Auth (Google OAuth + Refresh + JWT), Ops Agent Crew (Agno + Gmail/Drive/Calendar/GitHub MCP), HITL Gate (מימוש חי), RAG (ChromaDB), Search Service (Elasticsearch + Hybrid Search RRF), ו-Scheduler Service (אוטומציה ו-Kafka DLQ).
+  אוסף בקשות מלא ומסודר עבור ארכיטקטורת 8 המיקרוסרוויסים של DevWorkspace Ops Crew: API Gateway (עם Rate Limiting, X-Correlation-ID ו-Webhooks בזמן אמת), Auth (Google OAuth + Refresh + JWT), Ops Agent Crew (Agno + 5 סוכנים כולל CodeReviewAgent + זיכרון שיחה ולמידת העדפות HITL), HITL Gate (מימוש חי כולל github_pr_review), RAG (ChromaDB), Search Service (Elasticsearch + Hybrid Search RRF), Scheduler Service (PostgreSQL + Cron + היסטוריית ריצות), ו-Notification Service (התראות Telegram/Slack ואישורים מהנייד).
 
   הוראות שימוש:
   1. בחר את הסביבה DevWorkspace Ops Crew — סביבה מקומית (Docker) בפינה הימנית העליונה.

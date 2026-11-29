@@ -1,0 +1,35 @@
+$kind: http-request
+description: מדמה GitHub Webhook של כשלון CI (workflow_run failure) לפרסום ל-Kafka (webhook.github.received) וטריאז' אוטומטי אופציונלי.
+url: "{{gateway_url}}/api/v1/webhooks/github"
+method: POST
+headers:
+  Content-Type: application/json
+  X-GitHub-Event: workflow_run
+  X-GitHub-Delivery: postman-demo-delivery-001
+body:
+  type: text
+  content: |-
+    {
+      "action": "completed",
+      "repository": {
+        "full_name": "IDAN2468D/mcp-ai-ide-core"
+      },
+      "workflow_run": {
+        "id": 999001,
+        "name": "CI",
+        "head_branch": "main",
+        "conclusion": "failure",
+        "html_url": "https://github.com/IDAN2468D/mcp-ai-ide-core/actions/runs/999001"
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('GitHub Webhook התקבל בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data.status).to.eql('accepted');
+          pm.expect(data.triage_kind).to.eql('workflow_run_failure');
+      });
+    language: text/javascript
+order: 1000

@@ -8,6 +8,7 @@ from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
 from services.ops_agent_service.tools import (
     fetch_unread_emails_mock,
+    get_github_pr_diff,
     index_doc_to_rag,
     list_drive_inbox_mock,
     list_open_github_items_mock,
@@ -15,6 +16,7 @@ from services.ops_agent_service.tools import (
     request_calendar_event,
     request_drive_organize,
     request_github_issue,
+    request_github_pr_review,
     request_gmail_draft,
     search_hybrid_specs,
     search_project_specs_rag,
@@ -93,15 +95,33 @@ def build_ops_supervisor(mcp_bundle: MCPToolBundle) -> Team:
         ],
     )
 
+    code_review_agent = Agent(
+        name="CodeReviewAgent",
+        role="סוקר Pull Requests מול מסמכי SPEC ומציע הערות ביקורת קוד מובנות דרך hitl-service",
+        model=model,
+        tools=[
+            get_github_pr_diff,
+            search_hybrid_specs,
+            search_project_specs_rag,
+            request_github_pr_review,
+        ],
+        instructions=[
+            "שלוף את ה-diff של ה-Pull Request באמצעות get_github_pr_diff.",
+            "השווה את השינויים בקוד למסמכי ה-SPEC והארכיטקטורה באמצעות search_hybrid_specs ו-search_project_specs_rag.",
+            "אתר באגים, חריגות ממסמכי SPEC, סיכוני אבטחה או עקיפת HITL.",
+            "הצע ביקורת קוד מובנית (APPROVE / REQUEST_CHANGES / COMMENT) באמצעות request_github_pr_review לאישור אנושי ב-HITL.",
+        ],
+    )
+
     return Team(
         name="OpsSupervisor",
         mode="coordinate",
         model=model,
-        members=[gmail_agent, drive_agent, calendar_agent, github_agent],
+        members=[gmail_agent, drive_agent, calendar_agent, github_agent, code_review_agent],
         instructions=[
             "אתה המתזמר של DevWorkspace Ops Crew.",
-            "הפעל את סוכני Gmail, Drive, Google Calendar ו-GitHub לפי הצורך.",
-            "שלב תרחישים חוצי-סוכנים: אם זוהתה הזמנה לראיון ב-Gmail, בדוק זמינות ב-GoogleCalendarAgent ושלוף הכנה מ-DriveLibrarianAgent.",
+            "הפעל את סוכני Gmail, Drive, Google Calendar, GitHub ו-CodeReviewAgent לפי הצורך.",
+            "שלב תרחישים חוצי-סוכנים: אם זוהתה הזמנה לראיון ב-Gmail, בדוק זמינות ב-GoogleCalendarAgent ושלוף הכנה מ-DriveLibrarianAgent; עבור סקירת PRs הפעל את CodeReviewAgent.",
             "אחד את הממצאים לסיכום קצר בעברית עם 3 פעולות מומלצות להיום.",
             "ציין במפורש אילו פעולות הועברו לתור ה-HITL וממתינות לאישור.",
         ],

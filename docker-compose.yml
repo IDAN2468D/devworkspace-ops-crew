@@ -183,6 +183,8 @@ services:
       HITL_SERVICE_URL: http://hitl-service:8002
       RAG_SERVICE_URL: http://rag-service:8003
       SEARCH_SERVICE_URL: http://search-service:8005
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GOOGLE_OAUTH_CREDENTIALS_PATH: /app/secrets/gdrive-oauth.json
@@ -198,6 +200,8 @@ services:
         condition: service_started
       search-service:
         condition: service_started
+      redis:
+        condition: service_healthy
       kafka:
         condition: service_healthy
 
@@ -216,7 +220,7 @@ services:
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
-      - "8005:8005"
+      - "8015:8005"
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -232,6 +236,7 @@ services:
       - path: .env
         required: false
     environment:
+      DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/scheduler_db
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
       RAG_SERVICE_URL: http://rag-service:8003
       KAFKA_ENABLED: "true"
@@ -239,11 +244,33 @@ services:
     ports:
       - "8006:8006"
     depends_on:
+      postgres:
+        condition: service_healthy
       kafka:
         condition: service_healthy
       ops-agent-service:
         condition: service_started
       rag-service:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification_service/Dockerfile
+    container_name: devworkspace-notification-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HITL_SERVICE_URL: http://hitl-service:8002
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8007:8007"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      hitl-service:
         condition: service_started
 
   api-gateway:
@@ -261,6 +288,9 @@ services:
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
       SEARCH_SERVICE_URL: http://search-service:8005
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
+      NOTIFICATION_SERVICE_URL: http://notification-service:8007
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_ENABLED: "true"
       REDIS_URL: redis://redis:6379/0
     ports:
@@ -272,6 +302,7 @@ services:
       - ops-agent-service
       - search-service
       - scheduler-service
+      - notification-service
       - redis
 
 volumes:

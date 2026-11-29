@@ -1,0 +1,22 @@
+$kind: http-request
+description: מדמה לחיצה על כפתור אישור אינטראקטיבי ב-Slack ומעביר את ההחלטה ל-hitl-service.
+url: "{{gateway_url}}/api/v1/notifications/slack/interactive"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "action_id": "{{action_id}}",
+      "approve": true,
+      "note": "Decided via Slack from Postman"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Slack Interactive טופל או שהפעולה כבר הוכרעה', function () {
+          pm.expect([200, 400, 404]).to.include(pm.response.code);
+      });
+    language: text/javascript
+order: 4000

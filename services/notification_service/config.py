@@ -1,0 +1,26 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class NotificationSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    service_name: str = "notification-service"
+    hitl_service_url: str = "http://hitl-service:8002"
+
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "kafka:9092"
+    kafka_group_id: str = "notification-service-group"
+
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    telegram_webhook_secret: str = ""
+
+    slack_webhook_url: str = ""
+    slack_signing_secret: str = ""
+
+
+@lru_cache
+def get_notification_settings() -> NotificationSettings:
+    return NotificationSettings()

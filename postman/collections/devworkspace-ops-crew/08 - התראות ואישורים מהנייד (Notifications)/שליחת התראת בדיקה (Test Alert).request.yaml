@@ -1,0 +1,25 @@
+$kind: http-request
+description: שולח התראת בדיקה דרך notification-service (במצב dry_run כאשר אין טוקנים מוגדרים).
+url: "{{gateway_url}}/api/v1/notifications/test"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "DevWorkspace Test Alert",
+      "message": "התראת בדיקה מ-Postman עבור notification-service.",
+      "action_id": "{{action_id}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('התראת הבדיקה נשלחה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('dispatched');
+          pm.expect(data.dispatched).to.be.at.least(1);
+      });
+    language: text/javascript
+order: 2000

@@ -183,9 +183,49 @@ def _execute_github_issue(payload: dict[str, Any]) -> dict[str, Any]:
     return {"mode": "dry_run", "created_issue": True, "repo": repo, "title": title}
 
 
+def _execute_github_pr_review(payload: dict[str, Any]) -> dict[str, Any]:
+    repo = payload["repo"]
+    pr_number = payload["pr_number"]
+    event = str(payload.get("event", "COMMENT")).upper()
+    body = payload.get("body", "")
+
+    if settings.github_personal_access_token and settings.use_real_mcp:
+        resp = httpx.post(
+            f"https://api.github.com/repos/{repo}/pulls/{pr_number}/reviews",
+            headers={
+                "Authorization": f"Bearer {settings.github_personal_access_token}",
+                "Accept": "application/vnd.github+json",
+            },
+            json={"event": event, "body": body},
+            timeout=15.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return {
+            "mode": "live",
+            "submitted_review": True,
+            "review_id": data.get("id"),
+            "repo": repo,
+            "pr_number": pr_number,
+            "event": event,
+            "url": data.get("html_url"),
+        }
+
+    return {
+        "mode": "dry_run",
+        "submitted_review": True,
+        "repo": repo,
+        "pr_number": pr_number,
+        "event": event,
+        "body": body,
+    }
+
+
 WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "gmail_draft": _execute_gmail_draft,
     "drive_move": _execute_drive_move,
     "calendar_event_create": _execute_calendar_event,
     "github_issue": _execute_github_issue,
+    "github_pr_review": _execute_github_pr_review,
 }
+ACTION_HANDLERS = WRITE_HANDLERS

@@ -1,0 +1,28 @@
+$kind: http-request
+description: מדמה התראת Google Cloud Pub/Sub Push מ-Gmail עם payload מקודד ב-Base64 ומפרסם ל-Kafka (webhook.gmail.received).
+url: "{{gateway_url}}/api/v1/webhooks/gmail"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "message": {
+        "data": "eyJlbWFpbEFkZHJlc3MiOiAidXNlckBleGFtcGxlLmNvbSIsICJoaXN0b3J5SWQiOiAiMTIzNDU2In0=",
+        "messageId": "postman-gmail-msg-001",
+        "publishTime": "2026-11-29T08:00:00Z"
+      },
+      "subscription": "projects/devworkspace/subscriptions/gmail-push"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Gmail Push Webhook התקבל ופוענח בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data.status).to.eql('accepted');
+          pm.expect(data.email_address).to.eql('user@example.com');
+      });
+    language: text/javascript
+order: 2000

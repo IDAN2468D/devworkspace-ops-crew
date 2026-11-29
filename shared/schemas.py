@@ -61,6 +61,7 @@ class OpsRunRequest(BaseModel):
         default="הכן לי בריף בוקר מהמיילים, הדרייב (כולל חיפוש SPEC ב-RAG) ו-GitHub, והצע פעולות נדרשות.",
         description="הנחיה ל-Ops Supervisor",
     )
+    session_id: str = Field(default="default", description="מזהה שיחה לזיכרון רציף")
 
 
 class OpsRunResponse(BaseModel):
@@ -137,6 +138,7 @@ class ScheduledJob(BaseModel):
     name: str
     job_type: str
     interval_minutes: int = Field(ge=1)
+    cron_expression: str | None = None
     enabled: bool = True
     payload: dict[str, Any] = Field(default_factory=dict)
     last_run_at: datetime | None = None
@@ -149,6 +151,7 @@ class CreateScheduledJobRequest(BaseModel):
     name: str = Field(..., min_length=2)
     job_type: str = Field(..., pattern="^(morning_brief|drive_rag_sync|ops_run)$")
     interval_minutes: int = Field(default=60, ge=1)
+    cron_expression: str | None = None
     enabled: bool = True
     payload: dict[str, Any] = Field(default_factory=dict)
 

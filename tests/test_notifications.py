@@ -1,0 +1,338 @@
+import asyncio
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from services.notification_service import channels as notif_channels
+from services.notification_service import main as notif_main
+from services.notification_service.config import NotificationSettings
+from shared.events import (
+    TOPIC_HITL_ACTION_REQUESTED,
+    TOPIC_OPS_RUN_COMPLETED,
+    TOPIC_SCHEDULER_JOB_EXECUTED,
+)
+
+
+class _MockResponse:
+    def __init__(self, json_data: dict[str, Any], status_code: int = 200) -> None:
+        self._json_data = json_data
+        self.status_code = status_code
+        self.text = str(json_data)
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise httpx.HTTPStatusError(
+                f"HTTP {self.status_code}",
+                request=httpx.Request("POST", "http://mock"),
+                response=httpx.Response(self.status_code),
+            )
+
+    def json(self) -> dict[str, Any]:
+        return self._json_data
+
+
+@pytest.fixture()
+def isolated_notification_client():
+    notif_main.dispatcher.clear_history()
+    notif_main.event_bus.published_events.clear()
+    notif_main.event_bus._local_subscribers.clear()
+    # Ensure default dry-run settings
+    notif_main.settings.telegram_bot_token = ""
+    notif_main.settings.telegram_chat_id = ""
+    notif_main.settings.telegram_webhook_secret = ""
+    notif_main.settings.slack_webhook_url = ""
+    notif_main.settings.slack_signing_secret = ""
+    with TestClient(notif_main.app) as client:
+        yield client
+
+
+def test_health_and_metrics(isolated_notification_client: TestClient):
+    resp = isolated_notification_client.get("/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["service"] == "notification-service"
+    assert body["status"] == "ok"
+    assert body["telegram_configured"] is False
+    assert body["slack_configured"] is False
+
+    metrics_resp = isolated_notification_client.get("/metrics")
+    assert metrics_resp.status_code == 200
+    assert "http_requests_total" in metrics_resp.text
+
+
+def test_kafka_hitl_action_requested_renders_buttons_in_dry_run(
+    isolated_notification_client: TestClient,
+):
+    asyncio.run(
+        notif_main.event_bus.publish(
+            topic=TOPIC_HITL_ACTION_REQUESTED,
+            event_type="hitl.action.requested",
+            key="act_1234",
+            payload={
+                "action_id": "act_1234",
+                "agent_name": "GitHubAgent",
+                "action_type": "github_create_issue",
+                "summary": "Open issue for flaky CI job",
+            },
+        )
+    )
+
+    hist_resp = isolated_notification_client.get("/api/v1/notifications/history")
+    assert hist_resp.status_code == 200
+    data = hist_resp.json()
+    assert data["total"] == 2
+
+    by_channel = {item["channel"]: item for item in data["notifications"]}
+    assert set(by_channel.keys()) == {"telegram", "slack"}
+
+    tg = by_channel["telegram"]
+    assert tg["mode"] == "dry_run"
+    assert tg["delivered"] is True
+    assert tg["action_id"] == "act_1234"
+    keyboard = tg["payload"]["reply_markup"]["inline_keyboard"][0]
+    assert keyboard[0]["callback_data"] == "approve:act_1234"
+    assert keyboard[1]["callback_data"] == "reject:act_1234"
+
+    sl = by_channel["slack"]
+    assert sl["mode"] == "dry_run"
+    assert sl["delivered"] is True
+    action_blocks = [b for b in sl["payload"]["blocks"] if b["type"] == "actions"]
+    assert len(action_blocks) == 1
+    values = [el["value"] for el in action_blocks[0]["elements"]]
+    assert values == ["approve:act_1234", "reject:act_1234"]
+
+
+def test_kafka_ops_run_and_scheduler_events_dispatch_summaries(
+    isolated_notification_client: TestClient,
+):
+    asyncio.run(
+        notif_main.event_bus.publish(
+            topic=TOPIC_OPS_RUN_COMPLETED,
+            event_type="ops.run.completed",
+            payload={
+                "summary": "Morning brief generated with 2 pending actions",
+                "pending_actions_count": 2,
+            },
+        )
+    )
+    asyncio.run(
+        notif_main.event_bus.publish(
+            topic=TOPIC_SCHEDULER_JOB_EXECUTED,
+            event_type="scheduler.job.executed",
+            key="morning_brief",
+            payload={
+                "job_id": "morning_brief",
+                "name": "Daily Morning Brief",
+                "job_type": "morning_brief",
+                "status": "succeeded",
+            },
+        )
+    )
+
+    resp = isolated_notification_client.get(
+        "/api/v1/notifications/history",
+        params={"channel": "telegram"},
+    )
+    assert resp.status_code == 200
+    items = resp.json()["notifications"]
+    assert len(items) == 2
+    event_types = {item["event_type"] for item in items}
+    assert event_types == {"ops.run.completed", "scheduler.job.executed"}
+    # Non-HITL events should not attach inline_keyboard buttons
+    for item in items:
+        assert "reply_markup" not in item["payload"]
+
+
+def test_custom_notification_endpoint_and_history_filter(
+    isolated_notification_client: TestClient,
+):
+    resp = isolated_notification_client.post(
+        "/api/v1/notifications/test",
+        json={
+            "message": "Deployment finished successfully",
+            "title": "CI Alert",
+            "channels": ["slack"],
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["dispatched"] == 1
+    assert body["records"][0]["channel"] == "slack"
+    assert body["records"][0]["mode"] == "dry_run"
+
+    bad = isolated_notification_client.post(
+        "/api/v1/notifications/test",
+        json={"message": "Hi", "channels": ["sms"]},
+    )
+    assert bad.status_code == 400
+
+
+def test_live_dispatch_posts_to_telegram_and_slack(monkeypatch: pytest.MonkeyPatch):
+    posted: list[tuple[str, dict[str, Any]]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any]) -> _MockResponse:
+            posted.append((url, json))
+            return _MockResponse({"ok": True})
+
+    monkeypatch.setattr(notif_channels.httpx, "AsyncClient", FakeAsyncClient)
+
+    live_settings = NotificationSettings(
+        telegram_bot_token="12345:TEST_TOKEN",
+        telegram_chat_id="-100999",
+        slack_webhook_url="https://hooks.slack.com/services/T00/B00/XXX",
+    )
+    dispatcher = notif_channels.NotificationDispatcher(live_settings)
+    records = asyncio.run(
+        dispatcher.dispatch(
+            text="Approve PR #42?",
+            event_type="hitl.action.requested",
+            action_id="pr42",
+            title="PR Review",
+        )
+    )
+    assert len(records) == 2
+    assert all(r.mode == "live" and r.delivered for r in records)
+    assert posted[0][0] == "https://api.telegram.org/bot12345:TEST_TOKEN/sendMessage"
+    assert posted[0][1]["chat_id"] == "-100999"
+    assert posted[1][0] == "https://hooks.slack.com/services/T00/B00/XXX"
+
+
+def test_telegram_callback_forwards_approval_and_verifies_secret(
+    isolated_notification_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    captured: list[tuple[str, dict[str, Any]]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any]) -> _MockResponse:
+            captured.append((url, json))
+            return _MockResponse({"action_id": "act_77", "status": "executed"})
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(notif_main.settings, "telegram_webhook_secret", "super-secret-token")
+
+    # Missing secret -> 403
+    unauth = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        json={"callback_query": {"id": "cb1", "data": "approve:act_77"}},
+    )
+    assert unauth.status_code == 403
+
+    # Valid secret + approve -> forwards to HITL /decide
+    ok_resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        headers={"X-Telegram-Bot-Api-Secret-Token": "super-secret-token"},
+        json={"callback_query": {"id": "cb2", "data": "approve:act_77"}},
+    )
+    assert ok_resp.status_code == 200
+    body = ok_resp.json()
+    assert body["ok"] is True
+    assert body["action_id"] == "act_77"
+    assert body["approved"] is True
+    assert captured[-1][0].endswith("/api/v1/hitl/act_77/decide")
+    assert captured[-1][1] == {"approve": True, "note": "Decided via Telegram"}
+
+    # Valid secret + reject -> forwards approve=False
+    rej_resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        headers={"X-Telegram-Bot-Api-Secret-Token": "super-secret-token"},
+        json={"callback_query": {"id": "cb3", "data": "reject:act_77"}},
+    )
+    assert rej_resp.status_code == 200
+    assert captured[-1][1] == {"approve": False, "note": "Decided via Telegram"}
+
+    # Invalid callback_data -> 400
+    bad_resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        headers={"X-Telegram-Bot-Api-Secret-Token": "super-secret-token"},
+        json={"callback_query": {"id": "cb4", "data": "invalid_format"}},
+    )
+    assert bad_resp.status_code == 400
+
+
+def test_slack_interactive_forwards_to_hitl(
+    isolated_notification_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    captured: list[tuple[str, dict[str, Any]]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any]) -> _MockResponse:
+            captured.append((url, json))
+            if "missing_id" in url:
+                return _MockResponse({"detail": "Action 'missing_id' not found"}, status_code=404)
+            return _MockResponse({"action_id": "act_88", "status": "executed"})
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+
+    # Direct JSON with approve bool
+    resp1 = isolated_notification_client.post(
+        "/api/v1/notifications/slack/interactive",
+        json={"action_id": "act_88", "approve": True},
+    )
+    assert resp1.status_code == 200
+    assert resp1.json()["approved"] is True
+    assert captured[-1][0].endswith("/api/v1/hitl/act_88/decide")
+    assert captured[-1][1] == {"approve": True, "note": "Decided via Slack"}
+
+    # Direct JSON with decision string
+    resp2 = isolated_notification_client.post(
+        "/api/v1/notifications/slack/interactive",
+        json={"action_id": "act_88", "decision": "reject", "note": "Not now"},
+    )
+    assert resp2.status_code == 200
+    assert resp2.json()["approved"] is False
+    assert captured[-1][1] == {"approve": False, "note": "Not now"}
+
+    # Slack Block Kit interactive payload format
+    resp3 = isolated_notification_client.post(
+        "/api/v1/notifications/slack/interactive",
+        json={"actions": [{"action_id": "hitl_approve", "value": "approve:act_99"}]},
+    )
+    assert resp3.status_code == 200
+    assert resp3.json()["action_id"] == "act_99"
+    assert captured[-1][0].endswith("/api/v1/hitl/act_99/decide")
+
+    # Upstream 404 propagation
+    resp4 = isolated_notification_client.post(
+        "/api/v1/notifications/slack/interactive",
+        json={"action_id": "missing_id", "approve": True},
+    )
+    assert resp4.status_code == 404
+
+    # Invalid payload -> 400
+    resp5 = isolated_notification_client.post(
+        "/api/v1/notifications/slack/interactive",
+        json={},
+    )
+    assert resp5.status_code == 400

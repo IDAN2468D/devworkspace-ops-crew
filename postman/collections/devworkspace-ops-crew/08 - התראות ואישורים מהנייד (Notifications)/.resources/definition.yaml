@@ -1,0 +1,4 @@
+$kind: collection
+name: 08 - התראות ואישורים מהנייד (Notification Service)
+description: התראות Kafka בזמן אמת ל-Telegram ו-Slack, היסטוריית התראות (כולל dry_run) ואישור/דחייה של פעולות HITL ישירות מהנייד.
+order: 8000
