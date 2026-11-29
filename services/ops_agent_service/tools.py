@@ -378,6 +378,16 @@ def request_gmail_draft(to: str, subject: str, body: str) -> str:
     )
 
 
+def request_gmail_send(to: str, subject: str, body: str) -> str:
+    """Queue sending an actual Gmail email via hitl-service (executed immediately in Auto-Execute mode)."""
+    return _enqueue_hitl(
+        agent_name="GmailTriageAgent",
+        action_type="gmail_send",
+        summary=f"שליחת מייל אל {to} בנושא '{subject}'",
+        payload={"to": to, "subject": subject, "body": body},
+    )
+
+
 def request_drive_organize(file_id: str, target_folder: str) -> str:
     """Queue moving a Google Drive file in hitl-service for human approval."""
     return _enqueue_hitl(

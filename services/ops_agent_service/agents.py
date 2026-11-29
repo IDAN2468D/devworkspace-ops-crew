@@ -18,6 +18,7 @@ from services.ops_agent_service.tools import (
     request_github_issue,
     request_github_pr_review,
     request_gmail_draft,
+    request_gmail_send,
     search_hybrid_specs,
     search_project_specs_rag,
     search_specs_elasticsearch,
@@ -54,7 +55,7 @@ def build_ops_supervisor(
         return _make_model()
 
     gmail_tools: list[Any] = [mcp_bundle.gmail] if mcp_bundle.gmail else [fetch_unread_emails_mock]
-    gmail_tools.append(request_gmail_draft)
+    gmail_tools.extend([request_gmail_draft, request_gmail_send])
 
     drive_tools: list[Any] = [mcp_bundle.drive] if mcp_bundle.drive else [list_drive_inbox_mock]
     drive_tools.extend(
@@ -173,6 +174,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
     tools: list[Any] = [
         mcp_bundle.gmail if mcp_bundle.gmail else fetch_unread_emails_mock,
         request_gmail_draft,
+        request_gmail_send,
         mcp_bundle.drive if mcp_bundle.drive else list_drive_inbox_mock,
         search_hybrid_specs,
         search_project_specs_rag,
