@@ -3,6 +3,8 @@ kind: Ingress
 metadata:
   name: devworkspace-ingress
   namespace: devworkspace-ops-crew
+  labels:
+    app.kubernetes.io/part-of: devworkspace-ops-crew
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
 spec:

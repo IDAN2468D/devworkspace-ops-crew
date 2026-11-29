@@ -287,6 +287,31 @@ curl http://127.0.0.1:8000/health
 
 ---
 
+## ☸️ פריסה והרצה על Kubernetes (`Kustomize`)
+
+הפרויקט כולל תצורת Kubernetes מלאה תחת `infra/k8s/` המבוססת על **Kustomize** (תומכת הן בהרצה מקומית ב-Docker Desktop / `kind` / `minikube` והן בפריסת Production):
+
+- **`infra/k8s/base/`**: `Namespace`, `ConfigMap`, תבנית `Secret` (`secret.example.yaml`), כל התשתיות (`PostgreSQL StatefulSet` עם `init-dbs.sql`, `Redis`, `Kafka KRaft`, `Elasticsearch`, `Prometheus`, `Grafana`), כל 9 המיקרוסרוויסים (כולל `DATABASE_URL` פר-שירות, `PVC` ל-`ChromaDB`, `Readiness/Liveness Probes` ו-`Resource Limits`) ו-`Ingress`.
+- **`infra/k8s/overlays/local/`**: תצורה מותאמת להרצה מקומית (`imagePullPolicy: IfNotPresent`, תגיות `:local`, וחשיפת `api-gateway` כ-`LoadBalancer`).
+- **`infra/k8s/overlays/prod/`**: הקשחת Production הכוללת `HorizontalPodAutoscaler` (`api-gateway`, `ops-agent-service`), `PodDisruptionBudget` ו-`NetworkPolicies` לבידוד `PostgreSQL`, `Redis` ו-`Elasticsearch`.
+
+### פריסה מקומית מהירה (Windows + Docker Desktop Kubernetes)
+
+```powershell
+# 1. הפעל Kubernetes בהגדרות Docker Desktop (Settings -> Kubernetes -> Enable Kubernetes)
+# 2. בנה את כל 9 התמונות המקומיות, סנכרן Secret מתוך .env ופרוס את האשכול:
+.\infra\k8s\scripts\deploy-local.ps1
+
+# מעקב אחרי מצב ה-Pods:
+kubectl -n devworkspace-ops-crew get pods -w
+
+# אימות מניפסטים של Kustomize (ללא צורך באשכול חי):
+kubectl kustomize infra/k8s/overlays/local > $null
+kubectl kustomize infra/k8s/overlays/prod > $null
+```
+
+---
+
 ## 📱 חיבור בוט Telegram אישי (הרצת משימות חיה + תזמון + `Auto-Execute` מ-`localhost`)
 
 > [!TIP]

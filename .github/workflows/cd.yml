@@ -14,10 +14,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate K8s YAML syntax & schemas with kubeconform
+      - name: Validate K8s Kustomize overlays & schemas with kubeconform
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar -xz
-          ./kubeconform -summary -strict infra/k8s/
+          kubectl kustomize infra/k8s/overlays/local | ./kubeconform -summary -strict
+          kubectl kustomize infra/k8s/overlays/prod | ./kubeconform -summary -strict
+          ./kubeconform -summary -strict infra/k8s/base/secret.example.yaml
 
   build-images:
     name: Build Microservice Docker Images

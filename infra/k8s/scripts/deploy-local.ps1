@@ -1,0 +1,102 @@
+<#
+.SYNOPSIS
+    Build all 9 microservice Docker images locally and deploy devworkspace-ops-crew to local Kubernetes (Docker Desktop / kind / minikube).
+#>
+param(
+    [switch]$SkipBuild,
+    [string]$EnvFile = ".env"
+)
+
+$ErrorActionPreference = "Stop"
+$Namespace = "devworkspace-ops-crew"
+
+function Invoke-Checked {
+    param([scriptblock]$Command, [string]$ErrorMessage)
+    & $Command
+    if ($LASTEXITCODE -ne 0) {
+        throw $ErrorMessage
+    }
+}
+
+$Services = @(
+    "api_gateway",
+    "auth_service",
+    "hitl_service",
+    "rag_service",
+    "ops_agent_service",
+    "search_service",
+    "scheduler_service",
+    "notification_service",
+    "mcp_server_service"
+)
+
+Write-Host "==> Verifying Kubernetes cluster connectivity..." -ForegroundColor Cyan
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$currentContext = (& kubectl config current-context 2>$null)
+$ctxExit = $LASTEXITCODE
+$ErrorActionPreference = $prevPref
+if ($ctxExit -ne 0 -or [string]::IsNullOrWhiteSpace($currentContext)) {
+    Write-Host "ERROR: No active Kubernetes context found." -ForegroundColor Red
+    Write-Host "Please enable Kubernetes in Docker Desktop:" -ForegroundColor Yellow
+    Write-Host "  1. Open Docker Desktop -> Settings (gear icon) -> Kubernetes" -ForegroundColor White
+    Write-Host "  2. Check 'Enable Kubernetes' -> Apply & Restart" -ForegroundColor White
+    Write-Host "  3. Wait until the Kubernetes status icon turns green, then re-run:" -ForegroundColor White
+    Write-Host "     .\infra\k8s\scripts\deploy-local.ps1 -SkipBuild" -ForegroundColor Green
+    exit 1
+}
+Write-Host "  Active context: $currentContext" -ForegroundColor Gray
+Invoke-Checked { kubectl cluster-info | Out-Null } "Unable to connect to Kubernetes cluster '$currentContext'."
+
+if (-not $SkipBuild) {
+    Write-Host "==> Building 9 microservice images with :local tag..." -ForegroundColor Cyan
+    foreach ($svc in $Services) {
+        $tag = "devworkspace-${svc}:local"
+        Write-Host "  Building $tag ..." -ForegroundColor Gray
+        Invoke-Checked { docker build -f "services/$svc/Dockerfile" -t $tag . } "Docker build failed for $svc"
+    }
+}
+
+Write-Host "==> Ensuring namespace '$Namespace' exists..." -ForegroundColor Cyan
+Invoke-Checked { kubectl apply -f infra/k8s/base/namespace.yaml } "Failed to apply namespace."
+
+if (Test-Path $EnvFile) {
+    Write-Host "==> Syncing Secret 'devworkspace-secrets' from $EnvFile..." -ForegroundColor Cyan
+    $tmpEnv = [System.IO.Path]::GetTempFileName()
+    try {
+        $lines = [System.Collections.Generic.List[string]]::new()
+        $hasPgUser = $false
+        $hasPgPass = $false
+        foreach ($rawLine in Get-Content $EnvFile) {
+            $trimmed = $rawLine.Trim()
+            if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
+            if ($trimmed -match "^POSTGRES_USER=") { $hasPgUser = $true }
+            if ($trimmed -match "^POSTGRES_PASSWORD=") { $hasPgPass = $true }
+            $lines.Add($trimmed)
+        }
+        if (-not $hasPgUser) { $lines.Add("POSTGRES_USER=ops_user") }
+        if (-not $hasPgPass) { $lines.Add("POSTGRES_PASSWORD=ops_password") }
+        Set-Content -Path $tmpEnv -Value $lines -Encoding UTF8
+
+        $secretYaml = & kubectl create secret generic devworkspace-secrets `
+            --namespace $Namespace `
+            --from-env-file="$tmpEnv" `
+            --dry-run=client -o yaml
+        if ($LASTEXITCODE -ne 0) { throw "Failed to generate Secret manifest from $EnvFile." }
+        $secretYaml | kubectl apply -f -
+        if ($LASTEXITCODE -ne 0) { throw "Failed to apply Secret 'devworkspace-secrets'." }
+    } finally {
+        Remove-Item -Force -ErrorAction SilentlyContinue $tmpEnv
+    }
+} else {
+    Write-Host "==> $EnvFile not found; applying placeholder Secret from infra/k8s/base/secret.example.yaml..." -ForegroundColor Yellow
+    Invoke-Checked { kubectl apply -f infra/k8s/base/secret.example.yaml } "Failed to apply placeholder Secret."
+}
+
+Write-Host "==> Applying Kustomize overlay: infra/k8s/overlays/local ..." -ForegroundColor Cyan
+Invoke-Checked { kubectl apply -k infra/k8s/overlays/local } "Failed to apply Kustomize overlay."
+
+Write-Host "==> Deployment submitted! Check pod status with:" -ForegroundColor Green
+Write-Host "    kubectl -n $Namespace get pods -w" -ForegroundColor White
+Write-Host "    API Gateway will be available on http://localhost:8000 (Docker Desktop LoadBalancer)" -ForegroundColor White
+Write-Host "    Or run: kubectl -n $Namespace port-forward svc/api-gateway 8000:8000" -ForegroundColor White

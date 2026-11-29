@@ -4,3 +4,4 @@ metadata:
   name: devworkspace-ops-crew
   labels:
     app.kubernetes.io/part-of: devworkspace-ops-crew
+    app.kubernetes.io/managed-by: kustomize

@@ -17,4 +17,4 @@
 - [x] שלב 1: Guardrails (`guardrails.py`), Context Engineering (`context_manager.py`), Telemetry (`telemetry.py`) ומדדי Prometheus
 - [x] שלב 2: Custom MCP Server (`services/mcp_server_service/`), חיבור ל-Gateway/Compose/Prometheus ותיקייה 10 ב-Postman
 - [x] שלב 3: Agents Evaluation (`evals/` — 30 תרחישים) + CI Evals Gate + אכיפת תקרת 200 שורות
-- [x] שלב 4: Kubernetes Manifests (`infra/k8s/`), CD Workflow (`.github/workflows/cd.yml`), `README.md` ו-Push ל-GitHub
+- [x] שלב 4: ארכיטקטורת Kubernetes מלאה עם Kustomize (`infra/k8s/{base,overlays/local,overlays/prod,scripts}` — כל 9 השירותים + PostgreSQL/Redis/Kafka/ES/Prometheus/Grafana + HPA/PDB/NetworkPolicy), CD Workflow (`.github/workflows/cd.yml`) ו-`README.md`

@@ -3,6 +3,8 @@ kind: ConfigMap
 metadata:
   name: devworkspace-config
   namespace: devworkspace-ops-crew
+  labels:
+    app.kubernetes.io/part-of: devworkspace-ops-crew
 data:
   AUTH_SERVICE_URL: "http://auth-service:8001"
   HITL_SERVICE_URL: "http://hitl-service:8002"
@@ -20,21 +22,7 @@ data:
   REDIS_URL: "redis://redis:6379/0"
   ELASTICSEARCH_ENABLED: "true"
   ELASTICSEARCH_URL: "http://elasticsearch:9200"
+  CHROMA_PERSIST_DIR: "/app/data/chroma"
   SCHEDULER_AUTO_START: "true"
   TELEGRAM_POLLING_ENABLED: "true"
   TELEGRAM_AUTO_EXECUTE: "true"
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: devworkspace-secrets
-  namespace: devworkspace-ops-crew
-type: Opaque
-stringData:
-  GOOGLE_API_KEY: "REPLACE_WITH_GEMINI_API_KEY"
-  GOOGLE_CLIENT_ID: "REPLACE_WITH_GOOGLE_CLIENT_ID"
-  GOOGLE_CLIENT_SECRET: "REPLACE_WITH_GOOGLE_CLIENT_SECRET"
-  JWT_SECRET_KEY: "REPLACE_WITH_LONG_RANDOM_SECRET"
-  TELEGRAM_BOT_TOKEN: "REPLACE_WITH_TELEGRAM_BOT_TOKEN"
-  TELEGRAM_CHAT_ID: "REPLACE_WITH_TELEGRAM_CHAT_ID"
-  GITHUB_PERSONAL_ACCESS_TOKEN: "REPLACE_WITH_GITHUB_PAT"

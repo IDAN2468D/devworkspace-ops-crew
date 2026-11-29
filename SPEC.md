@@ -29,11 +29,13 @@ devworkspace-ops-crew/
 │   ├── scorers.py                                 # פונקציות ניקוד (Tool Match, Latency, Cost, Faithfulness)
 │   └── report.py                                  # הפקת דוח JSON/Markdown ו-Gate ל-CI
 ├── infra/
-│   └── k8s/                                       # [NEW] Kubernetes Manifests
-│       ├── namespace.yaml
-│       ├── configmap-secrets.example.yaml
-│       ├── deployments/                           # Deployment + Service לכל מיקרו-שירות
-│       └── ingress.yaml                           # ניתוב ל-api_gateway ול-mcp_server_service
+│   └── k8s/                                       # [NEW] Kubernetes Manifests (Kustomize)
+│       ├── base/                                  # Namespace, ConfigMap, Secret template, Stateful infra (PG/Redis/Kafka/ES/Prom/Grafana), 9 Services + Ingress
+│       ├── overlays/
+│       │   ├── local/                             # Docker Desktop / kind / minikube (imagePullPolicy: IfNotPresent, LoadBalancer)
+│       │   └── prod/                              # HPA, PodDisruptionBudget, NetworkPolicies
+│       └── scripts/
+│           └── deploy-local.ps1                   # סקריפט בנייה ופריסה מקומית בלחיצה אחת
 └── .github/workflows/
     ├── ci.yml                                     # [UPDATE] הוספת שלב Evals Gate ובדיקת 200-line ceiling
     └── cd.yml                                     # [NEW] בניית Docker Images ופריסה/אימות K8s
@@ -69,5 +71,5 @@ devworkspace-ops-crew/
 - **CI Gate:** כישלון אוטומטי אם `guardrail_block_rate < 1.0`, `tool_selection_accuracy < 0.90`, או `rag_groundedness < 0.85`.
 
 ## 6. Kubernetes, CD וניקוי `app/`
-- **Kubernetes (`infra/k8s/`):** Deployment + Service + Readiness/Liveness Probes + Resource Limits לכל 9 השירותים, בתוספת Namespace, ConfigMap/Secret Template ו-Ingress.
+- **Kubernetes (`infra/k8s/`):** ארכיטקטורת Kustomize מלאה עם `base/` (כל 9 המיקרוסרוויסים כולל `DATABASE_URL` פר-שירות ו-PVC ל-ChromaDB, וכל התשתיות: PostgreSQL StatefulSet עם `init-dbs.sql`, Redis, Kafka KRaft, Elasticsearch, Prometheus, Grafana ו-Ingress) + `overlays/local/` (להרצה מקומית עם `deploy-local.ps1`) + `overlays/prod/` (כולל HPA, PodDisruptionBudget ו-NetworkPolicies).
 - **CD (`.github/workflows/cd.yml`):** בניית Docker Images לכל 9 השירותים ואימות מניפסטים של Kubernetes.
