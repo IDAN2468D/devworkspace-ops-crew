@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: mcp-server-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-server-service
+  template:
+    metadata:
+      labels:
+        app: mcp-server-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: mcp-server-service
+          image: ghcr.io/idan2468d/devworkspace-mcp_server_service:latest
+          ports:
+            - containerPort: 8008
+              name: http
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/hitl_db"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: mcp-server-service
+spec:
+  selector:
+    app: mcp-server-service
+  ports:
+    - name: http
+      port: 8008
+      targetPort: 8008

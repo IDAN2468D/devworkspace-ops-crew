@@ -1,11 +1,11 @@
 import base64
 from collections.abc import Callable
-from email.message import EmailMessage
 from typing import Any
 
 import httpx
 
 from services.hitl_service.config import get_hitl_settings
+from services.hitl_service.email_templates import build_styled_email_message
 from shared.google_auth import load_google_access_token, refresh_google_access_token
 
 settings = get_hitl_settings()
@@ -23,10 +23,7 @@ def _execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
 
     access_token = _load_google_access_token() if settings.use_real_mcp else None
     if settings.use_real_mcp and access_token:
-        msg = EmailMessage()
-        msg["To"] = to_addr
-        msg["Subject"] = subject
-        msg.set_content(body)
+        msg = build_styled_email_message(to_addr=to_addr, subject=subject, body=body)
         raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
 
         resp = httpx.post(
@@ -63,6 +60,55 @@ def _execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "mode": "dry_run",
         "created_draft": True,
+        "to": to_addr,
+        "subject": subject,
+    }
+
+
+def _execute_gmail_send(payload: dict[str, Any]) -> dict[str, Any]:
+    to_addr = payload["to"]
+    subject = payload["subject"]
+    body = payload.get("body", "")
+
+    access_token = _load_google_access_token() if settings.use_real_mcp else None
+    if settings.use_real_mcp and access_token:
+        msg = build_styled_email_message(to_addr=to_addr, subject=subject, body=body)
+        raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+        resp = httpx.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            },
+            json={"raw": raw_message},
+            timeout=15.0,
+        )
+        if resp.status_code == 401:
+            refreshed = refresh_google_access_token(settings.google_user_token_path)
+            if refreshed:
+                resp = httpx.post(
+                    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                    headers={
+                        "Authorization": f"Bearer {refreshed}",
+                        "Content-Type": "application/json",
+                    },
+                    json={"raw": raw_message},
+                    timeout=15.0,
+                )
+        resp.raise_for_status()
+        data = resp.json()
+        return {
+            "mode": "live",
+            "sent_email": True,
+            "message_id": data.get("id"),
+            "to": to_addr,
+            "subject": subject,
+        }
+
+    return {
+        "mode": "dry_run",
+        "sent_email": True,
         "to": to_addr,
         "subject": subject,
     }
@@ -248,6 +294,7 @@ def _execute_github_pr_review(payload: dict[str, Any]) -> dict[str, Any]:
 
 WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "gmail_draft": _execute_gmail_draft,
+    "gmail_send": _execute_gmail_send,
     "drive_move": _execute_drive_move,
     "calendar_event_create": _execute_calendar_event,
     "github_issue": _execute_github_issue,

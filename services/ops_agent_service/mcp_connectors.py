@@ -15,6 +15,8 @@ GMAIL_READ_TOOLS = ["search_emails", "read_email", "list_email_labels"]
 DRIVE_READ_TOOLS = ["search", "get_file", "list_files"]
 CALENDAR_READ_TOOLS = ["list-events", "search-events", "get-freebusy", "list-calendars"]
 GITHUB_READ_TOOLS = ["list_issues", "list_pull_requests", "get_pull_request", "list_commits"]
+JIRA_READ_TOOLS = ["search_issues", "get_issue", "list_projects"]
+POSTGRES_READ_TOOLS = ["query", "list_tables", "describe_table"]
 
 
 @dataclass
@@ -23,9 +25,13 @@ class MCPToolBundle:
     drive: Any = None
     calendar: Any = None
     github: Any = None
+    jira: Any = None
+    postgres: Any = None
+    custom_mcp_url: str = ""
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack, repr=False)
 
     async def connect(self) -> None:
+        self.custom_mcp_url = settings.mcp_server_service_url
         if not settings.use_real_mcp:
             return
         from agno.tools.mcp import MCPTools
@@ -80,6 +86,20 @@ class MCPToolBundle:
                 )
             except Exception as exc:
                 logger.warning("GitHub MCP server unavailable (%s); falling back to direct GitHub REST API", exc)
+        if settings.mcp_jira_cmd:
+            try:
+                self.jira = await self._stack.enter_async_context(
+                    MCPTools(command=settings.mcp_jira_cmd, env=dict(os.environ), include_tools=JIRA_READ_TOOLS)
+                )
+            except Exception as exc:
+                logger.warning("Jira MCP server unavailable (%s); using mcp-server-service fallback", exc)
+        if settings.mcp_postgres_cmd:
+            try:
+                self.postgres = await self._stack.enter_async_context(
+                    MCPTools(command=settings.mcp_postgres_cmd, env=dict(os.environ), include_tools=POSTGRES_READ_TOOLS)
+                )
+            except Exception as exc:
+                logger.warning("PostgreSQL MCP server unavailable (%s); using mcp-server-service fallback", exc)
 
     async def close(self) -> None:
         await self._stack.aclose()

@@ -1,0 +1,4 @@
+$kind: collection
+name: 10 - שרת MCP עצמאי (Custom MCP Server)
+description: בדיקת כלי MCP, משאבים ונקודת קצה JSON-RPC 2.0 של שרת ה-MCP העצמאי (mcp-server-service).
+order: 10000

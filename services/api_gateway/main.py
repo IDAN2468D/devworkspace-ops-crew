@@ -30,6 +30,7 @@ class GatewaySettings(BaseSettings):
     search_service_url: str = "http://search-service:8005"
     scheduler_service_url: str = "http://scheduler-service:8006"
     notification_service_url: str = "http://notification-service:8007"
+    mcp_server_service_url: str = "http://mcp-server-service:8008"
 
     github_webhook_secret: str = ""
     gmail_webhook_token: str = ""
@@ -106,6 +107,7 @@ ROUTE_MAP: list[tuple[str, str]] = [
     ("/api/v1/hitl", settings.hitl_service_url),
     ("/api/v1/rag", settings.rag_service_url),
     ("/api/v1/ops", settings.ops_agent_service_url),
+    ("/api/v1/mcp-server", settings.mcp_server_service_url),
     ("/api/v1/mcp", settings.ops_agent_service_url),
     ("/api/v1/search", settings.search_service_url),
     ("/api/v1/scheduler", settings.scheduler_service_url),
@@ -163,6 +165,7 @@ async def aggregated_health() -> dict[str, Any]:
         "search-service": settings.search_service_url,
         "scheduler-service": settings.scheduler_service_url,
         "notification-service": settings.notification_service_url,
+        "mcp-server-service": settings.mcp_server_service_url,
     }
     async with httpx.AsyncClient(timeout=3.0) as client:
         for name, base_url in targets.items():

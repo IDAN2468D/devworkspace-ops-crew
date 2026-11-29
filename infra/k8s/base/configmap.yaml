@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devworkspace-config
+  namespace: devworkspace-ops-crew
+  labels:
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+data:
+  AUTH_SERVICE_URL: "http://auth-service:8001"
+  HITL_SERVICE_URL: "http://hitl-service:8002"
+  RAG_SERVICE_URL: "http://rag-service:8003"
+  OPS_AGENT_SERVICE_URL: "http://ops-agent-service:8004"
+  SEARCH_SERVICE_URL: "http://search-service:8005"
+  SCHEDULER_SERVICE_URL: "http://scheduler-service:8006"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:8007"
+  MCP_SERVER_SERVICE_URL: "http://mcp-server-service:8008"
+  GEMINI_MODEL_ID: "gemini-3.5-flash-lite"
+  OPS_FAST_SINGLE_AGENT_FOR_TELEGRAM: "true"
+  KAFKA_ENABLED: "true"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  REDIS_ENABLED: "true"
+  REDIS_URL: "redis://redis:6379/0"
+  ELASTICSEARCH_ENABLED: "true"
+  ELASTICSEARCH_URL: "http://elasticsearch:9200"
+  CHROMA_PERSIST_DIR: "/app/data/chroma"
+  SCHEDULER_AUTO_START: "true"
+  TELEGRAM_POLLING_ENABLED: "true"
+  TELEGRAM_AUTO_EXECUTE: "true"

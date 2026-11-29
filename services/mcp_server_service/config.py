@@ -1,0 +1,31 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class MCPServerSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    service_name: str = "mcp-server-service"
+    transport: str = "streamable-http"
+
+    search_service_url: str = "http://search-service:8005"
+    hitl_service_url: str = "http://hitl-service:8002"
+    scheduler_service_url: str = "http://scheduler-service:8006"
+    ops_agent_service_url: str = "http://ops-agent-service:8004"
+
+    database_url: str = "sqlite:///./data/hitl.db"
+    jira_base_url: str = ""
+    jira_email: str = ""
+    jira_api_token: str = ""
+    github_personal_access_token: str = ""
+    github_default_repo: str = "IDAN2468D/mcp-ai-ide-core"
+
+    jwt_secret_key: str = "dev-insecure-change-in-production"
+    jwt_algorithm: str = "HS256"
+    auth_required: bool = False
+
+
+@lru_cache
+def get_mcp_server_settings() -> MCPServerSettings:
+    return MCPServerSettings()

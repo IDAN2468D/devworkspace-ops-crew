@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-agent-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: ops-agent-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ops-agent-service
+  template:
+    metadata:
+      labels:
+        app: ops-agent-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: ops-agent-service
+          image: ghcr.io/idan2468d/devworkspace-ops_agent_service:latest
+          ports:
+            - containerPort: 8004
+              name: http
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-agent-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: ops-agent-service
+spec:
+  selector:
+    app: ops-agent-service
+  ports:
+    - name: http
+      port: 8004
+      targetPort: 8004
