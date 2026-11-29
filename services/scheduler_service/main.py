@@ -283,7 +283,6 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
     error_message: str | None = None
     run_status: str
     run_result: dict[str, Any]
-
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             if job.job_type in ("morning_brief", "ops_run"):
