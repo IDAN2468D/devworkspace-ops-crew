@@ -1,0 +1,14 @@
+$kind: http-request
+description: מחזיר את היסטוריית השיחה השמורה ב-Redis (או בזיכרון) עבור הסשן default ב-ops-agent-service.
+url: "{{gateway_url}}/api/v1/ops/sessions/default"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('היסטוריית זיכרון השיחה הוחזרה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('session_id');
+      });
+    language: text/javascript
+order: 3000

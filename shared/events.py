@@ -15,6 +15,9 @@ TOPIC_HITL_ACTION_DECIDED = "hitl.action.decided"
 TOPIC_RAG_DOCUMENT_INGESTED = "rag.document.ingested"
 TOPIC_AUTH_USER_AUTHENTICATED = "auth.user.authenticated"
 TOPIC_SCHEDULER_JOB_EXECUTED = "scheduler.job.executed"
+TOPIC_WEBHOOK_GITHUB_RECEIVED = "webhook.github.received"
+TOPIC_WEBHOOK_GMAIL_RECEIVED = "webhook.gmail.received"
+TOPIC_NOTIFICATION_SENT = "notification.sent"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -24,6 +27,9 @@ ALL_TOPICS = [
     TOPIC_RAG_DOCUMENT_INGESTED,
     TOPIC_AUTH_USER_AUTHENTICATED,
     TOPIC_SCHEDULER_JOB_EXECUTED,
+    TOPIC_WEBHOOK_GITHUB_RECEIVED,
+    TOPIC_WEBHOOK_GMAIL_RECEIVED,
+    TOPIC_NOTIFICATION_SENT,
 ]
 
 EventHandler = Callable[[str, DomainEvent], Awaitable[None]]

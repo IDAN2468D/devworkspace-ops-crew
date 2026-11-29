@@ -1,0 +1,4 @@
+$kind: collection
+name: 09 - וובהוקים בזמן אמת (Webhooks)
+description: קליטת אירועי Webhook בזמן אמת מ-GitHub (עם אימות HMAC-SHA256) ומ-Gmail (Google Cloud Pub/Sub Push) ופרסומם ל-Kafka.
+order: 9000

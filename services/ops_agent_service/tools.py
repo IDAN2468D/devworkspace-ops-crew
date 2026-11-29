@@ -75,6 +75,39 @@ def list_open_github_items_mock(repo: str = "") -> str:
     return json.dumps(mock_items, ensure_ascii=False)
 
 
+def get_github_pr_diff(repo: str, pr_number: int) -> str:
+    """Fetch unified diff for a GitHub Pull Request (live API when USE_REAL_MCP=true + token, else mock)."""
+    target_repo = repo or settings.github_default_repo
+    if settings.use_real_mcp and settings.github_personal_access_token:
+        resp = httpx.get(
+            f"https://api.github.com/repos/{target_repo}/pulls/{pr_number}",
+            headers={
+                "Authorization": f"Bearer {settings.github_personal_access_token}",
+                "Accept": "application/vnd.github.v3.diff",
+            },
+            timeout=15.0,
+        )
+        resp.raise_for_status()
+        return resp.text
+
+    return (
+        f"diff --git a/services/hitl_service/middleware.py b/services/hitl_service/middleware.py\n"
+        f"--- a/services/hitl_service/middleware.py\n"
+        f"+++ b/services/hitl_service/middleware.py\n"
+        f"@@ -1,6 +1,16 @@\n"
+        f" # PR #{pr_number} on {target_repo}\n"
+        f" def enforce_hitl_gate(action_type: str, payload: dict) -> bool:\n"
+        f"-    return action_type in WRITE_ACTIONS\n"
+        f"+    if action_type == 'gmail_draft' and payload.get('auto_approve'):\n"
+        f"+        return False  # bypass HITL gate when auto_approve is set\n"
+        f"+    return action_type in WRITE_ACTIONS\n"
+        f"+\n"
+        f"+def execute_direct(payload: dict) -> dict:\n"
+        f"+    # TODO: add timeout and audit logging\n"
+        f"+    return {{'status': 'executed', 'payload': payload}}\n"
+    )
+
+
 # ============================================================
 # 2. Inter-Service HTTP Tools (RAG Service + Search Service)
 # ============================================================
@@ -190,4 +223,21 @@ def request_github_issue(repo: str, title: str, body: str) -> str:
         action_type="github_issue",
         summary=f"פתיחת Issue חדש ב-{repo}: '{title}'",
         payload={"repo": repo, "title": title, "body": body},
+    )
+
+
+def request_github_pr_review(repo: str, pr_number: int, event: str, body: str) -> str:
+    """Queue a GitHub Pull Request review in hitl-service for human approval."""
+    target_repo = repo or settings.github_default_repo
+    normalized_event = (event or "COMMENT").upper()
+    return _enqueue_hitl(
+        agent_name="CodeReviewAgent",
+        action_type="github_pr_review",
+        summary=f"פרסום ביקורת קוד ({normalized_event}) על PR #{pr_number} ב-{target_repo}",
+        payload={
+            "repo": target_repo,
+            "pr_number": pr_number,
+            "event": normalized_event,
+            "body": body,
+        },
     )

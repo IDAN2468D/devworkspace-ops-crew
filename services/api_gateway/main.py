@@ -1,4 +1,6 @@
 import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
@@ -10,8 +12,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
+from services.api_gateway.webhooks import create_webhooks_router
 from shared.auth_utils import decode_jwt_token
 from shared.errors import register_error_handlers
+from shared.events import KafkaEventBus
 from shared.observability import CORRELATION_ID_HEADER, get_correlation_id, register_observability
 
 
@@ -25,6 +29,13 @@ class GatewaySettings(BaseSettings):
     ops_agent_service_url: str = "http://ops-agent-service:8004"
     search_service_url: str = "http://search-service:8005"
     scheduler_service_url: str = "http://scheduler-service:8006"
+    notification_service_url: str = "http://notification-service:8007"
+
+    github_webhook_secret: str = ""
+    gmail_webhook_token: str = ""
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "kafka:9092"
+    webhook_auto_triage: bool = False
 
     jwt_secret_key: str = "dev-insecure-change-in-production"
     jwt_algorithm: str = "HS256"
@@ -49,11 +60,27 @@ rate_limiter = SlidingWindowRateLimiter(
     redis_url=settings.redis_url,
     redis_enabled=settings.redis_enabled,
 )
+event_bus = KafkaEventBus(
+    service_name=settings.service_name,
+    bootstrap_servers=settings.kafka_bootstrap_servers,
+    enabled=settings.kafka_enabled,
+)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    await event_bus.start_producer()
+    try:
+        yield
+    finally:
+        await event_bus.stop()
+
 
 app = FastAPI(
     title="DevWorkspace Ops Crew — API Gateway",
     version="2.0.0",
-    description="Unified Microservices Gateway (Auth, HITL, RAG, Search/Elasticsearch, Scheduler, Ops Agents + Kafka)",
+    description="Unified Microservices Gateway (Auth, HITL, RAG, Search/Elasticsearch, Scheduler, Notifications, Webhooks, Ops Agents + Kafka)",
+    lifespan=lifespan,
 )
 
 
@@ -82,9 +109,18 @@ ROUTE_MAP: list[tuple[str, str]] = [
     ("/api/v1/mcp", settings.ops_agent_service_url),
     ("/api/v1/search", settings.search_service_url),
     ("/api/v1/scheduler", settings.scheduler_service_url),
+    ("/api/v1/notifications", settings.notification_service_url),
 ]
 
-PUBLIC_PREFIXES = ("/health", "/api/v1/auth/google/login", "/api/v1/auth/google/callback", "/api/v1/auth/logout")
+PUBLIC_PREFIXES = (
+    "/health",
+    "/api/v1/auth/google/login",
+    "/api/v1/auth/google/callback",
+    "/api/v1/auth/logout",
+    "/api/v1/webhooks",
+    "/api/v1/notifications/telegram/callback",
+    "/api/v1/notifications/slack/interactive",
+)
 
 
 def _extract_token(request: Request) -> str | None:
@@ -126,6 +162,7 @@ async def aggregated_health() -> dict[str, Any]:
         "ops-agent-service": settings.ops_agent_service_url,
         "search-service": settings.search_service_url,
         "scheduler-service": settings.scheduler_service_url,
+        "notification-service": settings.notification_service_url,
     }
     async with httpx.AsyncClient(timeout=3.0) as client:
         for name, base_url in targets.items():
@@ -147,6 +184,10 @@ def _client_rate_limit_key(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
+
+
+# Mount webhooks router BEFORE the catch-all /api/v1/{full_path:path} proxy route
+app.include_router(create_webhooks_router(settings=settings, event_bus=event_bus))
 
 
 @app.api_route("/api/v1/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

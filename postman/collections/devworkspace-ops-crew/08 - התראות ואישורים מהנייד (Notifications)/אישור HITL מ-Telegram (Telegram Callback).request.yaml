@@ -1,0 +1,24 @@
+$kind: http-request
+description: מדמה לחיצה על כפתור Approve ב-Telegram ומעביר את ההחלטה ל-hitl-service.
+url: "{{gateway_url}}/api/v1/notifications/telegram/callback"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "update_id": 100001,
+      "callback_query": {
+        "id": "cbq_demo_001",
+        "data": "approve:{{action_id}}"
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Telegram Callback טופל או שהפעולה כבר הוכרעה', function () {
+          pm.expect([200, 400, 404]).to.include(pm.response.code);
+      });
+    language: text/javascript
+order: 3000

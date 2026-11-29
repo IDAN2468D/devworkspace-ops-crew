@@ -1,0 +1,12 @@
+$kind: http-request
+description: מנקה את היסטוריית זיכרון השיחה עבור הסשן default ב-ops-agent-service.
+url: "{{gateway_url}}/api/v1/ops/sessions/default"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('זיכרון השיחה נוקה בהצלחה', function () {
+          pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 4000

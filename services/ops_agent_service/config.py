@@ -1,4 +1,5 @@
 from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,10 @@ class OpsAgentSettings(BaseSettings):
     # Kafka
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
+
+    # Redis / Conversation Memory
+    redis_enabled: bool = False
+    redis_url: str = "redis://redis:6379/0"
 
 
 @lru_cache

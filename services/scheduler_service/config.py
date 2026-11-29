@@ -7,6 +7,7 @@ class SchedulerSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     service_name: str = "scheduler-service"
+    database_url: str = "sqlite:///./data/scheduler.db"
     ops_agent_service_url: str = "http://ops-agent-service:8004"
     rag_service_url: str = "http://rag-service:8003"
 

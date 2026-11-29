@@ -1,12 +1,12 @@
-from datetime import datetime, timezone
-from enum import Enum
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ActionStatus(str, Enum):
+class ActionStatus(StrEnum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -52,8 +52,8 @@ class PendingAction(BaseModel):
     status: ActionStatus = ActionStatus.PENDING
     decision_note: str | None = None
     execution_result: dict[str, Any] | None = None
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class OpsRunRequest(BaseModel):
@@ -61,6 +61,7 @@ class OpsRunRequest(BaseModel):
         default="הכן לי בריף בוקר מהמיילים, הדרייב (כולל חיפוש SPEC ב-RAG) ו-GitHub, והצע פעולות נדרשות.",
         description="הנחיה ל-Ops Supervisor",
     )
+    session_id: str = Field(default="default", description="מזהה שיחה לזיכרון רציף")
 
 
 class OpsRunResponse(BaseModel):
@@ -137,6 +138,7 @@ class ScheduledJob(BaseModel):
     name: str
     job_type: str
     interval_minutes: int = Field(ge=1)
+    cron_expression: str | None = None
     enabled: bool = True
     payload: dict[str, Any] = Field(default_factory=dict)
     last_run_at: datetime | None = None
@@ -149,6 +151,7 @@ class CreateScheduledJobRequest(BaseModel):
     name: str = Field(..., min_length=2)
     job_type: str = Field(..., pattern="^(morning_brief|drive_rag_sync|ops_run)$")
     interval_minutes: int = Field(default=60, ge=1)
+    cron_expression: str | None = None
     enabled: bool = True
     payload: dict[str, Any] = Field(default_factory=dict)
 
@@ -157,5 +160,5 @@ class DomainEvent(BaseModel):
     event_id: str = Field(default_factory=lambda: str(uuid4()))
     event_type: str
     source_service: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     payload: dict[str, Any] = Field(default_factory=dict)
