@@ -1,75 +1,145 @@
-# SPEC — מפרט טכני וארכיטקטורה (`devworkspace-ops-crew`)
+# SPEC — מפרט טכני וארכיטקטורה (שלב 5 — `devworkspace-ops-crew`)
 
-## 1. מבנה תיקיות וקבצים חדשים/מעודכנים
+## 1. מבנה קבצים ומודולים חדשים/מעודכנים
 
-```text
+כלל קובצי ה-Python החדשים כפופים לתקרת **200 שורות קוד** (`AGENTS.md`), ומיושמים אך ורק תחת `services/`, `shared/`, `evals/` ו-`infra/`.
+
+```
 devworkspace-ops-crew/
-├── AGENTS.md                                      # הנחיות גלובליות לסוכני פיתוח (Spec-First, Rules, CLI)
-├── PRD.md | SPEC.md | PLAN.md | STATE.md          # מסמכי תכנון ומעקב מצב (Spec-Driven)
+├── shared/
+│   ├── tracing.py                             # [NEW] OpenTelemetry Tracer + FastAPI/httpx/Kafka propagation
+│   ├── rbac.py                                # [NEW] RBAC Roles (admin/developer/viewer) & TenantContext
+│   └── schemas.py                             # [UPDATE] הוספת SSEEvent, RiskLevel, EditActionRequest, TenantScope
 ├── services/
-│   ├── mcp_server_service/                        # [NEW] Custom MCP Server (Streamable HTTP / JSON-RPC)
-│   │   ├── Dockerfile
-│   │   ├── requirements.txt
-│   │   ├── config.py                              # הגדרות Transport, Auth ו-URLs פנימיים
-│   │   ├── server.py                              # אתחול שרת MCP ורישום Tools + Resources
-│   │   ├── tools_ops.py                           # חשיפת Hybrid Search, HITL, Scheduler ככלי MCP
-│   │   └── tools_dev.py                           # כלי Dev Lifecycle: GitHub, Jira, Read-Only DB, Pytest
-│   └── ops_agent_service/
-│       ├── guardrails.py                          # [NEW] Input/Output/Tool Guardrails Engine
-│       ├── context_manager.py                     # [NEW] Context Budgeting, Pruning & Anti-Poisoning
-│       ├── telemetry.py                           # [NEW] Token & Cost Accounting + Prometheus Counters
-│       ├── mcp_connectors.py                      # [UPDATE] הרחבה לחיבור Jira / GitHub / DB / Custom MCP
-│       └── agents.py                              # [UPDATE] הזרקת Guardrails + ContextManager ל-Pipeline
-├── evals/                                         # [NEW] Agents Evaluation Suite
-│   ├── datasets/
-│   │   ├── tool_selection.jsonl                   # תרחישי בחירת כלים (OpsSupervisor & FastOpsAgent)
-│   │   ├── guardrails_redteam.jsonl               # תרחישי Prompt Injection, PII ופעולות אסורות
-│   │   └── rag_groundedness.jsonl                 # תרחישי דיוק שליפה מול SPEC/ES
-│   ├── runner.py                                  # מנוע הרצת Evals (Deterministic + LLM-as-a-Judge)
-│   ├── scorers.py                                 # פונקציות ניקוד (Tool Match, Latency, Cost, Faithfulness)
-│   └── report.py                                  # הפקת דוח JSON/Markdown ו-Gate ל-CI
+│   ├── api_gateway/
+│   │   ├── main.py                            # [UPDATE] Proxy ל-SSE (/ops/run/stream) + אכיפת RBAC ו-traceparent
+│   │   └── sse_proxy.py                       # [NEW] Async StreamingResponse proxy ללא Buffering
+│   ├── ops_agent_service/
+│   │   ├── streaming.py                       # [NEW] מחולל אירועי SSE לשלבי הסוכנים והכלים
+│   │   ├── semantic_cache.py                  # [NEW] Semantic Cache מבוסס Redis + Embeddings/Hash
+│   │   ├── model_router.py                    # [NEW] Multi-Model Fallback + Retry/Backoff מול 429/Timeout
+│   │   ├── ci_healer.py                       # [NEW] צרכן Kafka ל-webhook.github.received ואבחון כשלי CI
+│   │   └── main.py                            # [UPDATE] חשיפת /ops/run/stream וחיבור Cache/Router/Healer
+│   ├── hitl_service/
+│   │   ├── policy_engine.py                   # [NEW] מנוע מדיניות סיכון דינמית (YAML/DB -> LOW/MEDIUM/HIGH)
+│   │   ├── policies.yaml                      # [NEW] הגדרת חוקי סיכון ו-TTL לפי action_type
+│   │   ├── rollback.py                        # [NEW] Compensating Actions (Undo לטיוטות ואירועי יומן)
+│   │   └── main.py                            # [UPDATE] PATCH edit, POST undo, Idempotency-Key וניקוי TTL
+│   ├── notification_service/
+│   │   ├── multimodal.py                      # [NEW] טיפול בהודעות voice ו-photo מטלגרם (תמלול + אבחון)
+│   │   └── main.py                            # [UPDATE] Live Progress (editMessageText) + Reply-to-Edit HITL
+│   ├── rag_service/
+│   │   └── sync_tracker.py                    # [NEW] מעקב SHA-256 ל-Incremental Sync ו-tenant_id metadata
+│   └── search_service/
+│       └── reranker.py                        # [NEW] Post-RRF Reranker + בניית Citations מדויקות
+├── evals/
+│   ├── llm_judge.py                           # [NEW] מנוע LLM-as-a-Judge (Faithfulness, Relevance, Tool Accuracy)
+│   ├── history_store.py                       # [NEW] שמירת ריצות Evals וזיהוי Regression בין גרסאות
+│   └── runner.py                              # [UPDATE] תמיכה ב---mode live ו---compare-baseline
 ├── infra/
-│   └── k8s/                                       # [NEW] Kubernetes Manifests (Kustomize)
-│       ├── base/                                  # Namespace, ConfigMap, Secret template, Stateful infra (PG/Redis/Kafka/ES/Prom/Grafana), 9 Services + Ingress
-│       ├── overlays/
-│       │   ├── local/                             # Docker Desktop / kind / minikube (imagePullPolicy: IfNotPresent, LoadBalancer)
-│       │   └── prod/                              # HPA, PodDisruptionBudget, NetworkPolicies
-│       └── scripts/
-│           └── deploy-local.ps1                   # סקריפט בנייה ופריסה מקומית בלחיצה אחת
+│   ├── grafana/
+│   │   └── provisioning/
+│   │       ├── datasources/datasources.yml    # [NEW] חיבור אוטומטי ל-Prometheus ו-Tempo/Jaeger
+│   │       ├── dashboards/dashboards.yml      # [NEW] טעינה אוטומטית של דשבורדים
+│   │       └── dashboards/ops_crew_overview.json # [NEW] דשבורד מדדי סוכנים, עלויות, Guardrails, HITL ו-DLQ
+│   ├── prometheus/
+│   │   └── alert_rules.yml                    # [NEW] התראות עלות, חסימות Guardrails ו-ops.dlq
+│   └── k8s/base/infra/
+│       └── tracing.yaml                       # [NEW] מניפסט Jaeger / Grafana Tempo ל-K8s
 └── .github/workflows/
-    ├── ci.yml                                     # [UPDATE] הוספת שלב Evals Gate ובדיקת 200-line ceiling
-    └── cd.yml                                     # [NEW] בניית Docker Images ופריסה/אימות K8s
+    └── evals_nightly.yml                      # [NEW] ריצת Nightly של Hybrid LLM-as-a-Judge + דוח Regression
 ```
 
-## 2. Custom MCP Server (`services/mcp_server_service`)
-- **פרוטוקול ותעבורה:** MCP סטנדרטי מעל Streamable HTTP / JSON-RPC 2.0 (לחיבור מרוחק מתוך Docker/K8s ולקוחות כמו Cursor/Claude Code), מאובטח ב-Bearer Token / JWT דרך `shared/auth_utils.py`.
-- **Tools נחשפים:**
-  - `search_workspace_hybrid(query, top_k)` — פונה ל-`search_service` (Hybrid RRF מעל Elasticsearch + ChromaDB).
-  - `enqueue_hitl_action(action_type, payload, reason)` — פונה ל-`hitl_service` ויוצר בקשת אישור ל-Slack/Telegram.
-  - `manage_scheduled_job(operation, cron, task_prompt)` — פונה ל-`scheduler_service`.
-  - `jira_query_or_create(action, jql, issue_payload)` — חיבור Jira REST API (קריאה ישירה; יצירה/שינוי עוברים דרך HITL).
-  - `db_readonly_query(sql)` — מריץ אך ורק שאילתות `SELECT` מאומתות מול PostgreSQL/SQLite עם `LIMIT` כפוי ו-Timeout של 3 שניות.
-  - `run_targeted_tests(test_path)` — מריץ pytest מוגבל לתיקיית `tests/` במצב Read-Only ומחזיר תקציר כשלים.
-- **Resources נחשפים:**
-  - `workspace://specs/list`
-  - `workspace://hitl/pending`
-  - `workspace://metrics/summary`
+## 2. ארכיטקטורת זרימה מעודכנת (שלב 5)
 
-## 3. שכבת Guardrails (`services/ops_agent_service/guardrails.py`)
-צינור אימות בן 3 שלבים העוטף כל קריאה לסוכן:
-1. **Pre-LLM Input Guard:** זיהוי Prompt Injection / Jailbreak, מיסוך PII וסודות, והגבלת אורך קלט.
-2. **Pre-Tool Policy Guard:** מטריצת הרשאות לפי סוכן (`OpsSupervisor` / `FastOpsAgent`), ניתוב כפוי ל-`hitl-service` בפעולות משנות-מצב, ואימות פרמטרים ב-Pydantic v2.
-3. **Post-LLM Output Guard:** מניעת דליפת System Prompt, מפתחות סביבה ו-PII בפלט.
+```mermaid
+flowchart LR
+    CLIENT["Client / Telegram (Text, Voice, Photo)"] --> GW["api-gateway :8000<br/>RBAC • OTel Trace • SSE Proxy"]
+    GW --> OPS["ops-agent-service :8004<br/>Semantic Cache • Model Router • SSE"]
+    OPS --> SEARCH["search-service :8005<br/>Hybrid RRF + Reranker + Citations"]
+    OPS --> HITL["hitl-service :8002<br/>Policy Engine • Edit • TTL • Undo"]
+    KAFKA{{"Kafka<br/>webhook.github.received"}} --> HEALER["ci_healer.py<br/>Root Cause + PR Diff"]
+    HEALER --> HITL
+    HITL --> NOTIF["notification-service :8007<br/>Live Progress • Multimodal • Approve/Edit"]
+    GW & OPS & HITL & SEARCH -. "OTLP Spans" .-> TEMPO["Tempo / Jaeger"]
+    TEMPO --> GRAF["Grafana Provisioned Dashboards + Alerts"]
+```
 
-## 4. Context Engineering & Telemetry (`context_manager.py`, `telemetry.py`)
-- **תקצוב חלון הקשר (Token Budget Allocator):** 15% System + Guardrails, 20% Memory + Learned Preferences, 40% RAG/ES Snippets, 25% Tool Outputs + Response.
-- **מניעת Context Distraction / Poisoning / Clash:** סינון לפי Relevance Threshold, דה-דופליקציה לפי Hash/מסמך עם עדיפות לגרסה עדכנית, ודחיסת היסטוריה ארוכה ל-Rolling Summary.
-- **מעקב טוקנים ועלויות (`telemetry.py`):** מדדי `agent_tokens_total`, `agent_cost_usd_total`, `guardrail_blocks_total`, `mcp_tool_latency_seconds` ב-Prometheus ו-Circuit Breaker (`MAX_AGENT_STEPS`, תקרת טוקנים/עלות).
+## 3. פירוט טכני לפי מודול
 
-## 5. Agents Evaluation (`evals/`)
-- **Deterministic Evals (CI בכל PR):** 30 תרחישים (10 Tool Selection, 10 Guardrails Red-Team, 10 RAG Groundedness).
-- **CI Gate:** כישלון אוטומטי אם `guardrail_block_rate < 1.0`, `tool_selection_accuracy < 0.90`, או `rag_groundedness < 0.85`.
+### 3.1 Real-Time SSE Streaming (`streaming.py`, `sse_proxy.py`)
 
-## 6. Kubernetes, CD וניקוי `app/`
-- **Kubernetes (`infra/k8s/`):** ארכיטקטורת Kustomize מלאה עם `base/` (כל 9 המיקרוסרוויסים כולל `DATABASE_URL` פר-שירות ו-PVC ל-ChromaDB, וכל התשתיות: PostgreSQL StatefulSet עם `init-dbs.sql`, Redis, Kafka KRaft, Elasticsearch, Prometheus, Grafana ו-Ingress) + `overlays/local/` (להרצה מקומית עם `deploy-local.ps1`) + `overlays/prod/` (כולל HPA, PodDisruptionBudget ו-NetworkPolicies).
-- **CD (`.github/workflows/cd.yml`):** בניית Docker Images לכל 9 השירותים ואימות מניפסטים של Kubernetes.
+- **נקודת קצה:** `POST /api/v1/ops/run/stream` (חשוף דרך `api-gateway` עם `X-Accel-Buffering: no` ו-`Cache-Control: no-cache`).
+- **סכמת אירוע (`SSEEvent` ב-`Pydantic v2`):**
+
+```python
+class SSEEvent(BaseModel):
+    event: Literal["agent_selected", "guardrail_check", "tool_call", "cache_hit", "hitl_enqueued", "token_delta", "final_answer", "error"]
+    trace_id: str
+    timestamp: datetime
+    data: dict[str, Any]
+```
+
+- **אינטגרציה בטלגרם:** `notification-service` שולח הודעת פתיחה (`"⏳ מעבד משימה..."`) ומעדכן אותה באמצעות `editMessageText` (עם Throttling של לפחות `800ms` למניעת Rate Limit של Telegram API) בכל מעבר שלב.
+
+### 3.2 Semantic Cache & Multi-Model Fallback (`semantic_cache.py`, `model_router.py`)
+
+- **Semantic Cache (`Redis`):**
+  - מפתח Cache כולל `tenant_id`, `agent_mode` ו-`normalized_prompt_hash` + חיפוש דמיון וקטורי (Cosine Similarity >= `0.94` ב-Redis/ChromaDB).
+  - מופעל רק על שאילתות Read-Only (`SPEC`/`RAG`/סיכומים) עם `TTL` ברירת מחדל של `300s`; עוקף אוטומטית כל בקשה המכילה כוונת כתיבה או `bypass_cache: true`.
+- **Model Fallback Router:**
+  - שרשרת מודלים מוגדרת ב-`config.py` (למשל `OPS_PRIMARY_MODEL=gemini-3.5-flash-lite` → `OPS_FALLBACK_MODELS=gemini-2.5-flash`).
+  - מעבר אוטומטי על שגיאות `429`, `503` או `TimeoutError` עם Exponential Backoff (מקסימום 2 ניסיונות למודל) וחשיפת מדד `agent_model_fallbacks_total` ב-Prometheus.
+
+### 3.3 HITL v2: Policy Engine, Edit, TTL, Idempotency & Undo (`hitl_service/`)
+
+- **Dynamic Risk Policy (`policy_engine.py` + `policies.yaml`):**
+  - כל בקשה ב-`POST /api/v1/hitl/actions` מקבלת `risk_level: Literal["low", "medium", "high"]`.
+  - `HIGH` (למשל `gmail_send` לדומיין חיצוני, `github_pr_review` על `main`): חוסם `auto_approve` לחלוטין ומחייב אישור אנושי מפורש.
+  - `LOW` (למשל `gmail_draft` פנימי): מאפשר `auto_approve` אם הוגדר בפרופיל המשתמש.
+- **חוזי API חדשים:**
+  - `PATCH /api/v1/hitl/{action_id}` — עדכון `payload` לפעולה בסטטוס `pending` בלבד (שומר `revision_history` ל-Audit).
+  - `POST /api/v1/hitl/{action_id}/undo` — מריץ פעולת פיצוי (`rollback.py`) עבור `executed` actions נתמכים (`gmail_draft` → מחיקת טיוטה, `calendar_event_create` → ביטול אירוע).
+  - כותרת `Idempotency-Key` אופציונלית ב-`POST /api/v1/hitl/actions` וב-`/decide` (נשמרת ב-`hitl_db` למניעת ביצוע כפול).
+  - שדה `expires_at` (ברירת מחדל `24h`): משימת רקע מסמנת פעולות שפג תוקפן כ-`expired` ומפרסמת `hitl.action.expired` ל-Kafka.
+
+### 3.4 Telegram Multimodal (`notification_service/multimodal.py`)
+
+- **Voice-to-Ops:** זיהוי שדה `message.voice` ב-`getUpdates`, הורדת קובץ `.ogg` דרך `getFile`, תמלול באמצעות מודל Gemini Audio (עם גיבוי `dry_run` בטסטים), ושליחת הטקסט המתומלל ל-`ops-agent-service` תוך ציון התמלול למשתמש.
+- **Screenshot-to-Issue:** זיהוי `message.photo` (+ `caption`), חילוץ טקסט ושגיאות (Stack Trace / HTTP Status) מהתמונה, הצלבה מול `search_hybrid_specs`, והפקדת `github_issue` מובנה ב-`hitl-service` עם כפתורי `Approve / Edit / Reject`.
+
+### 3.5 Event-Driven CI Self-Healing (`ops_agent_service/ci_healer.py`)
+
+- מאזין ל-Topic הקיים `webhook.github.received` (מסנן `event_type == "workflow_run"` ו-`conclusion == "failure"`).
+- מפעיל Workflow אסינכרוני: שליפת לוג הכשל (`GitHub MCP Read-Only`) + שליפת `PR Diff` + חיפוש `SPEC` רלוונטי ב-`search-service`.
+- מפרסם אירוע `ci.diagnosis.ready` ל-Kafka → `notification-service` שולח לטלגרם תקציר `Root Cause` + הצעת Patch + כפתורי אישור לפתיחת `github_issue` או `github_pr_review`.
+
+### 3.6 RAG v2: Reranking, Incremental Sync & Citations (`rag_service/`, `search_service/`)
+
+- **Incremental Sync (`sync_tracker.py`):** שמירת `doc_id -> sha256_hash` ו-`version` לפני אינדוקס. אם ה-Hash זהה — דילוג עם החזרת `status: "unchanged"` (חוסך Embeddings וכפילויות).
+- **Post-RRF Reranker (`reranker.py`):** מקבל את ה-Top-15 מ-`RRF` (`Elasticsearch + ChromaDB`), מדרג מחדש לפי התאמת מונחי מפתח/ציון סמנטי (או Cross-Encoder/LLM קל), ומחזיר Top-5 עם אובייקט `Citation(doc_id, title, chunk_index, score, snippet)`.
+
+### 3.7 Hybrid Evals (`evals/llm_judge.py`, `evals/history_store.py`)
+
+- **`--mode deterministic` (קיים):** נשאר ב-`ci.yml` בכל Push/PR בעלות `$0`.
+- **`--mode live` (חדש):** מריץ את הדאטאסטים מול `OpsSupervisor` החי, שופט כל תשובה דרך `LLM-as-a-Judge` (`faithfulness`, `tool_accuracy`, `answer_relevance`, `hallucination_free` בסקאלה `0.0–1.0`), שומר תוצאה ב-`evals/history/runs.jsonl`, ומתריע ב-`evals_nightly.yml` אם יש ירידה של מעל `5%` לעומת הריצה הקודמת (`--compare-baseline`).
+
+### 3.8 OpenTelemetry Tracing & Grafana Provisioning (`shared/tracing.py`, `infra/`)
+
+- **Tracing:** `init_tracing(app, service_name)` ב-`shared/tracing.py` המחבר `FastAPIInstrumentor`, `HTTPXClientInstrumentor` והזרקת `traceparent` ל-Headers של הודעות Kafka. ייצוא ב-`OTLP/HTTP` ל-`Tempo` (או `ConsoleSpanExporter` כשה-Endpoint לא מוגדר).
+- **Grafana Provisioning:** קובץ `ops_crew_overview.json` עם פאנלים מוכנים עבור: Request Rate & Latency (p95), `agent_tokens_total` & `agent_cost_usd_total`, `guardrail_blocks_total`, `hitl_pending_count`, `semantic_cache_hit_ratio`, ו-`ops.dlq` depth.
+- **Prometheus Alerts (`alert_rules.yml`):** התראות `HighDailyLLMCost`, `DLQMessagesDetected`, ו-`GuardrailSpike`.
+
+### 3.9 Multi-Tenant & RBAC (`shared/rbac.py`, `auth-service`, `api-gateway`)
+
+- **JWT Claims:** הרחבת ה-Payload של הטוקן לשדות `role: Literal["admin", "developer", "viewer"]` ו-`tenant_id: str` (ברירת מחדל `"default"` לתאימות לאחור מלאה).
+- **אכיפת הרשאות:**
+  - `viewer`: קריאה בלבד (`/search`, `/rag/search`, `/hitl/pending`, `/health`).
+  - `developer`: הרצת סוכנים (`/ops/run*`), הפקדת HITL, וניהול משימות אישיות.
+  - `admin`: אישור פעולות `HIGH`, עריכת `policies.yaml`, ניהול משתמשים ו-`mcp-server-service` מלא.
+- **בידוד נתונים:** הוספת עמודת `tenant_id` (עם Default `"default"`) לטבלאות `pending_actions` ו-`scheduled_jobs`, וסינון `where={"tenant_id": tenant_id}` ב-`ChromaDB` ו-`Elasticsearch`.
+
+## 4. מדדי Prometheus ואירועי Kafka חדשים
+
+- **מדדי Prometheus חדשים:** `semantic_cache_hits_total`, `semantic_cache_misses_total`, `agent_model_fallbacks_total`, `hitl_actions_expired_total`, `hitl_actions_undone_total`, `ci_healer_diagnoses_total`.
+- **אירועי Kafka חדשים:** `hitl.action.expired`, `hitl.action.undone`, `ci.diagnosis.ready`.
