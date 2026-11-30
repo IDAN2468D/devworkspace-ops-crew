@@ -48,12 +48,15 @@ if ($ctxExit -ne 0 -or [string]::IsNullOrWhiteSpace($currentContext)) {
 Write-Host "  Active context: $currentContext" -ForegroundColor Gray
 Invoke-Checked { kubectl cluster-info | Out-Null } "Unable to connect to Kubernetes cluster '$currentContext'."
 
+$BuildTag = "local-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+
 if (-not $SkipBuild) {
-    Write-Host "==> Building 9 microservice images with :local tag..." -ForegroundColor Cyan
+    Write-Host "==> Building 9 microservice images (:local & :$BuildTag)..." -ForegroundColor Cyan
     foreach ($svc in $Services) {
         $tag = "devworkspace-${svc}:local"
+        $versionedTag = "devworkspace-${svc}:$BuildTag"
         Write-Host "  Building $tag ..." -ForegroundColor Gray
-        Invoke-Checked { docker build -f "services/$svc/Dockerfile" -t $tag . } "Docker build failed for $svc"
+        Invoke-Checked { docker build -f "services/$svc/Dockerfile" -t $tag -t $versionedTag . } "Docker build failed for $svc"
     }
 }
 
@@ -107,6 +110,15 @@ if (Test-Path "secrets/google_user_token.json") {
 
 Write-Host "==> Applying Kustomize overlay: infra/k8s/overlays/local ..." -ForegroundColor Cyan
 Invoke-Checked { kubectl apply -k infra/k8s/overlays/local } "Failed to apply Kustomize overlay."
+
+if (-not $SkipBuild) {
+    Write-Host "==> Rolling out newly built :$BuildTag microservice images..." -ForegroundColor Cyan
+    foreach ($svc in $Services) {
+        $dep = $svc.Replace("_", "-")
+        $versionedTag = "devworkspace-${svc}:$BuildTag"
+        Invoke-Checked { kubectl -n $Namespace set image "deployment/$dep" "$dep=$versionedTag" } "Failed to update image for deployment/$dep"
+    }
+}
 
 Write-Host "==> Deployment submitted! Check pod status with:" -ForegroundColor Green
 Write-Host "    kubectl -n $Namespace get pods -w" -ForegroundColor White

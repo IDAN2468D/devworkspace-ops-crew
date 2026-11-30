@@ -1,8 +1,8 @@
 # STATE — מצב פרויקט נוכחי (`devworkspace-ops-crew`)
 
-- **ענף פעיל:** `feat/phase5-enterprise-ai-platform`
+- **ענף פעיל:** `fix/telegram-hitl-approval-and-readme`
 - **תאריך עדכון אחרון:** `2026-11-30`
-- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 5 — Enterprise AI Platform) הושלמו ואומתו בהצלחה (`131 passed`, `30/30 evals`, `ruff clean`, `docker compose` + `kustomize` תקינים)!
+- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 5 + תיקון לולאת אישורי Telegram HITL ועדכון README) הושלמו ואומתו בהצלחה (`132 passed`, `30/30 evals`, `ruff clean`, `docker compose` + `kustomize` תקינים)!
 
 ## מיפוי שימושים בתיקיית `app/` (מונולית מורשת)
 | קובץ תלוי | שימוש ב-`app/` | סטטוס |

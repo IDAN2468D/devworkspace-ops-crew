@@ -682,3 +682,102 @@ def test_hitl_auto_approve_executes_immediately_without_pending_alert(
         assert TOPIC_HITL_ACTION_REQUESTED not in topics
 
     engine.dispose()
+
+
+def test_telegram_natural_language_and_slash_hitl_approval_avoids_loop(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    sent_messages: list[tuple[str, str]] = []
+    hitl_calls: list[tuple[str, str, dict[str, Any] | None]] = []
+    ops_called: list[str] = []
+
+    pending_queue = [
+        {
+            "action_id": "act_latest",
+            "agent_name": "GmailTriageAgent",
+            "action_type": "gmail_send",
+            "summary": "שליחת מייל אל idankzm@gmail.com",
+        },
+        {
+            "action_id": "act_older",
+            "agent_name": "GmailTriageAgent",
+            "action_type": "gmail_draft",
+            "summary": "יצירת טיוטת מייל",
+        },
+    ]
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def get(self, url: str) -> _MockResponse:
+            hitl_calls.append(("GET", url, None))
+            return _MockResponse(list(pending_queue))  # type: ignore[arg-type]
+
+        async def post(self, url: str, json: dict[str, Any]) -> _MockResponse:
+            if "/api/v1/ops/run" in url:
+                ops_called.append(str(json.get("prompt")))
+                return _MockResponse({"supervisor_output": "ok", "pending_actions": [], "executed_actions": []})
+            hitl_calls.append(("POST", url, json))
+            action_id = url.split("/api/v1/hitl/")[1].split("/")[0]
+            return _MockResponse(
+                {
+                    "action_id": action_id,
+                    "summary": "שליחת מייל אל idankzm@gmail.com",
+                    "status": "executed" if json.get("approve") else "rejected",
+                    "execution_result": {"mode": "live", "message_id": "msg_999"} if json.get("approve") else None,
+                }
+            )
+
+    async def fake_send_safe(chat_id: str, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+        sent_messages.append((chat_id, text))
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(notif_main, "_telegram_send_safe", fake_send_safe)
+    monkeypatch.setattr(notif_main.settings, "telegram_chat_id", "123456")
+
+    # 1. "תאשר ושלח" approves latest pending action directly without calling ops-agent-service
+    res1 = asyncio.run(
+        notif_main._process_telegram_message({"chat": {"id": 123456}, "text": "תאשר ושלח"})
+    )
+    assert res1["ok"] is True
+    assert res1["type"] == "hitl_decide"
+    assert res1["approved"] is True
+    assert res1["decided_ids"] == ["act_latest"]
+    assert ops_called == []
+    assert any("/api/v1/hitl/act_latest/decide" in u and p == {"approve": True, "note": "Decided via Telegram chat"} for m, u, p in hitl_calls if m == "POST")
+
+    # 2. Replying "תאשר" to a HITL card approves that specific action instead of editing it
+    res2 = asyncio.run(
+        notif_main._process_telegram_message(
+            {
+                "chat": {"id": 123456},
+                "text": "תאשר",
+                "reply_to_message": {"text": "🛡️ פעולה ממתינה\n• מזהה: `act_older`"},
+            }
+        )
+    )
+    assert res2["ok"] is True
+    assert res2["type"] == "hitl_decide"
+    assert res2["action_id"] == "act_older"
+    assert res2["approved"] is True
+
+    # 3. "/reject act_older" rejects specific action
+    res3 = asyncio.run(
+        notif_main._process_telegram_message({"chat": {"id": 123456}, "text": "/reject act_older"})
+    )
+    assert res3["ok"] is True
+    assert res3["approved"] is False
+    assert res3["action_id"] == "act_older"
+
+    # 4. Regular multi-word task containing "בטל" is NOT intercepted as HITL decision
+    assert notif_main._parse_natural_hitl_decision("בטל את הפגישה מחר בבוקר") is None
+    assert notif_main._parse_natural_hitl_decision("תאשר עם דני את השעה") is None
+    assert notif_main._parse_natural_hitl_decision("תאשר הכל") == (True, True)
+    assert notif_main._parse_natural_hitl_decision("דחה") == (False, False)

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -51,6 +52,109 @@ _HITL_ACTION_ID_RE = re.compile(
     r"(?:Action ID|מזהה)\s*:\s*`?([A-Za-z0-9_-]+)`?",
     re.IGNORECASE,
 )
+
+_HITL_APPROVE_SINGLE = {
+    "תאשר",
+    "אשר",
+    "מאשר",
+    "מאושר",
+    "תאשר ושלח",
+    "אשר ושלח",
+    "תאשר ותשלח",
+    "אשר ותשלח",
+    "תאשר את זה",
+    "אשר את זה",
+    "תאשר בבקשה",
+    "אשר בבקשה",
+    "כן תאשר",
+    "כן אשר",
+    "כן שלח",
+    "כן תשלח",
+    "שלח את זה",
+    "תשלח את זה",
+    "בצע",
+    "תבצע",
+    "תאשר ותבצע",
+    "אשר ובצע",
+    "approve",
+    "approved",
+    "confirm",
+    "yes approve",
+    "approve it",
+    "approve and send",
+    "send it",
+}
+_HITL_APPROVE_ALL = {
+    "תאשר הכל",
+    "אשר הכל",
+    "תאשר את הכל",
+    "אשר את הכל",
+    "תאשר כולם",
+    "אשר כולם",
+    "approve all",
+    "confirm all",
+}
+_HITL_REJECT_SINGLE = {
+    "דחה",
+    "תדחה",
+    "בטל",
+    "תבטל",
+    "דחה את זה",
+    "בטל את זה",
+    "תדחה את זה",
+    "תבטל את זה",
+    "לא לאשר",
+    "אל תשלח",
+    "אל תבצע",
+    "reject",
+    "cancel",
+    "deny",
+    "decline",
+    "reject it",
+    "cancel it",
+    "no cancel",
+}
+_HITL_REJECT_ALL = {
+    "דחה הכל",
+    "תדחה הכל",
+    "בטל הכל",
+    "תבטל הכל",
+    "בטל את הכל",
+    "דחה את הכל",
+    "reject all",
+    "cancel all",
+}
+
+
+def _parse_natural_hitl_decision(text: str) -> tuple[bool, bool] | None:
+    """Return (approve, apply_all) if text is a short natural-language HITL decision, else None."""
+    cleaned = re.sub(r"[.!?,:;\"'`👍✅❌🙏]+", " ", text.strip().lower())
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return None
+    if cleaned in _HITL_APPROVE_ALL:
+        return True, True
+    if cleaned in _HITL_APPROVE_SINGLE:
+        return True, False
+    if cleaned in _HITL_REJECT_ALL:
+        return False, True
+    if cleaned in _HITL_REJECT_SINGLE:
+        return False, False
+    return None
+
+
+def _is_recent_hitl_action(action: dict[str, Any], since: datetime) -> bool:
+    """Return True if the HITL action was created at or after `since` (or has no created_at)."""
+    raw_ts = action.get("created_at")
+    if not raw_ts:
+        return True
+    try:
+        parsed = datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed >= (since - timedelta(seconds=10))
+    except ValueError:
+        return True
 
 TELEGRAM_MAX_CHUNK_LEN = 3800
 _CRON_TOKEN_RE = re.compile(r"^[\d\*,/\-]+$")
@@ -459,6 +563,8 @@ async def _register_telegram_bot_commands() -> None:
         {"command": "trigger", "description": "הפעלה מיידית של משימה מתוזמנת לפי מזהה"},
         {"command": "deletejob", "description": "מחיקת משימה מתוזמנת לפי מזהה"},
         {"command": "pending", "description": "צפייה בפעולות ממתינות בתור HITL"},
+        {"command": "approve", "description": "אישור וביצוע פעולה ממתינה (או /approve <id>)"},
+        {"command": "reject", "description": "דחייה וביטול פעולה ממתינה (או /reject <id>)"},
         {"command": "clear", "description": "ניקוי זיכרון השיחה של הצ'אט"},
     ]
     await _telegram_api_post("setMyCommands", {"commands": commands})
@@ -491,6 +597,8 @@ def _build_help_text() -> str:
         "• /trigger <job_id> — הרצה מיידית של משימה מתוזמנת\n"
         "• /deletejob <job_id> — מחיקת משימה מתוזמנת\n"
         "• /pending — צפייה בפעולות ממתינות לאישור\n"
+        "• /approve [action_id | all] — אישור וביצוע פעולה ממתינה (או כתוב 'תאשר')\n"
+        "• /reject [action_id | all] — דחייה וביטול פעולה ממתינה (או כתוב 'דחה')\n"
         "• /clear — איפוס זיכרון השיחה מול הסוכנים"
     )
 
@@ -519,6 +627,7 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
     await _telegram_api_post("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     await _telegram_send_safe(chat_id, "⏳ קיבלתי! מפעיל את צוות הסוכנים ומבצע את המשימה...")
 
+    run_started_at = datetime.now(UTC)
     url = f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/ops/run"
     req_json = {
         "prompt": prompt,
@@ -554,17 +663,23 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
             action_id = str(act.get("action_id") or "").strip()
             if not action_id or action_id in _notified_hitl_action_ids:
                 continue
+            if not _is_recent_hitl_action(act, run_started_at):
+                continue
             _notified_hitl_action_ids.add(action_id)
             card_text = (
                 "🛡️ **פעולה ממתינה לאישור (HITL)**\n"
                 f"• מזהה: `{action_id}`\n"
                 f"• סוכן: `{act.get('agent_name') or 'OpsAgent'}`\n"
                 f"• סוג: `{act.get('action_type') or 'action'}`\n"
-                f"• תקציר: {act.get('summary') or ''}"
+                f"• תקציר: {act.get('summary') or ''}\n\n"
+                "💡 לחץ על כפתור האישור למטה, או שלח \"תאשר\" / \"דחה\" בצ'אט."
             )
-            kb = build_telegram_payload(chat_id=chat_id, text=card_text, action_id=action_id).get(
-                "reply_markup"
-            )
+            kb = build_telegram_payload(
+                chat_id=chat_id,
+                text=card_text,
+                action_id=action_id,
+                include_edit=True,
+            ).get("reply_markup")
             await _telegram_send_safe(chat_id, card_text, reply_markup=kb)
 
     return {
@@ -731,9 +846,116 @@ async def _handle_pending_command(chat_id: str) -> dict[str, Any]:
             f"• סוג: {act.get('action_type')}\n"
             f"• תקציר: {act.get('summary')}"
         )
-        kb = build_telegram_payload(chat_id=chat_id, text=text, action_id=action_id).get("reply_markup")
+        kb = build_telegram_payload(
+            chat_id=chat_id,
+            text=text,
+            action_id=action_id,
+            include_edit=True,
+        ).get("reply_markup")
         await _telegram_send_safe(chat_id, text, reply_markup=kb)
     return {"ok": True, "source": "telegram", "type": "pending", "count": len(pending)}
+
+
+def _format_hitl_decision_message(action_id: str, approve: bool, hitl_resp: dict[str, Any]) -> str:
+    summary = str(hitl_resp.get("summary") or "").strip()
+    summary_line = f"\n• תקציר: {summary}" if summary else ""
+    if not approve:
+        return f"❌ פעולה `{action_id}` נדחתה ובוטלה.{summary_line}"
+    exec_res = hitl_resp.get("execution_result") or {}
+    mode = exec_res.get("mode", "")
+    link = exec_res.get("html_link") or exec_res.get("url") or ""
+    details: list[str] = []
+    if mode:
+        details.append(f"מצב: `{mode}`")
+    if exec_res.get("message_id"):
+        details.append(f"Message ID: `{exec_res['message_id']}`")
+    if exec_res.get("draft_id"):
+        details.append(f"Draft ID: `{exec_res['draft_id']}`")
+    detail_line = f"\n• פרטים: {', '.join(details)}" if details else ""
+    link_line = f"\n🔗 {link}" if link else ""
+    return f"✅ פעולה `{action_id}` אושרה ובוצעה בהצלחה!{summary_line}{detail_line}{link_line}"
+
+
+async def _handle_decide_command(
+    chat_id: str,
+    approve: bool,
+    target: str = "",
+    apply_all: bool = False,
+) -> dict[str, Any]:
+    """Approve or reject a specific, latest, or all pending HITL actions from Telegram."""
+    cleaned_target = target.strip()
+    is_all = apply_all or cleaned_target.lower() in ("all", "הכל")
+    note = "Decided via Telegram chat"
+
+    if cleaned_target and not is_all:
+        try:
+            hitl_resp = await _forward_decision_to_hitl(
+                action_id=cleaned_target,
+                approve=approve,
+                note=note,
+            )
+        except HTTPException as exc:
+            await _telegram_send_safe(chat_id, f"⚠️ שגיאה בעדכון פעולה `{cleaned_target}`: {exc.detail}")
+            return {
+                "ok": False,
+                "source": "telegram",
+                "type": "hitl_decide",
+                "action_id": cleaned_target,
+                "approved": approve,
+                "error": str(exc.detail),
+            }
+        await _telegram_send_safe(chat_id, _format_hitl_decision_message(cleaned_target, approve, hitl_resp))
+        return {
+            "ok": True,
+            "source": "telegram",
+            "type": "hitl_decide",
+            "action_id": cleaned_target,
+            "approved": approve,
+            "hitl_response": hitl_resp,
+        }
+
+    url = f"{settings.hitl_service_url.rstrip('/')}/api/v1/hitl/pending"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            pending = resp.json()
+    except Exception as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה בשליפת תור HITL: {exc}")
+        return {"ok": False, "source": "telegram", "type": "hitl_decide", "error": str(exc)}
+
+    if not pending:
+        await _telegram_send_safe(chat_id, "ℹ️ אין כרגע פעולות הממתינות לאישור בתור ה-HITL.")
+        return {"ok": True, "source": "telegram", "type": "hitl_decide", "count": 0, "approved": approve}
+
+    targets = pending[:10] if is_all else [pending[0]]
+    decided_ids: list[str] = []
+    messages: list[str] = []
+    for act in targets:
+        aid = str(act.get("action_id") or "").strip()
+        if not aid:
+            continue
+        try:
+            hitl_resp = await _forward_decision_to_hitl(action_id=aid, approve=approve, note=note)
+            decided_ids.append(aid)
+            messages.append(_format_hitl_decision_message(aid, approve, hitl_resp))
+        except HTTPException as exc:
+            messages.append(f"⚠️ פעולה `{aid}`: {exc.detail}")
+
+    remaining = max(0, len(pending) - len(targets))
+    reply = "\n\n".join(messages) if messages else "⚠️ לא נמצאו פעולות תקפות לעדכון."
+    if remaining > 0:
+        reply += f"\n\n📋 נותרו עוד {remaining} פעולות ממתינות. שלח `/pending` לצפייה או \"תאשר הכל\" / \"בטל הכל\"."
+    await _telegram_send_safe(chat_id, reply)
+    return {
+        "ok": bool(decided_ids),
+        "source": "telegram",
+        "type": "hitl_decide",
+        "approved": approve,
+        "apply_all": is_all,
+        "decided_ids": decided_ids,
+        "remaining": remaining,
+    }
 
 
 async def _handle_clear_session_command(chat_id: str) -> dict[str, Any]:
@@ -801,6 +1023,13 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
     if isinstance(reply_msg, dict) and not text.startswith("/"):
         replied_action_id = _extract_hitl_action_id_from_reply(reply_msg)
         if replied_action_id:
+            reply_decision = _parse_natural_hitl_decision(text)
+            if reply_decision is not None:
+                return await _handle_decide_command(
+                    chat_id,
+                    approve=reply_decision[0],
+                    target=replied_action_id,
+                )
             return await _handle_edit_command(chat_id, replied_action_id, text)
 
     if text.startswith("/"):
@@ -836,6 +1065,12 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         if cmd == "/pending":
             return await _handle_pending_command(chat_id)
 
+        if cmd == "/approve":
+            return await _handle_decide_command(chat_id, approve=True, target=args)
+
+        if cmd in ("/reject", "/cancel"):
+            return await _handle_decide_command(chat_id, approve=False, target=args)
+
         if cmd == "/edit":
             target_id, _, edit_body = args.partition(" ")
             return await _handle_edit_command(chat_id, target_id, edit_body)
@@ -848,6 +1083,11 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
             f"❓ פקודה לא מוכרת '{cmd}'. שלח /help לרשימת הפקודות, או כתוב הודעה חופשית לביצוע משימה.",
         )
         return {"ok": False, "source": "telegram", "type": "unknown_command", "command": cmd}
+
+    natural_decision = _parse_natural_hitl_decision(text)
+    if natural_decision is not None:
+        approve_flag, apply_all_flag = natural_decision
+        return await _handle_decide_command(chat_id, approve=approve_flag, apply_all=apply_all_flag)
 
     # Any regular free-text message runs OpsSupervisor immediately!
     return await _run_telegram_ops_task(chat_id, text)
