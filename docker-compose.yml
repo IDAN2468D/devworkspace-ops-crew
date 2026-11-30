@@ -151,6 +151,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/hitl_db
+      USE_REAL_MCP: ${USE_REAL_MCP:-true}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GOOGLE_USER_TOKEN_PATH: /app/secrets/google_user_token.json
@@ -196,6 +197,7 @@ services:
       HITL_SERVICE_URL: http://hitl-service:8002
       RAG_SERVICE_URL: http://rag-service:8003
       SEARCH_SERVICE_URL: http://search-service:8005
+      USE_REAL_MCP: ${USE_REAL_MCP:-true}
       REDIS_ENABLED: "true"
       REDIS_URL: redis://redis:6379/0
       KAFKA_ENABLED: "true"
@@ -279,7 +281,7 @@ services:
       HITL_SERVICE_URL: http://hitl-service:8002
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
-      TELEGRAM_AUTO_EXECUTE: ${TELEGRAM_AUTO_EXECUTE:-true}
+      TELEGRAM_AUTO_EXECUTE: ${TELEGRAM_AUTO_EXECUTE:-false}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:

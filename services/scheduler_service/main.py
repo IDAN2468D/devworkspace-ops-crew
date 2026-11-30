@@ -339,12 +339,24 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
                     "project": str(job.payload.get("project") or "devworkspace-ops-crew"),
                     "source_url": job.payload.get("source_url"),
                 }
-                resp = await client.post(
-                    f"{settings.rag_service_url.rstrip('/')}/api/v1/rag/ingest",
-                    json=ingest_payload,
-                )
-                resp.raise_for_status()
-                raw_result = resp.json()
+                last_exc: Exception | None = None
+                raw_result = {}
+                for attempt in range(3):
+                    try:
+                        resp = await client.post(
+                            f"{settings.rag_service_url.rstrip('/')}/api/v1/rag/ingest",
+                            json=ingest_payload,
+                        )
+                        resp.raise_for_status()
+                        raw_result = resp.json()
+                        last_exc = None
+                        break
+                    except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                        last_exc = exc
+                        if attempt < 2:
+                            await asyncio.sleep(2.0 * (attempt + 1))
+                if last_exc is not None:
+                    raise last_exc
             else:
                 raise ValueError(f"Unsupported job_type: {job.job_type}")
 

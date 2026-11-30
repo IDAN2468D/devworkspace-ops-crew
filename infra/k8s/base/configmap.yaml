@@ -25,4 +25,6 @@ data:
   CHROMA_PERSIST_DIR: "/app/data/chroma"
   SCHEDULER_AUTO_START: "true"
   TELEGRAM_POLLING_ENABLED: "true"
-  TELEGRAM_AUTO_EXECUTE: "true"
+  TELEGRAM_AUTO_EXECUTE: "false"
+  USE_REAL_MCP: "true"
+  GOOGLE_USER_TOKEN_PATH: "/app/secrets/google_user_token.json"

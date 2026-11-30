@@ -70,6 +70,7 @@ if (Test-Path $EnvFile) {
         foreach ($rawLine in Get-Content $EnvFile) {
             $trimmed = $rawLine.Trim()
             if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
+            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH)=") { continue }
             if ($trimmed -match "^POSTGRES_USER=") { $hasPgUser = $true }
             if ($trimmed -match "^POSTGRES_PASSWORD=") { $hasPgPass = $true }
             $lines.Add($trimmed)
@@ -91,6 +92,17 @@ if (Test-Path $EnvFile) {
 } else {
     Write-Host "==> $EnvFile not found; applying placeholder Secret from infra/k8s/base/secret.example.yaml..." -ForegroundColor Yellow
     Invoke-Checked { kubectl apply -f infra/k8s/base/secret.example.yaml } "Failed to apply placeholder Secret."
+}
+
+if (Test-Path "secrets/google_user_token.json") {
+    Write-Host "==> Syncing Google OAuth token Secret 'google-oauth-token'..." -ForegroundColor Cyan
+    $oauthYaml = & kubectl create secret generic google-oauth-token `
+        --namespace $Namespace `
+        --from-file=google_user_token.json=secrets/google_user_token.json `
+        --dry-run=client -o yaml
+    if ($LASTEXITCODE -ne 0) { throw "Failed to generate google-oauth-token Secret." }
+    $oauthYaml | kubectl apply -f -
+    if ($LASTEXITCODE -ne 0) { throw "Failed to apply google-oauth-token Secret." }
 }
 
 Write-Host "==> Applying Kustomize overlay: infra/k8s/overlays/local ..." -ForegroundColor Cyan
