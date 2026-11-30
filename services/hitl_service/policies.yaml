@@ -1,0 +1,34 @@
+# HITL v2 Policy Engine Rules
+# Risk levels: LOW | MEDIUM | HIGH
+# Note: HIGH risk actions are ALWAYS blocked from auto_approve regardless of config.
+
+default:
+  risk_level: MEDIUM
+  ttl_seconds: 3600
+  allow_auto_approve: true
+
+actions:
+  gmail_draft:
+    risk_level: LOW
+    ttl_seconds: 7200
+    allow_auto_approve: true
+  gmail_send:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  drive_move:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  calendar_event_create:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  github_issue:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  github_pr_review:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false

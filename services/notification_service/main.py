@@ -1,5 +1,6 @@
 import asyncio
 import hmac
+import json
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -13,9 +14,16 @@ from pydantic import BaseModel, Field
 from services.notification_service.channels import (
     NotificationDispatcher,
     NotificationRecord,
+    TelegramLiveProgress,
     build_telegram_payload,
 )
 from services.notification_service.config import get_notification_settings
+from services.notification_service.multimodal import (
+    handle_photo_message,
+    handle_voice_message,
+    has_photo_message,
+    has_voice_message,
+)
 from shared.errors import register_error_handlers
 from shared.events import (
     TOPIC_HITL_ACTION_REQUESTED,
@@ -25,14 +33,23 @@ from shared.events import (
 )
 from shared.observability import register_observability
 from shared.schemas import DomainEvent
+from shared.tracing import init_tracing
 
 logger = logging.getLogger(__name__)
+
+TOPIC_CI_DIAGNOSIS_READY = "ci.diagnosis.ready"
 
 SUBSCRIBED_TOPICS = [
     TOPIC_HITL_ACTION_REQUESTED,
     TOPIC_OPS_RUN_COMPLETED,
     TOPIC_SCHEDULER_JOB_EXECUTED,
+    TOPIC_CI_DIAGNOSIS_READY,
 ]
+
+_HITL_ACTION_ID_RE = re.compile(
+    r"(?:Action ID|מזהה)\s*:\s*`?([A-Za-z0-9_-]+)`?",
+    re.IGNORECASE,
+)
 
 TELEGRAM_MAX_CHUNK_LEN = 3800
 _CRON_TOKEN_RE = re.compile(r"^[\d\*,/\-]+$")
@@ -190,6 +207,95 @@ async def _forward_decision_to_hitl(
     return resp.json()
 
 
+async def _forward_edit_to_hitl(
+    action_id: str,
+    patch_payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Forward a Telegram Reply-to-Edit or /edit update to PATCH /api/v1/hitl/{action_id}."""
+    url = f"{settings.hitl_service_url.rstrip('/')}/api/v1/hitl/{action_id}"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.patch(url, json=patch_payload)
+    except httpx.HTTPError as exc:
+        logger.warning("Failed to patch HITL action '%s': %s", action_id, exc)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to reach HITL service: {exc}",
+        ) from exc
+
+    if resp.status_code >= 400:
+        detail: Any
+        try:
+            body = resp.json()
+            detail = body.get("detail", body)
+        except Exception:
+            detail = resp.text or f"HITL service returned HTTP {resp.status_code}"
+        raise HTTPException(status_code=resp.status_code, detail=detail)
+
+    return resp.json()
+
+
+def _extract_hitl_action_id_from_reply(reply_message: dict[str, Any]) -> str | None:
+    """Extract a HITL action_id from a replied-to Telegram message's text or inline keyboard."""
+    reply_text = str(reply_message.get("text") or reply_message.get("caption") or "")
+    match = _HITL_ACTION_ID_RE.search(reply_text)
+    if match:
+        return match.group(1)
+    keyboard = (reply_message.get("reply_markup") or {}).get("inline_keyboard") or []
+    for row in keyboard:
+        if not isinstance(row, list):
+            continue
+        for btn in row:
+            cb = str((btn or {}).get("callback_data") or "")
+            if cb.startswith(("approve:", "edit:", "reject:")):
+                _, _, aid = cb.partition(":")
+                if aid.strip():
+                    return aid.strip()
+    return None
+
+
+async def _handle_edit_command(chat_id: str, action_id: str, raw_edit: str) -> dict[str, Any]:
+    """Parse an edit body (plain text or JSON) and PATCH the pending HITL action."""
+    cleaned = raw_edit.strip()
+    if not action_id.strip() or not cleaned:
+        await _telegram_send_safe(chat_id, "⚠️ שימוש: /edit <action_id> <טקסט מעודכן או JSON>")
+        return {"ok": False, "source": "telegram", "type": "edit", "error": "missing_args"}
+
+    patch_payload: dict[str, Any]
+    if cleaned.startswith("{"):
+        try:
+            parsed = json.loads(cleaned)
+            patch_payload = parsed if isinstance(parsed, dict) else {"summary": cleaned}
+        except json.JSONDecodeError:
+            patch_payload = {"summary": cleaned, "payload": {"body": cleaned}}
+    else:
+        patch_payload = {"summary": cleaned, "payload": {"body": cleaned}}
+    patch_payload.setdefault("edited_via", "telegram")
+
+    try:
+        hitl_resp = await _forward_edit_to_hitl(action_id=action_id.strip(), patch_payload=patch_payload)
+    except HTTPException as exc:
+        await _telegram_send_safe(chat_id, f"⚠️ שגיאה בעדכון פעולה '{action_id}': {exc.detail}")
+        return {"ok": False, "source": "telegram", "type": "edit", "action_id": action_id, "error": str(exc.detail)}
+
+    kb = build_telegram_payload(chat_id=chat_id, text="", action_id=action_id.strip(), include_edit=True).get(
+        "reply_markup"
+    )
+    await _telegram_send_safe(
+        chat_id,
+        f"✏️ פעולה `{action_id.strip()}` עודכנה בהצלחה!\n• תוכן מעודכן: {cleaned[:300]}",
+        reply_markup=kb,
+    )
+    return {
+        "ok": True,
+        "source": "telegram",
+        "type": "edit",
+        "action_id": action_id.strip(),
+        "patch": patch_payload,
+        "hitl_response": hitl_resp,
+    }
+
+
 async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
     """Format Kafka domain events into mobile alerts and dispatch via Telegram/Slack."""
     payload = event.payload
@@ -253,6 +359,30 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
             text=text,
             event_type=event.event_type,
             title="Scheduled Job Executed",
+        )
+        return
+
+    if topic == TOPIC_CI_DIAGNOSIS_READY or event.event_type == TOPIC_CI_DIAGNOSIS_READY:
+        action_id = str(payload.get("action_id") or f"ci_{event.event_id[:8]}")
+        repo = str(payload.get("repository") or "unknown/repo")
+        workflow = str(payload.get("workflow_name") or "CI")
+        run_id = payload.get("run_id") or "n/a"
+        root_cause = str(payload.get("root_cause") or "Root cause analysis unavailable")
+        patch = str(payload.get("patch_suggestion") or payload.get("fix_proposal") or "No patch suggested")
+        text = (
+            f"*CI Self-Healing Diagnosis Ready*\n"
+            f"• Action ID: `{action_id}`\n"
+            f"• Repo: `{repo}` | Workflow: `{workflow}` (run `{run_id}`)\n"
+            f"• Root Cause: {root_cause[:400]}\n"
+            f"• Patch Suggestion:\n```\n{patch[:800]}\n```"
+        )
+        await dispatcher.dispatch(
+            text=text,
+            event_type=TOPIC_CI_DIAGNOSIS_READY,
+            action_id=action_id,
+            title="CI Self-Healing Diagnosis Ready",
+            channels=["telegram"],
+            include_edit=True,
         )
         return
 
@@ -572,14 +702,28 @@ async def _handle_clear_session_command(chat_id: str) -> dict[str, Any]:
     return {"ok": True, "source": "telegram", "type": "clear", "chat_id": chat_id}
 
 
+def create_live_progress(
+    chat_id: str,
+    message_id: int,
+    min_interval_seconds: float = 1.0,
+) -> TelegramLiveProgress:
+    """Create a throttled editMessageText tracker bound to the current bot token."""
+    return TelegramLiveProgress(
+        chat_id=chat_id,
+        message_id=message_id,
+        bot_token=settings.telegram_bot_token,
+        min_interval_seconds=min_interval_seconds,
+    )
+
+
 async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
-    """Process an incoming Telegram text message or slash command."""
+    """Process an incoming Telegram text, voice, photo, reply-to-edit, or slash command."""
     if (message.get("from") or {}).get("is_bot") is True:
         return {"ok": True, "source": "telegram", "type": "ignored_bot"}
 
     chat_id = str((message.get("chat") or {}).get("id") or "")
     text = str(message.get("text") or "").strip()
-    if not chat_id or not text:
+    if not chat_id:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
 
     if not _is_authorized_telegram_chat(chat_id):
@@ -595,6 +739,21 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
             "authorized": False,
             "chat_id": chat_id,
         }
+
+    if has_voice_message(message):
+        return await handle_voice_message(message, settings=settings, send_reply=_telegram_send_safe)
+
+    if has_photo_message(message):
+        return await handle_photo_message(message, settings=settings, send_reply=_telegram_send_safe)
+
+    if not text:
+        return {"ok": True, "source": "telegram", "type": "ignored_empty"}
+
+    reply_msg = message.get("reply_to_message")
+    if isinstance(reply_msg, dict) and not text.startswith("/"):
+        replied_action_id = _extract_hitl_action_id_from_reply(reply_msg)
+        if replied_action_id:
+            return await _handle_edit_command(chat_id, replied_action_id, text)
 
     if text.startswith("/"):
         cmd_token, _, rest = text.partition(" ")
@@ -629,6 +788,10 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         if cmd == "/pending":
             return await _handle_pending_command(chat_id)
 
+        if cmd == "/edit":
+            target_id, _, edit_body = args.partition(" ")
+            return await _handle_edit_command(chat_id, target_id, edit_body)
+
         if cmd == "/clear":
             return await _handle_clear_session_command(chat_id)
 
@@ -651,6 +814,18 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
         or settings.telegram_chat_id
         or ""
     )
+
+    if raw_data.startswith("edit:"):
+        action_id = raw_data.split(":", 1)[1].strip()
+        prompt_text = f"✏️ השב להודעה זו או שלח `/edit {action_id} <תוכן חדש>` כדי לעדכן את פעולה {action_id}."
+        if callback_query_id:
+            await _telegram_api_post(
+                "answerCallbackQuery",
+                {"callback_query_id": callback_query_id, "text": f"Reply or /edit {action_id}"},
+            )
+        if chat_id:
+            await _telegram_api_post("sendMessage", {"chat_id": chat_id, "text": prompt_text})
+        return {"ok": True, "source": "telegram", "type": "edit_prompt", "action_id": action_id}
 
     approve, action_id = _parse_decision_token(raw_data)
 
@@ -727,7 +902,7 @@ async def _telegram_poll_loop() -> None:
                     cb = update.get("callback_query")
                     if isinstance(cb, dict):
                         cb_data = str(cb.get("data") or "")
-                        if cb_data.startswith(("approve:", "reject:")):
+                        if cb_data.startswith(("approve:", "reject:", "edit:")):
                             await _process_telegram_callback_query(cb)
                         continue
                     msg = update.get("message")
@@ -778,6 +953,7 @@ app = FastAPI(
 )
 register_error_handlers(app, settings.service_name)
 register_observability(app, settings.service_name)
+init_tracing(app, settings.service_name)
 
 
 @app.get("/health")
@@ -839,6 +1015,8 @@ async def telegram_callback(
     callback_query = update.get("callback_query")
     if isinstance(callback_query, dict):
         raw_data = str(callback_query.get("data") or "")
+        if raw_data.startswith("edit:"):
+            return await _process_telegram_callback_query(callback_query)
         approve, action_id = _parse_decision_token(raw_data)
 
         hitl_response = await _forward_decision_to_hitl(

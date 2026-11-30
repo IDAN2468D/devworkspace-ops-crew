@@ -2,7 +2,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    inspect,
+    text,
+)
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -36,6 +47,7 @@ class ScheduledJobModel(SchedulerBase):
     __tablename__ = "scheduled_jobs"
 
     job_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default", index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     job_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
@@ -59,6 +71,7 @@ class JobRunModel(SchedulerBase):
     __tablename__ = "job_runs"
 
     run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default", index=True)
     job_id: Mapped[str] = mapped_column(
         String(120),
         ForeignKey("scheduled_jobs.job_id", ondelete="CASCADE"),
@@ -80,8 +93,25 @@ def configure_database(db_url: str) -> None:
     SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+def _ensure_tenant_columns() -> None:
+    inspector = inspect(engine)
+    for table_name in ("scheduled_jobs", "job_runs"):
+        if not inspector.has_table(table_name):
+            continue
+        existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+        if "tenant_id" not in existing_cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        f"ALTER TABLE {table_name} "
+                        "ADD COLUMN tenant_id VARCHAR(64) NOT NULL DEFAULT 'default'"
+                    )
+                )
+
+
 def init_scheduler_db() -> None:
     SchedulerBase.metadata.create_all(bind=engine)
+    _ensure_tenant_columns()
 
 
 def get_scheduler_session() -> Session:

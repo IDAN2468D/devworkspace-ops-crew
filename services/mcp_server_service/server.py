@@ -18,9 +18,11 @@ from services.mcp_server_service.tools_ops import (
     read_specs_list_resource,
     search_workspace_hybrid,
 )
-from shared.auth_utils import decode_jwt_token
+from shared.auth_utils import DEFAULT_ROLE, decode_jwt_token
 from shared.errors import register_error_handlers
 from shared.observability import register_observability
+from shared.rbac import check_mcp_tool_permission, check_permission
+from shared.tracing import init_tracing
 
 settings = get_mcp_server_settings()
 
@@ -31,6 +33,8 @@ app = FastAPI(
 )
 metrics_registry = register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
+init_tracing(app, settings.service_name)
+
 
 def _tool_spec(fn: Any, description: str, props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
     return {
@@ -85,13 +89,20 @@ RESOURCE_REGISTRY: dict[str, dict[str, Any]] = {
 }
 
 
-def _verify_mcp_auth(request: Request) -> None:
+def _verify_mcp_auth(request: Request, tool_name: str | None = None) -> dict[str, Any] | None:
     if not settings.auth_required:
-        return
+        return None
     auth_header = request.headers.get("authorization", "")
     if not auth_header.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Bearer JWT required for MCP Server")
-    decode_jwt_token(auth_header[7:].strip(), settings.jwt_secret_key, settings.jwt_algorithm)
+    claims = decode_jwt_token(auth_header[7:].strip(), settings.jwt_secret_key, settings.jwt_algorithm)
+    role = str(claims.get("role") or DEFAULT_ROLE)
+    if tool_name is not None:
+        if not check_mcp_tool_permission(role, tool_name):
+            raise HTTPException(status_code=403, detail=f"Role '{role}' is forbidden from MCP tool '{tool_name}'")
+    elif not check_permission(role, request.method, request.url.path) and request.url.path not in ("/mcp", "/api/v1/mcp-server/rpc"):
+        raise HTTPException(status_code=403, detail=f"Role '{role}' is forbidden from {request.method} {request.url.path}")
+    return claims
 
 
 async def _invoke_tool(name: str, arguments: dict[str, Any]) -> Any:
@@ -101,8 +112,7 @@ async def _invoke_tool(name: str, arguments: dict[str, Any]) -> Any:
     t0 = time.perf_counter()
     status_label = "ok"
     try:
-        fn = entry["fn"]
-        res = fn(**arguments)
+        res = entry["fn"](**arguments)
         return await res if inspect.isawaitable(res) else res
     except (ValueError, FileNotFoundError) as exc:
         status_label = "client_error"
@@ -133,19 +143,13 @@ def health() -> dict[str, Any]:
 @app.get("/api/v1/mcp-server/tools")
 def list_tools(request: Request) -> dict[str, Any]:
     _verify_mcp_auth(request)
-    return {
-        "tools": [
-            {"name": k, "description": v["description"], "inputSchema": v["inputSchema"]}
-            for k, v in TOOL_REGISTRY.items()
-        ]
-    }
+    return {"tools": [{"name": k, "description": v["description"], "inputSchema": v["inputSchema"]} for k, v in TOOL_REGISTRY.items()]}
 
 
 @app.post("/api/v1/mcp-server/tools/{tool_name}")
 async def call_tool_rest(tool_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
-    _verify_mcp_auth(request)
-    result = await _invoke_tool(tool_name, body)
-    return {"tool": tool_name, "result": result}
+    _verify_mcp_auth(request, tool_name=tool_name)
+    return {"tool": tool_name, "result": await _invoke_tool(tool_name, body)}
 
 
 @app.get("/api/v1/mcp-server/resources")
@@ -163,10 +167,10 @@ async def read_resource_rest(request: Request, uri: str | None = None) -> dict[s
 @app.post("/api/v1/mcp-server/rpc")
 async def mcp_jsonrpc(payload: dict[str, Any], request: Request) -> dict[str, Any]:
     """Streamable HTTP JSON-RPC 2.0 endpoint for external MCP clients (Cursor/Claude Code)."""
-    _verify_mcp_auth(request)
     req_id = payload.get("id")
     method = str(payload.get("method") or "")
     params = payload.get("params") or {}
+    _verify_mcp_auth(request, tool_name=str(params.get("name") or "") if method == "tools/call" else None)
 
     if method == "initialize":
         result: Any = {

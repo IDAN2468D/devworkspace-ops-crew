@@ -12,11 +12,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
+from services.api_gateway.sse_proxy import proxy_sse_stream
 from services.api_gateway.webhooks import create_webhooks_router
-from shared.auth_utils import decode_jwt_token
+from shared.auth_utils import DEFAULT_TENANT_ID, decode_jwt_token
 from shared.errors import register_error_handlers
 from shared.events import KafkaEventBus
 from shared.observability import CORRELATION_ID_HEADER, get_correlation_id, register_observability
+from shared.rbac import check_permission, parse_role
+from shared.tracing import init_tracing, inject_trace_headers
 
 
 class GatewaySettings(BaseSettings):
@@ -101,6 +104,7 @@ class NormalizePathMiddleware:
 app.add_middleware(NormalizePathMiddleware)
 register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
+init_tracing(app, settings.service_name)
 
 ROUTE_MAP: list[tuple[str, str]] = [
     ("/api/v1/auth", settings.auth_service_url),
@@ -132,10 +136,10 @@ def _extract_token(request: Request) -> str | None:
     return request.cookies.get("ops_session")
 
 
-def _enforce_gateway_security(request: Request) -> None:
+def _enforce_gateway_security(request: Request) -> tuple[str | None, str | None]:
     path = request.url.path
     if any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
-        return
+        return None, None
     token = _extract_token(request)
     if not token:
         if settings.auth_required or path.startswith("/api/v1/mcp"):
@@ -143,8 +147,22 @@ def _enforce_gateway_security(request: Request) -> None:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Authentication required. Sign in via /api/v1/auth/google/login.",
             )
-        return
-    decode_jwt_token(token, settings.jwt_secret_key, settings.jwt_algorithm)
+        explicit_role = request.headers.get("x-user-role")
+        if explicit_role and not check_permission(explicit_role, request.method, path):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{explicit_role}' is forbidden from {request.method} {path}.",
+            )
+        return None, None
+    claims = decode_jwt_token(token, settings.jwt_secret_key, settings.jwt_algorithm)
+    role = parse_role(claims.get("role"))
+    tenant_id = str(claims.get("tenant_id") or DEFAULT_TENANT_ID)
+    if not check_permission(role, request.method, path):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Role '{role.value}' is forbidden from {request.method} {path}.",
+        )
+    return role.value, tenant_id
 
 
 def _resolve_upstream(path: str) -> str:
@@ -193,6 +211,59 @@ def _client_rate_limit_key(request: Request) -> str:
 app.include_router(create_webhooks_router(settings=settings, event_bus=event_bus))
 
 
+@app.post("/api/v1/ops/run/stream")
+async def proxy_ops_stream(request: Request) -> Response:
+    rate_headers: dict[str, str] = {}
+    if settings.rate_limit_enabled:
+        rl_result = await rate_limiter.check(
+            key=_client_rate_limit_key(request),
+            limit=settings.rate_limit_requests,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
+        rate_headers = {
+            "X-RateLimit-Limit": str(rl_result.limit),
+            "X-RateLimit-Remaining": str(rl_result.remaining),
+        }
+        if not rl_result.allowed:
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={
+                    "error": {
+                        "code": status.HTTP_429_TOO_MANY_REQUESTS,
+                        "detail": "Rate limit exceeded. Please retry later.",
+                        "service": settings.service_name,
+                        "path": request.url.path,
+                        "timestamp": datetime.now(UTC).isoformat(),
+                    },
+                    "detail": "Rate limit exceeded. Please retry later.",
+                },
+                headers={"Retry-After": str(rl_result.retry_after), **rate_headers},
+            )
+
+    role_claim, tenant_claim = _enforce_gateway_security(request)
+    upstream_url = f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/ops/run/stream"
+    forwarded_headers = {
+        k: v
+        for k, v in request.headers.items()
+        if k.lower() not in {"host", "content-length"}
+    }
+    if role_claim:
+        forwarded_headers["X-User-Role"] = role_claim
+    if tenant_claim:
+        forwarded_headers["X-Tenant-ID"] = tenant_claim
+    corr_id = get_correlation_id() or request.headers.get(CORRELATION_ID_HEADER)
+    if corr_id:
+        forwarded_headers[CORRELATION_ID_HEADER] = corr_id
+    inject_trace_headers(forwarded_headers)
+
+    return await proxy_sse_stream(
+        request=request,
+        upstream_url=upstream_url,
+        forwarded_headers=forwarded_headers,
+        extra_response_headers=rate_headers,
+    )
+
+
 @app.api_route("/api/v1/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_api(full_path: str, request: Request) -> Response:
     rate_headers: dict[str, str] = {}
@@ -225,7 +296,7 @@ async def proxy_api(full_path: str, request: Request) -> Response:
                 },
             )
 
-    _enforce_gateway_security(request)
+    role_claim, tenant_claim = _enforce_gateway_security(request)
     upstream_base = _resolve_upstream(request.url.path)
     upstream_url = f"{upstream_base}{request.url.path}"
 
@@ -234,9 +305,14 @@ async def proxy_api(full_path: str, request: Request) -> Response:
         for k, v in request.headers.items()
         if k.lower() not in {"host", "content-length"}
     }
+    if role_claim:
+        forwarded_headers["X-User-Role"] = role_claim
+    if tenant_claim:
+        forwarded_headers["X-Tenant-ID"] = tenant_claim
     corr_id = get_correlation_id() or request.headers.get(CORRELATION_ID_HEADER)
     if corr_id:
         forwarded_headers[CORRELATION_ID_HEADER] = corr_id
+    inject_trace_headers(forwarded_headers)
 
     body = await request.body()
 

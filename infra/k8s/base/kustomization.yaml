@@ -11,6 +11,7 @@ resources:
   - infra/kafka.yaml
   - infra/elasticsearch.yaml
   - infra/observability.yaml
+  - infra/tracing.yaml
   - services/api-gateway.yaml
   - services/auth-service.yaml
   - services/hitl-service.yaml

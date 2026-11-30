@@ -1,32 +1,41 @@
-# PRD — השלמת שכבת הסוכנים, הבקרה והתשתיות (`devworkspace-ops-crew`)
+# PRD — שדרוג לפלטפורמת Enterprise AI (שלב 5 — `devworkspace-ops-crew`)
 
 ## מטרת העדכון
-סגירת כלל הפערים שנותרו ב-`devworkspace-ops-crew` בשכבת כלי צוותי הסוכנים, הבקרה, ההערכה והתשתיות — כך שהמערכת תהיה Production-Ready מקצה לקצה עם שרת MCP עצמאי, Guardrails, Context Engineering, Agents Evaluation, Spec-Driven Governance ו-Kubernetes.
+
+הפיכת `devworkspace-ops-crew` ממערכת מיקרוסרוויסים מבוססת סוכנים (9 שירותים, Guardrails, Custom MCP, Evals ו-Kubernetes) לפלטפורמת **Enterprise AI Platform** מלאה בזמן אמת — עם תגובות `SSE Streaming`, תמיכה במולטי-מודאל (`Voice` ו-`Screenshots`) בטלגרם, שרידות מודלים (`Semantic Cache` + `Model Fallback`), מנוע מדיניות `HITL v2`, אבחון אוטומטי לכשלי CI (`Self-Healing`), תצפיתיות מבוזרת (`OpenTelemetry` + דשבורדים מוכנים ל-Grafana), והפרדת הרשאות (`RBAC` + `Multi-Tenant`).
 
 ## קהל יעד ומשתמשים
-- **מפתח / ראש צוות (User):** מפעיל סוכני Ops ותהליכי Dev Lifecycle דרך API, Slack, Telegram ו-Coding Agents.
-- **סוכני AI חיצוניים (MCP Clients):** כלי פיתוח כגון Claude Code, Cursor או Antigravity המתחברים לשרת ה-MCP הפנימי של הפרויקט.
-- **מראיינים ומגייסים טכניים:** בוחנים את איכות ההנדסה, אבטחת הסוכנים, מדידת האיכות (Evals) ומוכנות הפרודקשן.
 
-## דרישות פונקציונליות (Functional Requirements)
+- **מפתח / ראש צוות (Primary User):** מפעיל משימות Ops ו-Dev Lifecycle בטקסט, בקול או בצילום מסך מ-Telegram/API, מקבל עדכוני ביניים חיים, ועורך/מאשר פעולות רגישות לפני ביצוע.
+- **צוותי פיתוח (Multi-Tenant Teams):** עובדים במקביל בסביבה מבודדת לפי `tenant_id` והרשאות `RBAC` (`admin`, `developer`, `viewer`).
+- **סוכני AI ולקוחות MCP חיצוניים:** צורכים חיפוש משודרג עם Reranking וציטוטים מדויקים דרך `mcp-server-service`.
+- **מראיינים ומגייסים טכניים:** בוחנים יכולות Production מתקדמות — Distributed Tracing, LLM-as-a-Judge Evals, Policy-as-Code ו-Event-Driven Auto-Remediation.
 
-| מזהה | מודול | דרישה פונקציונלית | עדיפות |
-| :--- | :--- | :--- | :--- |
-| **FR-01** | **Custom MCP Server** | הקמת שרת MCP עצמאי שחושף את יכולות המערכת (Hybrid Search, HITL Queue, Scheduler, Repo/Tests) כ-Tools ו-Resources סטנדרטיים ללקוחות MCP חיצוניים | P0 |
-| **FR-02** | **Dev Lifecycle MCP Connectors** | הרחבת `mcp_connectors.py` לחיבורי MCP מלאים עבור **Jira** (קריאה/יצירת משימות), **GitHub** (PRs/Issues/Diffs), **PostgreSQL** (שאילתות Read-Only מאובטחות) והרצת **Tests** | P0 |
-| **FR-03** | **Agent Guardrails** | שכבת הגנה אוטומטית על קלט, קריאות כלים ופלט: זיהוי Prompt Injection, מיסוך PII, רשימת הרשאות כלים לפי תפקיד סוכן (`OpsSupervisor` מול `FastOpsAgent`), ומניעת דליפת סודות | P0 |
-| **FR-04** | **Context Engineering & Cost Control** | מנגנון ניהול חלון הקשר: תקצוב טוקנים לפי מקטע (System / Memory / RAG / Tools), סינון מידע כפול או סותר (מניעת Context Poisoning/Clash), וחישוב עלות וטוקנים לכל ריצה | P0 |
-| **FR-05** | **Agents Evaluation (Evals)** | תשתית הערכה אוטומטית עם תרחישי בוחן (Golden Dataset) הבודקת דיוק בחירת כלים, מניעת הזיות (Groundedness), עמידה ב-Guardrails, זמני תגובה ועלות | P1 |
-| **FR-06** | **Spec-Driven & `AGENTS.md`** | הוספת `AGENTS.md`, תיקיית הנחיות סוכנים וקובצי `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` לניהול פיתוח AI-Native | P1 |
-| **FR-07** | **Kubernetes & CD + ניקוי `app/`** | הוספת מניפסטים ל-Kubernetes וצינור CD, והכרעה/ניקוי של תיקיית `app/` המונוליתית מול `services/` | P2 |
+## דרישות פונקציונליות (Functional Requirements — Phase 5)
+
+| **מזהה** | **מודול** | **דרישה פונקציונלית** | **עדיפות** |
+| --- | --- | --- | --- |
+| **FR-08** | **SSE Streaming & Live Telegram Progress** | חשיפת `POST /api/v1/ops/run/stream` (`text/event-stream`) המשדר אירועי ביניים בזמן אמת (`agent_selected`, `tool_call`, `guardrail_check`, `hitl_enqueued`, `final_answer`), ועדכון הודעה חי בטלגרם (`editMessageText`) | P0 |
+| **FR-09** | **Semantic Cache & Model Fallback** | שכבת Cache סמנטי ב-`Redis` לשאילתות חוזרות (עם TTL ו-Similarity Threshold) + ניתוב גיבוי אוטומטי (`Model Fallback`) במקרה של `429 Rate Limit` או Timeout עם Exponential Backoff | P0 |
+| **FR-10** | **HITL v2 (Policy, Edit, TTL, Undo)** | מנוע מדיניות סיכון דינמי (`LOW`/`MEDIUM`/`HIGH` מ-YAML/DB), עריכת Payload לפני אישור (`PATCH /api/v1/hitl/{action_id}`), פקיעה אוטומטית (`TTL`), מניעת כפילויות (`Idempotency-Key`) ופעולות פיצוי (`POST /api/v1/hitl/{action_id}/undo`) | P0 |
+| **FR-11** | **OpenTelemetry Tracing & Grafana Dashboards** | אינסטרומנטציה מלאה של `OpenTelemetry` בכל 9 המיקרוסרוויסים (ייצוא ל-`Tempo`/`Jaeger`), כולל `Spans` לקריאות LLM ו-MCP, לצד Provisioning אוטומטי של דשבורדי JSON וכללי Alerting ב-`infra/grafana/` | P0 |
+| **FR-12** | **Telegram Multimodal (Voice & Screenshots)** | קליטת הודעות קוליות (`voice`) בטלגרם לתמלול ישיר והרצת `FastOpsAgent`, וקליטת צילומי מסך (`photo`) של שגיאות/לוגים לאבחון אוטומטי והפקדת `github_issue` דרך `hitl-service` | P1 |
+| **FR-13** | **Event-Driven CI Self-Healing** | צרכן Kafka ייעודי על `webhook.github.received` המזהה כשלון CI, שולף לוג כשל + `PR Diff` + מסמכי `SPEC`, ומפיק תקציר שורש תקלה (`Root Cause`) והצעת תיקון לטלגרם עם כפתור פתיחת Issue/Review | P1 |
+| **FR-14** | **RAG v2 (Reranking, Incremental Sync, Citations)** | הוספת שכבת Reranking אחרי `RRF` ב-`search-service`, סנכרון אינקרמנטלי מבוסס `SHA-256` (אינדוקס מחדש רק למסמכים שהשתנו), והחזרת ציטוטים מדויקים (שם מסמך, מקטע וציון) בפלט הסוכן | P1 |
+| **FR-15** | **Hybrid Evals (`LLM-as-a-Judge`) & Regression** | הרחבת `evals/` למצב `--mode live` עם `LLM-as-a-Judge` (Faithfulness, Relevance, Tool Accuracy), שמירת היסטוריית ציונים והשוואת Regression בין גרסאות פרומפט ב-Nightly CI | P1 |
+| **FR-16** | **Multi-Tenant & RBAC** | הוספת תפקידים ב-JWT (`admin`, `developer`, `viewer`), אכיפת הרשאות ב-`api-gateway` וב-`mcp-server-service`, ובידוד נתונים לפי `tenant_id` ב-`hitl_db`, `scheduler_db` ו-`ChromaDB` | P2 |
 
 ## דרישות לא-פונקציונליות (NFRs) ויעדי הצלחה (KPIs)
-- **מודולריות קוד:** אף קובץ חדש לא יעלה על 200 שורות קוד, תוך הפרדת אחריות ברורה בתוך השירותים הקיימים או שירות MCP נפרד.
-- **בטיחות (Guardrails):** חסימה של 100% מתרחישי Prompt Injection ודליפת PII בחבילת הבדיקות, עם Latency נוסף של מתחת ל-50ms בשכבת הבדיקה הדטרמיניסטית.
-- **איכות סוכנים (Evals):** ציון Tool Selection Accuracy של >= 90% וציון Groundedness של >= 85% בריצת CI אוטומטית.
-- **תצפיתיות (Observability):** חשיפת מדדי `agent_tokens_total`, `agent_cost_usd_total`, `guardrail_blocks_total` ו-`mcp_tool_latency_seconds` ב-Prometheus הקיים (`infra/prometheus/prometheus.yml`).
-- **תאימות לאחור:** כל 11 קובצי הבדיקות הקיימים ב-`tests/` וכל 9 תיקיות ה-Postman ממשיכים לעבור ללא שבירת חוזי API.
+
+- **תקרת מודולריות (200-Line Ceiling):** כל קובץ Python חדש שנוסף בשלב 5 חייב להישאר עד **200 שורות קוד**, ללא פגיעה בתיקיית `app/` המורשת.
+- **זמן לתחילת תגובה (TTFB ב-Streaming):** מתחת ל-`400ms` עד לשידור האירוע הראשון (`agent_selected`) ב-`POST /api/v1/ops/run/stream`.
+- **חיסכון בצריכת מודלים (Cache Hit Rate):** ירידה של לפחות `30%` בקריאות LLM חוזרות בשאילתות `SPEC`/RAG עם זמן תגובה מתחת ל-`120ms` ב-Cache Hit.
+- **בטיחות ואידמפוטנטיות ב-HITL:** `0%` ביצוע כפול על בקשות עם אותו `Idempotency-Key`, ואכיפה של `100%` ממדיניות הסיכון `HIGH` (חסימת Auto-Approve אוטומטית).
+- **תצפיתיות מקצה לקצה:** `100%` מהבקשות ב-`api-gateway` נושאות `traceparent` (`W3C Trace Context`) משורשר עד `Kafka` ו-`hitl-service`.
+- **תאימות לאחור מלאה:** כל 105 הטסטים הקיימים ב-`tests/`, 30 תרחישי ה-`Evals` הדטרמיניסטיים ו-10 תיקיות ה-Postman ממשיכים לעבור `100%` ללא שבירת חוזי API.
 
 ## מחוץ להיקף (Out of Scope)
-- כתיבה מחדש של המערכת ב-Java / Spring Boot.
-- בניית ממשק משתמש מלא (Frontend Web/Mobile) או אינטגרציית וידאו D-ID.
+
+- בניית ממשק Web מלא (Frontend React/Next.js) — ניתן יהיה להוסיף Ops Control Plane עתידי בשלב 6 מעל ה-`SSE` וה-API הקיים.
+- החלפת תשתית `PostgreSQL` / `Kafka` / `Elasticsearch` / `ChromaDB` הקיימת.
+- תוספת פיצ'רים לתיקיית `app/` המונוליתית המורשת.

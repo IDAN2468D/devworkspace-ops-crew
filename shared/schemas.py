@@ -170,3 +170,21 @@ class DomainEvent(BaseModel):
     source_service: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class CacheMetadata(BaseModel):
+    cache_hit: bool = False
+    similarity: float = 0.0
+    ttl_seconds: int = 0
+    backend: str = "memory"
+    cache_key: str | None = None
+
+
+class SSEEvent(BaseModel):
+    event: str = Field(
+        ...,
+        description="SSE event type: agent_selected, tool_call, guardrail_check, hitl_enqueued, final_answer, error",
+    )
+    data: dict[str, Any] = Field(default_factory=dict)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    sequence: int = 0

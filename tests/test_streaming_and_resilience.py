@@ -1,0 +1,196 @@
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from services.api_gateway import main as gateway_main
+from services.api_gateway import sse_proxy
+from services.ops_agent_service import main as ops_main
+from services.ops_agent_service.memory import ConversationMemoryStore
+from services.ops_agent_service.model_router import ModelRouter, ModelRoutingExhaustedError
+from services.ops_agent_service.semantic_cache import SemanticCache
+from shared.observability import InMemoryMetricsRegistry
+from shared.schemas import ActionStatus, PendingAction
+
+
+def _parse_sse_frames(raw_body: str) -> list[dict[str, Any]]:
+    return [json.loads(line[6:]) for line in raw_body.splitlines() if line.startswith("data: ")]
+
+
+def test_semantic_cache_hit_miss_ttl_and_prometheus() -> None:
+    now = [1000.0]
+    registry = InMemoryMetricsRegistry()
+    cache = SemanticCache(
+        enabled=False,
+        ttl_seconds=60,
+        similarity_threshold=0.80,
+        service_name="ops-agent-service",
+        registry=registry,
+        clock=lambda: now[0],
+    )
+    assert cache.get("מה יש לי ביומן היום?", namespace="s1").hit is False
+    cache.set("מה יש לי ביומן היום?", "יש לך 2 פגישות היום.", namespace="s1")
+
+    near_hit = cache.get("מה יש לי ביומן היום", namespace="s1")
+    assert near_hit.hit is True
+    assert near_hit.value == "יש לך 2 פגישות היום."
+    assert near_hit.metadata.similarity >= 0.80
+
+    assert cache.get("Deploy kubernetes cluster to production", namespace="s1").hit is False
+    now[0] += 61.0
+    assert cache.get("מה יש לי ביומן היום?", namespace="s1").hit is False
+
+    prom = registry.render_prometheus()
+    assert "semantic_cache_hits_total" in prom
+    assert "semantic_cache_misses_total" in prom
+
+
+@pytest.mark.asyncio
+async def test_model_router_429_timeout_fallback_backoff_and_prometheus() -> None:
+    registry = InMemoryMetricsRegistry()
+    recorded_sleeps: list[float] = []
+
+    async def _fake_sleep(delay: float) -> None:
+        recorded_sleeps.append(delay)
+
+    router = ModelRouter(
+        models=["gemini-primary", "gemini-fallback"],
+        max_retries_per_model=2,
+        base_backoff_seconds=0.5,
+        max_backoff_seconds=4.0,
+        service_name="ops-agent-service",
+        registry=registry,
+        sleep_fn=_fake_sleep,
+    )
+    calls: list[str] = []
+
+    async def _invoke(model_id: str) -> Any:
+        calls.append(model_id)
+        if model_id == "gemini-primary":
+            if len(calls) == 1:
+                return SimpleNamespace(content='{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota"}}')
+            raise TimeoutError("upstream model timed out")
+        return SimpleNamespace(content="Fallback answer succeeded")
+
+    res = await router.execute(_invoke)
+    assert res.content == "Fallback answer succeeded"
+    assert res.model_used == "gemini-fallback"
+    assert res.fallbacks == 1
+    assert recorded_sleeps == [0.5]
+    assert calls == ["gemini-primary", "gemini-primary", "gemini-fallback"]
+    assert "agent_model_fallbacks_total" in registry.render_prometheus()
+
+    async def _always_429(_model_id: str) -> Any:
+        raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
+    with pytest.raises(ModelRoutingExhaustedError):
+        await router.execute(_always_429)
+
+
+def test_ops_stream_endpoint_order_headers_and_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    call_count = 0
+
+    class FakeRunner:
+        async def arun(self, prompt: str) -> Any:
+            nonlocal call_count
+            call_count += 1
+            return SimpleNamespace(content="בריף בוקר מוכן")
+
+    sample_pending = PendingAction(
+        action_id="act_1",
+        agent_name="OpsSupervisor",
+        action_type="gmail_send",
+        summary="Send status email",
+        payload={"to": "dev@example.com"},
+        status=ActionStatus.PENDING,
+    )
+
+    async def _fake_pending() -> list[PendingAction]:
+        return [sample_pending]
+
+    monkeypatch.setattr(ops_main, "memory_store", ConversationMemoryStore(enabled=False))
+    monkeypatch.setattr(
+        ops_main,
+        "semantic_cache",
+        SemanticCache(enabled=False, ttl_seconds=120, registry=ops_main.metrics_registry),
+    )
+    monkeypatch.setattr(
+        ops_main,
+        "model_router",
+        ModelRouter(models=["gemini-test"], max_retries_per_model=1, registry=ops_main.metrics_registry),
+    )
+    monkeypatch.setattr(ops_main, "build_ops_supervisor", lambda _b: FakeRunner())
+    monkeypatch.setattr(ops_main, "build_fast_ops_agent", lambda _b: FakeRunner())
+    monkeypatch.setattr(ops_main, "_fetch_pending_actions", _fake_pending)
+
+    with TestClient(ops_main.app) as client:
+        resp = client.post(
+            "/api/v1/ops/run/stream",
+            json={"prompt": "הכן בריף בוקר קצר", "session_id": "stream-s1"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        assert resp.headers.get("cache-control") == "no-cache"
+        assert resp.headers.get("x-accel-buffering") == "no"
+
+        events = _parse_sse_frames(resp.text)
+        assert [e["event"] for e in events] == [
+            "guardrail_check", "agent_selected", "tool_call", "hitl_enqueued", "guardrail_check", "final_answer",
+        ]
+        assert events[-1]["data"]["supervisor_output"] == "בריף בוקר מוכן"
+        assert call_count == 1
+
+        cached_resp = client.post(
+            "/api/v1/ops/run/stream",
+            json={"prompt": "הכן בריף בוקר קצר", "session_id": "stream-s1"},
+        )
+        cached_events = _parse_sse_frames(cached_resp.text)
+        assert cached_events[-1]["event"] == "final_answer"
+        assert cached_events[-1]["data"]["cache_metadata"]["cache_hit"] is True
+        assert call_count == 1
+
+
+def test_gateway_sse_proxy_streams_unbuffered_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
+    chunks = [
+        b'event: agent_selected\ndata: {"event":"agent_selected","data":{"agent_name":"OpsSupervisor"}}\n\n',
+        b'event: final_answer\ndata: {"event":"final_answer","data":{"supervisor_output":"ok"}}\n\n',
+    ]
+
+    class FakeStreamResponse:
+        status_code = 200
+        headers = {"content-type": "text/event-stream"}
+
+        async def __aenter__(self) -> "FakeStreamResponse":
+            return self
+
+        async def __aexit__(self, *_args: Any) -> None:
+            return None
+
+        async def aiter_bytes(self):
+            for chunk in chunks:
+                yield chunk
+
+    class FakeAsyncClient:
+        def stream(self, **_kwargs: Any) -> FakeStreamResponse:
+            return FakeStreamResponse()
+
+        async def aclose(self) -> None:
+            return None
+
+    monkeypatch.setattr(sse_proxy, "_default_client_factory", lambda: FakeAsyncClient())
+
+    with TestClient(gateway_main.app) as client:
+        resp = client.post(
+            "/api/v1/ops/run/stream",
+            json={"prompt": "ping stream"},
+            headers={"X-Correlation-ID": "corr-sse-123"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        assert resp.headers.get("x-accel-buffering") == "no"
+        assert resp.headers.get("x-correlation-id") == "corr-sse-123"
+        events = _parse_sse_frames(resp.text)
+        assert [e["event"] for e in events] == ["agent_selected", "final_answer"]
+        assert events[1]["data"]["supervisor_output"] == "ok"

@@ -1,0 +1,33 @@
+groups:
+  - name: devworkspace_ops_crew_alerts
+    interval: 30s
+    rules:
+      - alert: HighDailyLLMCost
+        expr: sum(increase(llm_cost_usd_total[24h])) > 25
+        for: 5m
+        labels:
+          severity: warning
+          component: ops-agent-service
+        annotations:
+          summary: "Daily LLM spend exceeded $25 USD"
+          description: "Rolling 24h LLM cost is {{ $value | printf \"%.2f\" }} USD across ops-agent-service."
+
+      - alert: DLQMessagesDetected
+        expr: sum(increase(kafka_dlq_messages_total{topic="ops.dlq"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: kafka-dlq
+        annotations:
+          summary: "Messages detected on Kafka ops.dlq"
+          description: "{{ $value }} message(s) routed to ops.dlq in the last 5 minutes."
+
+      - alert: GuardrailSpike
+        expr: sum(rate(guardrail_blocks_total[5m])) > 0.2
+        for: 3m
+        labels:
+          severity: warning
+          component: guardrails
+        annotations:
+          summary: "Elevated guardrail block rate detected"
+          description: "Guardrail blocks exceeded 0.2/sec over the last 5 minutes (current: {{ $value | printf \"%.3f\" }}/s)."
