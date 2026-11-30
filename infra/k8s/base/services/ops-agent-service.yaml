@@ -47,6 +47,15 @@ spec:
             limits:
               cpu: "1000m"
               memory: "1Gi"
+          volumeMounts:
+            - name: google-oauth-token
+              mountPath: /app/secrets
+              readOnly: true
+      volumes:
+        - name: google-oauth-token
+          secret:
+            secretName: google-oauth-token
+            optional: true
 ---
 apiVersion: v1
 kind: Service

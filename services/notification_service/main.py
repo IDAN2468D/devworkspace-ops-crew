@@ -1,5 +1,6 @@
 import asyncio
 import hmac
+import html
 import json
 import logging
 import re
@@ -302,6 +303,9 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
 
     if topic == TOPIC_HITL_ACTION_REQUESTED or event.event_type == TOPIC_HITL_ACTION_REQUESTED:
         action_id = str(payload.get("action_id") or event.event_id[:8])
+        if action_id in _notified_hitl_action_ids:
+            return
+        _notified_hitl_action_ids.add(action_id)
         agent_name = str(payload.get("agent_name") or "UnknownAgent")
         action_type = str(payload.get("action_type") or "action")
         summary = str(payload.get("summary") or "Pending approval required")
@@ -391,19 +395,32 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
 
 _telegram_poll_task: asyncio.Task[None] | None = None
 _telegram_bg_tasks: set[asyncio.Task[Any]] = set()
+_notified_hitl_action_ids: set[str] = set()
+_BOLD_MD_RE = re.compile(r"\*\*(.+?)\*\*")
+_CODE_MD_RE = re.compile(r"`([^`\n]+)`")
 
 
-async def _telegram_api_post(method: str, payload: dict[str, Any]) -> None:
-    """Best-effort call to Telegram Bot API (answerCallbackQuery / sendMessage / setMyCommands)."""
+def _markdown_to_telegram_html(text: str) -> str:
+    """Escape HTML and convert Markdown **bold** and `code` into valid Telegram HTML."""
+    escaped = html.escape(text, quote=False)
+    escaped = _BOLD_MD_RE.sub(r"<b>\1</b>", escaped)
+    escaped = _CODE_MD_RE.sub(r"<code>\1</code>", escaped)
+    return escaped
+
+
+async def _telegram_api_post(method: str, payload: dict[str, Any]) -> bool:
+    """Best-effort call to Telegram Bot API; returns True on 2xx success."""
     if not settings.telegram_bot_token:
-        return
+        return True
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/{method}"
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
+            return True
     except Exception as exc:
         logger.warning("Telegram API '%s' call failed: %s", method, exc)
+        return False
 
 
 async def _telegram_send_safe(
@@ -411,15 +428,25 @@ async def _telegram_send_safe(
     text: str,
     reply_markup: dict[str, Any] | None = None,
 ) -> None:
-    """Send plain-text message chunks to Telegram without Markdown entity parse failures."""
+    """Send Telegram message chunks formatted as HTML (<b>, <code>) with plain-text fallback."""
     if not chat_id:
         return
     chunks = _split_telegram_message(text)
     for idx, chunk in enumerate(chunks):
-        msg_payload: dict[str, Any] = {"chat_id": chat_id, "text": chunk}
+        html_chunk = _markdown_to_telegram_html(chunk)
+        msg_payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "text": html_chunk,
+            "parse_mode": "HTML",
+        }
         if reply_markup is not None and idx == len(chunks) - 1:
             msg_payload["reply_markup"] = reply_markup
-        await _telegram_api_post("sendMessage", msg_payload)
+        ok = await _telegram_api_post("sendMessage", msg_payload)
+        if not ok:
+            fallback_payload: dict[str, Any] = {"chat_id": chat_id, "text": chunk}
+            if reply_markup is not None and idx == len(chunks) - 1:
+                fallback_payload["reply_markup"] = reply_markup
+            await _telegram_api_post("sendMessage", fallback_payload)
 
 
 async def _register_telegram_bot_commands() -> None:
@@ -518,8 +545,28 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
 
     supervisor_output = str(data.get("supervisor_output") or "המשימה הושלמה.")
     executed_actions = data.get("executed_actions") or []
+    pending_actions = data.get("pending_actions") or []
     reply_text = f"✅ תוצאת המשימה:\n\n{supervisor_output}{_format_executed_actions_block(executed_actions)}"
     await _telegram_send_safe(chat_id, reply_text)
+
+    if not settings.telegram_auto_execute and pending_actions:
+        for act in pending_actions:
+            action_id = str(act.get("action_id") or "").strip()
+            if not action_id or action_id in _notified_hitl_action_ids:
+                continue
+            _notified_hitl_action_ids.add(action_id)
+            card_text = (
+                "🛡️ **פעולה ממתינה לאישור (HITL)**\n"
+                f"• מזהה: `{action_id}`\n"
+                f"• סוכן: `{act.get('agent_name') or 'OpsAgent'}`\n"
+                f"• סוג: `{act.get('action_type') or 'action'}`\n"
+                f"• תקציר: {act.get('summary') or ''}"
+            )
+            kb = build_telegram_payload(chat_id=chat_id, text=card_text, action_id=action_id).get(
+                "reply_markup"
+            )
+            await _telegram_send_safe(chat_id, card_text, reply_markup=kb)
+
     return {
         "ok": True,
         "source": "telegram",
@@ -527,6 +574,7 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
         "chat_id": chat_id,
         "auto_approve": settings.telegram_auto_execute,
         "executed_actions_count": len(executed_actions),
+        "pending_actions_count": len(pending_actions),
         "supervisor_output": supervisor_output,
     }
 
