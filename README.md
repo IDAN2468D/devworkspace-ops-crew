@@ -13,8 +13,8 @@
 [![Redis 7](https://img.shields.io/badge/Redis-7%20(Memory%20%2B%20Rate%20Limit)-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-16%20Containers-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
-[![Tests](https://img.shields.io/badge/Tests-105%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
-[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-30%20Scenarios%20100%25-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Tests-131%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-30%20Scenarios%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
 
 [יכולות מרכזיות](#-יכולות-מרכזיות) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-5-הסוכנים-opssupervisor) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [מדריך API](#-נקודות-קצה-מרכזיות-api-gateway--8000) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [חיבור Telegram](#-חיבור-בוט-telegram-אישי-אישור-חי-מ-localhost)
@@ -36,7 +36,8 @@
 | ⏰ **מתזמן Cron מתמיד (`PostgreSQL`)** | `scheduler-service` שומר משימות (`scheduled_jobs`) והיסטוריית ריצות (`job_runs`) ב-`scheduler_db`, עם תמיכת `5-field Cron` (כגון `0 8 * * 0-4` לבריף בוקר א׳–ה׳). |
 | 🔎 **חיפוש היברידי חכם (`RRF`)** | שילוב `Reciprocal Rank Fusion` בין חיפוש סמנטי (`ChromaDB RAG`) לחיפוש טקסט מלא (`Elasticsearch 8.15`) + אינדוקס בזמן אמת של אירועי Kafka. |
 | ⚡ **Webhooks בזמן אמת (`GitHub` & `Gmail`)** | קליטת `GitHub Webhooks` מאומתי `HMAC-SHA256` (כשלון CI / פתיחת PR) והתראות `Gmail Pub/Sub Push` (פענוח Base64) עם פרסום ל-Kafka וטריאז' אוטומטי אופציונלי. |
-| 📊 **ניטור מלא (`Observability`)** | `X-Correlation-ID` מקצה לקצה, מדדי `/metrics` מכל 8 המיקרוסרוויסים ל-`Prometheus`, דשבורדים ב-`Grafana`, `Kafka UI` ו-`Dead Letter Queue` (`ops.dlq`). |
+| 📊 **ניטור מלא (`Observability` + `OpenTelemetry`)** | `X-Correlation-ID` + `W3C traceparent` (`shared/tracing.py`) בכל 9 המיקרוסרוויסים ל-`Grafana Tempo`, מדדי `/metrics` ל-`Prometheus` + `alert_rules.yml`, דשבורדים מוזנים אוטומטית ב-`Grafana` (`ops_crew_overview.json`), `Kafka UI` ו-`Dead Letter Queue` (`ops.dlq`). |
+| 🚀 **שלב 5 — Enterprise AI Platform** | **SSE Streaming** (`POST /api/v1/ops/run/stream` + Live Telegram Progress), **Semantic Cache** (`Redis`) + **Model Fallback Router**, **HITL v2** (Policy Engine `LOW/MEDIUM/HIGH`, `PATCH` Edit, `Idempotency-Key`, TTL & Undo), **Telegram Multimodal** (`Voice` & `Screenshots`), **CI Self-Healing** (`ci.diagnosis.ready`), **RAG v2** (`SHA-256` Incremental Sync + Post-RRF Reranker & Citations), **Hybrid Evals** (`LLM-as-a-Judge` + Nightly Regression), ו-**Multi-Tenant RBAC** (`admin`/`developer`/`viewer`). |
 
 ---
 
@@ -364,20 +365,25 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 ## 🧪 הרצת טסטים, Agents Evals ובדיקות איכות
 
-כל 105 הטסטים ו-30 תרחישי ה-`Agents Evals` רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
+כל 131 הטסטים (18 קבצי טסטים) ו-30 תרחישי ה-`Agents Evals` (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
 
 ```bash
-# הרצת כלל 105 הטסטים (13 קבצי טסטים)
-uv run --with-requirements requirements.txt pytest -v
+# הרצת כלל 131 הטסטים (18 קבצי טסטים)
+uv run --with-requirements requirements.txt pytest tests/ -v
 
 # הרצת Agents Evaluation Gate (30 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness)
 uv run --with-requirements requirements.txt python -m evals.runner --mode deterministic --strict
 
+# הרצת Hybrid Evals (LLM-as-a-Judge + זיהוי Regression מול Baseline)
+uv run --with-requirements requirements.txt python -m evals.runner --mode live --compare-baseline
+
 # בדיקת Lint ופורמט עם Ruff (0 שגיאות)
 uvx ruff check .
 
-# אימות תחביר Docker Compose
+# אימות תחביר Docker Compose ומניפסטים של Kubernetes
 docker compose config -q
+kubectl kustomize infra/k8s/overlays/local > /dev/null
+kubectl kustomize infra/k8s/overlays/prod > /dev/null
 ```
 
 ---

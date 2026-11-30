@@ -7,7 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, func, select
 
@@ -19,10 +19,12 @@ from services.scheduler_service.db import (
     get_scheduler_session,
     init_scheduler_db,
 )
+from shared.auth_utils import DEFAULT_TENANT_ID
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_SCHEDULER_JOB_EXECUTED, KafkaEventBus
 from shared.observability import register_observability
 from shared.schemas import CreateScheduledJobRequest, ScheduledJob
+from shared.tracing import init_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +39,14 @@ event_bus = KafkaEventBus(
 class ScheduledJobResponse(ScheduledJob):
     model_config = ConfigDict(from_attributes=True)
 
+    tenant_id: str = DEFAULT_TENANT_ID
     cron_expression: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
 
 class CreateScheduledJobPayload(CreateScheduledJobRequest):
+    tenant_id: str | None = None
     cron_expression: str | None = None
 
 
@@ -51,11 +55,17 @@ class JobRunResponse(BaseModel):
 
     run_id: str
     job_id: str
+    tenant_id: str = DEFAULT_TENANT_ID
     status: str
     started_at: datetime
     finished_at: datetime | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
+
+
+def _resolve_tenant_id(header_tenant_id: str | None, body_tenant_id: str | None = None) -> str:
+    candidate = (header_tenant_id or body_tenant_id or DEFAULT_TENANT_ID).strip()
+    return candidate or DEFAULT_TENANT_ID
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -67,6 +77,7 @@ def _ensure_utc(dt: datetime) -> datetime:
 def _model_to_job(record: ScheduledJobModel) -> ScheduledJobResponse:
     return ScheduledJobResponse(
         job_id=record.job_id,
+        tenant_id=record.tenant_id or DEFAULT_TENANT_ID,
         name=record.name,
         job_type=record.job_type,
         interval_minutes=record.interval_minutes,
@@ -85,6 +96,7 @@ def _model_to_run(record: JobRunModel) -> JobRunResponse:
     return JobRunResponse(
         run_id=record.run_id,
         job_id=record.job_id,
+        tenant_id=record.tenant_id or DEFAULT_TENANT_ID,
         status=record.status,
         started_at=_ensure_utc(record.started_at),
         finished_at=_ensure_utc(record.finished_at) if record.finished_at else None,
@@ -135,10 +147,12 @@ class PersistentJobsStore:
     def _upsert_in_session(self, session: Any, job: ScheduledJob) -> ScheduledJobModel:
         now = datetime.now(UTC)
         cron_expr = getattr(job, "cron_expression", None)
+        tenant_id = getattr(job, "tenant_id", None) or DEFAULT_TENANT_ID
         existing = session.get(ScheduledJobModel, job.job_id)
         if existing is None:
             record = ScheduledJobModel(
                 job_id=job.job_id,
+                tenant_id=tenant_id,
                 name=job.name,
                 job_type=job.job_type,
                 interval_minutes=job.interval_minutes,
@@ -154,6 +168,7 @@ class PersistentJobsStore:
             session.add(record)
             return record
 
+        existing.tenant_id = tenant_id
         existing.name = job.name
         existing.job_type = job.job_type
         existing.interval_minutes = job.interval_minutes
@@ -222,12 +237,25 @@ class PersistentJobsStore:
             count = session.scalar(select(func.count()).select_from(ScheduledJobModel))
             return int(count or 0)
 
-    def values(self) -> list[ScheduledJobResponse]:
+    def values(self, tenant_id: str | None = None) -> list[ScheduledJobResponse]:
         init_scheduler_db()
         with get_scheduler_session() as session:
-            stmt = select(ScheduledJobModel).order_by(ScheduledJobModel.created_at.asc())
+            stmt = select(ScheduledJobModel)
+            if tenant_id is not None:
+                stmt = stmt.where(ScheduledJobModel.tenant_id == tenant_id)
+            stmt = stmt.order_by(ScheduledJobModel.created_at.asc())
             rows = session.scalars(stmt).all()
             return [_model_to_job(row) for row in rows]
+
+    def get_for_tenant(self, job_id: str, tenant_id: str) -> ScheduledJobResponse | None:
+        init_scheduler_db()
+        with get_scheduler_session() as session:
+            stmt = select(ScheduledJobModel).where(
+                ScheduledJobModel.job_id == job_id,
+                ScheduledJobModel.tenant_id == tenant_id,
+            )
+            record = session.scalar(stmt)
+            return _model_to_job(record) if record is not None else None
 
     def keys(self) -> list[str]:
         return [job.job_id for job in self.values()]
@@ -331,11 +359,13 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
     finished_at = datetime.now(UTC)
 
     init_scheduler_db()
+    tenant_id = getattr(job, "tenant_id", None) or DEFAULT_TENANT_ID
     with get_scheduler_session() as session:
         record = session.get(ScheduledJobModel, job.job_id)
         if record is None:
             record = ScheduledJobModel(
                 job_id=job.job_id,
+                tenant_id=tenant_id,
                 name=job.name,
                 job_type=job.job_type,
                 interval_minutes=job.interval_minutes,
@@ -354,6 +384,7 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
 
         run_record = JobRunModel(
             run_id=str(uuid4()),
+            tenant_id=record.tenant_id or tenant_id,
             job_id=job.job_id,
             status=run_status,
             started_at=started_at,
@@ -423,6 +454,7 @@ app = FastAPI(
 )
 register_error_handlers(app, settings.service_name)
 register_observability(app, settings.service_name)
+init_tracing(app, settings.service_name)
 
 
 @app.get("/health")
@@ -438,12 +470,18 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/v1/scheduler/jobs", response_model=list[ScheduledJobResponse])
-def list_jobs() -> list[ScheduledJobResponse]:
-    return jobs_store.values()
+def list_jobs(
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+) -> list[ScheduledJobResponse]:
+    tenant_id = _resolve_tenant_id(x_tenant_id)
+    return jobs_store.values(tenant_id=tenant_id)
 
 
 @app.post("/api/v1/scheduler/jobs", response_model=ScheduledJobResponse)
-def create_job(req: CreateScheduledJobPayload) -> ScheduledJobResponse:
+def create_job(
+    req: CreateScheduledJobPayload,
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+) -> ScheduledJobResponse:
     normalized_cron: str | None = None
     if req.cron_expression is not None and req.cron_expression.strip():
         try:
@@ -451,6 +489,7 @@ def create_job(req: CreateScheduledJobPayload) -> ScheduledJobResponse:
         except CronError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    tenant_id = _resolve_tenant_id(x_tenant_id, req.tenant_id)
     init_scheduler_db()
     now = datetime.now(UTC)
     with get_scheduler_session() as session:
@@ -459,6 +498,7 @@ def create_job(req: CreateScheduledJobPayload) -> ScheduledJobResponse:
             raise HTTPException(status_code=409, detail=f"Job '{req.job_id}' already exists")
         record = ScheduledJobModel(
             job_id=req.job_id,
+            tenant_id=tenant_id,
             name=req.name,
             job_type=req.job_type,
             interval_minutes=req.interval_minutes,
@@ -475,8 +515,12 @@ def create_job(req: CreateScheduledJobPayload) -> ScheduledJobResponse:
 
 
 @app.post("/api/v1/scheduler/jobs/{job_id}/trigger", response_model=ScheduledJobResponse)
-async def trigger_job(job_id: str) -> ScheduledJobResponse:
-    job = jobs_store.get(job_id)
+async def trigger_job(
+    job_id: str,
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+) -> ScheduledJobResponse:
+    tenant_id = _resolve_tenant_id(x_tenant_id)
+    job = jobs_store.get_for_tenant(job_id, tenant_id)
     if job is None:
         raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
     return await execute_job(job)
@@ -486,15 +530,22 @@ async def trigger_job(job_id: str) -> ScheduledJobResponse:
 def list_job_runs(
     job_id: str,
     limit: int = Query(default=50, ge=1, le=500),
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
 ) -> list[JobRunResponse]:
+    tenant_id = _resolve_tenant_id(x_tenant_id)
     init_scheduler_db()
     with get_scheduler_session() as session:
-        job = session.get(ScheduledJobModel, job_id)
+        job = session.scalar(
+            select(ScheduledJobModel).where(
+                ScheduledJobModel.job_id == job_id,
+                ScheduledJobModel.tenant_id == tenant_id,
+            )
+        )
         if job is None:
             raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
         stmt = (
             select(JobRunModel)
-            .where(JobRunModel.job_id == job_id)
+            .where(JobRunModel.job_id == job_id, JobRunModel.tenant_id == tenant_id)
             .order_by(JobRunModel.started_at.desc())
             .limit(limit)
         )
@@ -503,13 +554,27 @@ def list_job_runs(
 
 
 @app.delete("/api/v1/scheduler/jobs/{job_id}")
-def delete_job(job_id: str) -> dict[str, Any]:
+def delete_job(
+    job_id: str,
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+) -> dict[str, Any]:
+    tenant_id = _resolve_tenant_id(x_tenant_id)
     init_scheduler_db()
     with get_scheduler_session() as session:
-        record = session.get(ScheduledJobModel, job_id)
+        record = session.scalar(
+            select(ScheduledJobModel).where(
+                ScheduledJobModel.job_id == job_id,
+                ScheduledJobModel.tenant_id == tenant_id,
+            )
+        )
         if record is None:
             raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
-        session.execute(delete(JobRunModel).where(JobRunModel.job_id == job_id))
+        session.execute(
+            delete(JobRunModel).where(
+                JobRunModel.job_id == job_id,
+                JobRunModel.tenant_id == tenant_id,
+            )
+        )
         session.delete(record)
         session.commit()
         return {"deleted": True, "job_id": job_id}

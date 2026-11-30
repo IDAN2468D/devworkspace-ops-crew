@@ -90,6 +90,16 @@ services:
       - "9090:9090"
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: devworkspace-tempo
+    command: ["-target=all", "-storage.trace.backend=local", "-storage.trace.local.path=/tmp/tempo/blocks"]
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
 
   grafana:
     image: grafana/grafana:latest
@@ -99,8 +109,11 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
+      - tempo
 
   # ============================================================
   # Microservices

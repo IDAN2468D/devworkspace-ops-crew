@@ -12,24 +12,30 @@ logger = logging.getLogger(__name__)
 TOPIC_OPS_RUN_COMPLETED = "ops.run.completed"
 TOPIC_HITL_ACTION_REQUESTED = "hitl.action.requested"
 TOPIC_HITL_ACTION_DECIDED = "hitl.action.decided"
+TOPIC_HITL_ACTION_EXPIRED = "hitl.action.expired"
+TOPIC_HITL_ACTION_UNDONE = "hitl.action.undone"
 TOPIC_RAG_DOCUMENT_INGESTED = "rag.document.ingested"
 TOPIC_AUTH_USER_AUTHENTICATED = "auth.user.authenticated"
 TOPIC_SCHEDULER_JOB_EXECUTED = "scheduler.job.executed"
 TOPIC_WEBHOOK_GITHUB_RECEIVED = "webhook.github.received"
 TOPIC_WEBHOOK_GMAIL_RECEIVED = "webhook.gmail.received"
 TOPIC_NOTIFICATION_SENT = "notification.sent"
+TOPIC_CI_DIAGNOSIS_READY = "ci.diagnosis.ready"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
     TOPIC_OPS_RUN_COMPLETED,
     TOPIC_HITL_ACTION_REQUESTED,
     TOPIC_HITL_ACTION_DECIDED,
+    TOPIC_HITL_ACTION_EXPIRED,
+    TOPIC_HITL_ACTION_UNDONE,
     TOPIC_RAG_DOCUMENT_INGESTED,
     TOPIC_AUTH_USER_AUTHENTICATED,
     TOPIC_SCHEDULER_JOB_EXECUTED,
     TOPIC_WEBHOOK_GITHUB_RECEIVED,
     TOPIC_WEBHOOK_GMAIL_RECEIVED,
     TOPIC_NOTIFICATION_SENT,
+    TOPIC_CI_DIAGNOSIS_READY,
 ]
 
 EventHandler = Callable[[str, DomainEvent], Awaitable[None]]

@@ -1,4 +1,6 @@
 import logging
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -27,6 +29,7 @@ def build_telegram_payload(
     chat_id: str,
     text: str,
     action_id: str | None = None,
+    include_edit: bool = False,
 ) -> dict[str, Any]:
     """Render a Telegram Bot API sendMessage payload with optional HITL inline keyboard."""
     payload: dict[str, Any] = {
@@ -35,15 +38,73 @@ def build_telegram_payload(
         "parse_mode": "Markdown",
     }
     if action_id:
-        payload["reply_markup"] = {
-            "inline_keyboard": [
-                [
-                    {"text": "Approve", "callback_data": f"approve:{action_id}"},
-                    {"text": "Reject", "callback_data": f"reject:{action_id}"},
-                ]
-            ]
-        }
+        buttons = [{"text": "Approve", "callback_data": f"approve:{action_id}"}]
+        if include_edit:
+            buttons.append({"text": "Edit", "callback_data": f"edit:{action_id}"})
+        buttons.append({"text": "Reject", "callback_data": f"reject:{action_id}"})
+        payload["reply_markup"] = {"inline_keyboard": [buttons]}
     return payload
+
+
+class TelegramLiveProgress:
+    """Throttled Telegram editMessageText helper for streaming progress updates."""
+
+    def __init__(
+        self,
+        chat_id: str,
+        message_id: int,
+        bot_token: str = "",
+        *,
+        min_interval_seconds: float = 1.0,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        self.chat_id = chat_id
+        self.message_id = message_id
+        self.bot_token = bot_token
+        self.min_interval_seconds = max(0.0, min_interval_seconds)
+        self._clock = clock or time.monotonic
+        self._last_edit_ts: float | None = None
+        self.last_text: str = ""
+        self.edit_count: int = 0
+        self.skipped_count: int = 0
+        self.edits: list[dict[str, Any]] = []
+
+    async def update(self, text: str, *, force: bool = False) -> bool:
+        """Edit the live progress message unless throttled or unchanged."""
+        now = self._clock()
+        if not force and text == self.last_text:
+            self.skipped_count += 1
+            return False
+        if (
+            not force
+            and self._last_edit_ts is not None
+            and (now - self._last_edit_ts) < self.min_interval_seconds
+        ):
+            self.skipped_count += 1
+            return False
+
+        payload = {
+            "chat_id": self.chat_id,
+            "message_id": self.message_id,
+            "text": text,
+        }
+        mode = "dry_run"
+        if self.bot_token:
+            mode = "live"
+            url = f"https://api.telegram.org/bot{self.bot_token}/editMessageText"
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    resp = await client.post(url, json=payload)
+                    resp.raise_for_status()
+            except Exception as exc:
+                logger.warning("Telegram editMessageText failed: %s", exc)
+                return False
+
+        self._last_edit_ts = now
+        self.last_text = text
+        self.edit_count += 1
+        self.edits.append({"mode": mode, "payload": payload, "ts": now})
+        return True
 
 
 def build_slack_payload(
@@ -125,11 +186,13 @@ class NotificationDispatcher:
         text: str,
         event_type: str,
         action_id: str | None = None,
+        include_edit: bool = False,
     ) -> NotificationRecord:
         payload = build_telegram_payload(
             chat_id=self.settings.telegram_chat_id,
             text=text,
             action_id=action_id,
+            include_edit=include_edit,
         )
         if not self.telegram_configured:
             record = NotificationRecord(
@@ -226,6 +289,7 @@ class NotificationDispatcher:
         action_id: str | None = None,
         title: str | None = None,
         channels: list[str] | None = None,
+        include_edit: bool = False,
     ) -> list[NotificationRecord]:
         """Dispatch a notification to configured channels, or to both channels in dry_run mode."""
         if channels is not None:
@@ -243,7 +307,12 @@ class NotificationDispatcher:
         for ch in targets:
             if ch == "telegram":
                 records.append(
-                    await self.send_telegram(text=text, event_type=event_type, action_id=action_id)
+                    await self.send_telegram(
+                        text=text,
+                        event_type=event_type,
+                        action_id=action_id,
+                        include_edit=include_edit,
+                    )
                 )
             elif ch == "slack":
                 records.append(

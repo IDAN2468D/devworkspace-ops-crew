@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -7,6 +6,7 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from services.ops_agent_service.agents import (
@@ -19,6 +19,13 @@ from services.ops_agent_service.context_manager import ContextManager
 from services.ops_agent_service.guardrails import AgentGuardrails
 from services.ops_agent_service.mcp_connectors import build_mcp_bundle
 from services.ops_agent_service.memory import ConversationMemoryStore
+from services.ops_agent_service.model_router import (
+    ModelRouter,
+    ModelRoutingExhaustedError,
+    is_rate_limit_text,
+)
+from services.ops_agent_service.semantic_cache import SemanticCache
+from services.ops_agent_service.streaming import stream_ops_events
 from services.ops_agent_service.telemetry import AgentTelemetryTracker, CircuitBreakerTripped
 from services.ops_agent_service.tools import hitl_execution_scope
 from shared.errors import register_error_handlers
@@ -29,6 +36,7 @@ from shared.events import (
 )
 from shared.observability import register_observability
 from shared.schemas import DomainEvent, OpsRunRequest, OpsRunResponse, PendingAction
+from shared.tracing import init_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -109,9 +117,21 @@ app = FastAPI(
 )
 metrics_registry = register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
+init_tracing(app, settings.service_name)
 guardrails = AgentGuardrails()
 context_manager = ContextManager()
 telemetry_tracker = AgentTelemetryTracker(
+    service_name=settings.service_name,
+    registry=metrics_registry,
+)
+semantic_cache = SemanticCache(
+    redis_url=settings.redis_url,
+    enabled=settings.redis_enabled,
+    service_name=settings.service_name,
+    registry=metrics_registry,
+)
+model_router = ModelRouter(
+    models=[settings.gemini_model_id, "gemini-2.5-flash", "gemini-2.0-flash"],
     service_name=settings.service_name,
     registry=metrics_registry,
 )
@@ -119,7 +139,14 @@ telemetry_tracker = AgentTelemetryTracker(
 
 def _is_rate_limit_error_text(text: str) -> bool:
     """Detect Gemini 429 RESOURCE_EXHAUSTED JSON payloads returned inline by Agno."""
-    return "RESOURCE_EXHAUSTED" in text or ('"code": 429' in text and "Quota" in text)
+    return is_rate_limit_text(text)
+
+
+async def _invoke_runner_with_model(runner: Any, model_id: str, prompt: str) -> Any:
+    model_obj = getattr(runner, "model", None)
+    if model_obj is not None and hasattr(model_obj, "id"):
+        model_obj.id = model_id
+    return await runner.arun(prompt)
 
 
 async def _synthesize_executed_actions_summary(
@@ -188,6 +215,16 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     safe_prompt = input_check.sanitized_text or req.prompt
 
     session_id = req.session_id or "default"
+    if not req.auto_approve:
+        cached = semantic_cache.get(safe_prompt, namespace=session_id)
+        if cached.hit and cached.value is not None:
+            pending = await _fetch_pending_actions()
+            return OpsRunResponse(
+                supervisor_output=cached.value,
+                pending_actions=pending,
+                executed_actions=[],
+            )
+
     context_block = memory_store.build_context_block(session_id)
     sys_parts: list[str] = [
         f"[התאריך והשעה הנוכחיים (UTC): {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')} — "
@@ -211,21 +248,23 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     )
     runner = state["fast_agent"] if use_fast_agent else state["supervisor"]
     note = f"Auto-executed via {req.source}" if req.auto_approve else None
+    model_used = settings.gemini_model_id
+    is_rate_limited = False
     with hitl_execution_scope(auto_approve=req.auto_approve, decision_note=note) as raw_executed:
-        result = await runner.arun(enriched_prompt)
-        output_text = str(result.content)
-
-        # If still rate-limited after built-in exponential backoff before any action ran, retry once after cooldown
-        if _is_rate_limit_error_text(output_text) and not raw_executed:
-            logger.warning("Runner hit 429 on '%s'; waiting briefly and retrying", settings.gemini_model_id)
-            await asyncio.sleep(5.0)
-            retry_res = await runner.arun(enriched_prompt)
-            output_text = str(retry_res.content)
+        try:
+            routed = await model_router.execute(
+                lambda model_id: _invoke_runner_with_model(runner, model_id, enriched_prompt)
+            )
+            output_text = routed.content
+            model_used = routed.model_used
+        except ModelRoutingExhaustedError:
+            is_rate_limited = True
+            output_text = "RESOURCE_EXHAUSTED"
 
     executed_actions = [PendingAction.model_validate(item) for item in raw_executed]
 
-    is_rate_limited = _is_rate_limit_error_text(output_text)
-    if is_rate_limited:
+    if is_rate_limited or _is_rate_limit_error_text(output_text):
+        is_rate_limited = True
         if executed_actions:
             output_text = await _synthesize_executed_actions_summary(safe_prompt, executed_actions)
             is_rate_limited = False
@@ -243,10 +282,12 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     if not is_rate_limited:
         memory_store.append_turn(session_id, "user", safe_prompt)
         memory_store.append_turn(session_id, "assistant", output_text)
+        if not req.auto_approve and not executed_actions:
+            semantic_cache.set(safe_prompt, output_text, namespace=session_id)
 
     try:
         run_tel = telemetry_tracker.record_run(
-            model_name=settings.gemini_model_id,
+            model_name=model_used,
             prompt_text=enriched_prompt,
             output_text=output_text,
             latency_seconds=time.perf_counter() - t0,
@@ -269,6 +310,7 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
             "summary": output_text[:300],
             "pending_actions_count": len(pending),
             "executed_actions_count": len(executed_actions),
+            "model_used": model_used,
             "telemetry": telemetry_dict,
         },
     )
@@ -276,6 +318,54 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
         supervisor_output=output_text,
         pending_actions=pending,
         executed_actions=executed_actions,
+    )
+
+
+@app.post("/api/v1/ops/run/stream")
+async def run_ops_crew_stream(req: OpsRunWithSessionRequest) -> StreamingResponse:
+    session_id = req.session_id or "default"
+    use_fast_agent = (
+        settings.ops_fast_single_agent_for_telegram
+        and req.source in ("telegram", "telegram_scheduler")
+        and state.get("fast_agent") is not None
+    )
+    agent_name = "FastOpsAgent" if use_fast_agent else "OpsSupervisor"
+    runner = state["fast_agent"] if use_fast_agent else state["supervisor"]
+
+    async def _publish(payload: dict[str, Any]) -> None:
+        await event_bus.publish(
+            topic=TOPIC_OPS_RUN_COMPLETED,
+            event_type="ops.run.completed",
+            payload=payload,
+        )
+
+    event_stream = stream_ops_events(
+        prompt=req.prompt,
+        session_id=session_id,
+        source=req.source,
+        auto_approve=req.auto_approve,
+        agent_name=agent_name,
+        invoke_model=lambda model_id, prompt_text: _invoke_runner_with_model(
+            runner, model_id, prompt_text
+        ),
+        guardrails=guardrails,
+        context_manager=context_manager,
+        memory_store=memory_store,
+        telemetry_tracker=telemetry_tracker,
+        semantic_cache=semantic_cache,
+        model_router=model_router,
+        fetch_pending_actions=_fetch_pending_actions,
+        publish_completed=_publish,
+        default_model_id=settings.gemini_model_id,
+    )
+    return StreamingResponse(
+        event_stream,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

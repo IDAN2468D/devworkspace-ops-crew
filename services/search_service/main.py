@@ -7,6 +7,7 @@ from fastapi import FastAPI, Query
 
 from services.search_service.config import get_search_settings
 from services.search_service.es_client import ElasticsearchIndexer
+from services.search_service.reranker import HybridSearchV2Response, PostRRFReranker
 from shared.errors import register_error_handlers
 from shared.events import ALL_TOPICS, TOPIC_RAG_DOCUMENT_INGESTED, KafkaEventBus
 from shared.observability import register_observability
@@ -14,14 +15,20 @@ from shared.schemas import (
     DomainEvent,
     ElasticsearchResponse,
     HybridSearchHit,
-    HybridSearchResponse,
     RAGIngestRequest,
 )
+from shared.tracing import init_tracing
 
 logger = logging.getLogger(__name__)
 RRF_K = 60
 
+
+class SpecIndexRequest(RAGIngestRequest):
+    tenant_id: str = "default"
+
+
 settings = get_search_settings()
+reranker = PostRRFReranker(max_candidates=15, default_top_n=5)
 es_indexer = ElasticsearchIndexer(
     base_url=settings.elasticsearch_url,
     enabled=settings.elasticsearch_enabled,
@@ -58,6 +65,7 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
                 "project": event.payload.get("project", "general"),
                 "content": event.payload.get("content", ""),
                 "source_url": event.payload.get("source_url") or "",
+                "tenant_id": event.payload.get("tenant_id") or "default",
             },
         )
 
@@ -85,6 +93,7 @@ app = FastAPI(
 )
 register_error_handlers(app, settings.service_name)
 register_observability(app, settings.service_name)
+init_tracing(app, settings.service_name)
 
 
 @app.get("/health")
@@ -98,30 +107,39 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/api/v1/search/specs/index")
-async def index_spec_direct(req: RAGIngestRequest) -> dict[str, Any]:
+async def index_spec_direct(req: SpecIndexRequest) -> dict[str, Any]:
     """Direct indexing endpoint for immediate sync alongside Kafka streaming."""
     await es_indexer.index_document(
         index=settings.specs_index,
         doc_id=req.doc_id,
         document=req.model_dump(),
     )
-    return {"indexed": True, "doc_id": req.doc_id, "backend": es_indexer.backend_name}
+    return {
+        "indexed": True,
+        "doc_id": req.doc_id,
+        "tenant_id": req.tenant_id,
+        "backend": es_indexer.backend_name,
+    }
 
 
 @app.get("/api/v1/search/specs", response_model=ElasticsearchResponse)
 async def search_specs(
     q: str = Query(..., min_length=1),
     project: str | None = None,
+    tenant_id: str = Query(default="default"),
     size: int = Query(default=10, ge=1, le=50),
 ) -> ElasticsearchResponse:
     filters = {"project": project} if project else None
-    hits = await es_indexer.search(
+    raw_hits = await es_indexer.search(
         index=settings.specs_index,
         query=q,
         fields=["title", "content", "project"],
         filters=filters,
-        size=size,
+        size=max(size * 3, 30),
     )
+    hits = [
+        h for h in raw_hits if str(h.source.get("tenant_id") or "default") == tenant_id
+    ][:size]
     return ElasticsearchResponse(
         query=q,
         total=len(hits),
@@ -157,27 +175,32 @@ async def reports_summary() -> dict[str, Any]:
     return await es_indexer.summary_counts(settings.specs_index, settings.events_index)
 
 
-@app.get("/api/v1/search/hybrid", response_model=HybridSearchResponse)
+@app.get("/api/v1/search/hybrid", response_model=HybridSearchV2Response)
 async def hybrid_search(
     q: str = Query(..., min_length=1),
     project: str | None = None,
+    tenant_id: str = Query(default="default"),
     top_k: int = Query(default=5, ge=1, le=50),
-) -> HybridSearchResponse:
-    """Hybrid search merging Elasticsearch lexical results and ChromaDB RAG semantic results via RRF."""
+) -> HybridSearchV2Response:
+    """Hybrid search merging Elasticsearch lexical and ChromaDB semantic results via RRF + Reranker."""
     filters = {"project": project} if project else None
-    es_hits = await es_indexer.search(
+    raw_es_hits = await es_indexer.search(
         index=settings.specs_index,
         query=q,
         fields=["title", "content", "project"],
         filters=filters,
-        size=max(top_k * 2, 10),
+        size=max(top_k * 3, 30),
     )
+    es_hits = [
+        h for h in raw_es_hits if str(h.source.get("tenant_id") or "default") == tenant_id
+    ][: max(top_k * 2, 15)]
     backends_used: list[str] = ["elasticsearch"]
 
     rag_results: list[dict[str, Any]] = []
     rag_params: dict[str, Any] = {
         "q": q,
-        "top_k": min(max(top_k * 2, 4), 10),
+        "top_k": min(max(top_k * 2, 4), 15),
+        "tenant_id": tenant_id,
     }
     if project:
         rag_params["project"] = project
@@ -210,13 +233,19 @@ async def hybrid_search(
             "snippet": snippet,
             "rrf_score": score,
             "sources": ["elasticsearch"],
+            "chunk_index": 0,
         }
 
     seen_rag_docs: set[str] = set()
     rag_rank = 0
     for chunk in rag_results:
         raw_chunk_id = str(chunk.get("chunk_id", ""))
-        doc_id = raw_chunk_id.split("::chunk_")[0] if "::chunk_" in raw_chunk_id else raw_chunk_id
+        chunk_index = 0
+        if "::chunk_" in raw_chunk_id:
+            doc_id, raw_idx = raw_chunk_id.split("::chunk_", 1)
+            chunk_index = int(raw_idx) if raw_idx.isdigit() else 0
+        else:
+            doc_id = raw_chunk_id
         if not doc_id or doc_id in seen_rag_docs:
             continue
         seen_rag_docs.add(doc_id)
@@ -226,6 +255,7 @@ async def hybrid_search(
 
         if doc_id in merged:
             merged[doc_id]["rrf_score"] += score
+            merged[doc_id]["chunk_index"] = chunk_index
             if "rag" not in merged[doc_id]["sources"]:
                 merged[doc_id]["sources"].append("rag")
             if not merged[doc_id]["snippet"] and text_snippet:
@@ -238,9 +268,15 @@ async def hybrid_search(
                 "snippet": text_snippet,
                 "rrf_score": score,
                 "sources": ["rag"],
+                "chunk_index": chunk_index,
             }
 
-    ranked = sorted(merged.values(), key=lambda item: (-item["rrf_score"], item["doc_id"]))[:top_k]
+    reranked, citations = reranker.rerank(
+        query=q,
+        candidates=list(merged.values()),
+        max_candidates=15,
+        top_n=top_k,
+    )
     hits = [
         HybridSearchHit(
             doc_id=item["doc_id"],
@@ -250,11 +286,12 @@ async def hybrid_search(
             rrf_score=round(item["rrf_score"], 6),
             sources=item["sources"],
         )
-        for item in ranked
+        for item in reranked
     ]
-    return HybridSearchResponse(
+    return HybridSearchV2Response(
         query=q,
         total=len(hits),
         backends_used=backends_used,
         hits=hits,
+        citations=citations[:5],
     )

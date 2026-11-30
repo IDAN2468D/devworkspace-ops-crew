@@ -1,17 +1,28 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Query
 
 from services.rag_service.config import get_rag_settings
 from services.rag_service.store import DriveRAGStore
+from services.rag_service.sync_tracker import IncrementalSyncTracker
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_RAG_DOCUMENT_INGESTED, KafkaEventBus
 from shared.observability import register_observability
 from shared.schemas import RAGIngestRequest, RAGSearchResponse
+from shared.tracing import init_tracing
+
+
+class RAGIngestV2Request(RAGIngestRequest):
+    tenant_id: str = "default"
+
 
 settings = get_rag_settings()
 drive_rag_store = DriveRAGStore()
+sync_tracker = IncrementalSyncTracker(
+    storage_path=Path(settings.chroma_persist_dir) / "sync_tracker.json",
+)
 event_bus = KafkaEventBus(
     service_name=settings.service_name,
     bootstrap_servers=settings.kafka_bootstrap_servers,
@@ -24,11 +35,16 @@ async def lifespan(_: FastAPI):
     seeded = drive_rag_store.seed_sample_specs_if_empty()
     await event_bus.start_producer()
     for doc in seeded:
+        sync_tracker.check_and_update(
+            doc_id=doc["doc_id"],
+            content=doc["content"],
+            tenant_id="default",
+        )
         await event_bus.publish(
             topic=TOPIC_RAG_DOCUMENT_INGESTED,
             event_type="rag.document.ingested",
             key=doc["doc_id"],
-            payload=doc,
+            payload={**doc, "tenant_id": "default"},
         )
     try:
         yield
@@ -44,6 +60,7 @@ app = FastAPI(
 )
 register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
+init_tracing(app, settings.service_name)
 
 
 @app.get("/health")
@@ -56,8 +73,31 @@ def health() -> dict[str, Any]:
     }
 
 
+def _doc_exists_in_store(doc_id: str) -> bool:
+    try:
+        found = drive_rag_store._collection.get(ids=[f"{doc_id}::chunk_0"])
+        return bool(found and found.get("ids"))
+    except Exception:
+        return True
+
+
 @app.post("/api/v1/rag/ingest")
-async def ingest_spec_doc(req: RAGIngestRequest) -> dict[str, Any]:
+async def ingest_spec_doc(req: RAGIngestV2Request) -> dict[str, Any]:
+    decision = sync_tracker.check_and_update(
+        doc_id=req.doc_id,
+        content=req.content,
+        tenant_id=req.tenant_id,
+    )
+    if not decision.should_embed and _doc_exists_in_store(req.doc_id):
+        return {
+            "doc_id": req.doc_id,
+            "chunks_indexed": 0,
+            "status": decision.status,
+            "version": decision.record.version,
+            "sha256_hash": decision.record.sha256_hash,
+            "tenant_id": decision.record.tenant_id,
+        }
+
     chunks = drive_rag_store.upsert_document(
         doc_id=req.doc_id,
         title=req.title,
@@ -75,19 +115,37 @@ async def ingest_spec_doc(req: RAGIngestRequest) -> dict[str, Any]:
             "content": req.content,
             "project": req.project,
             "source_url": req.source_url,
+            "tenant_id": decision.record.tenant_id,
+            "version": decision.record.version,
+            "sha256_hash": decision.record.sha256_hash,
             "chunks_indexed": chunks,
         },
     )
-    return {"doc_id": req.doc_id, "chunks_indexed": chunks}
+    return {
+        "doc_id": req.doc_id,
+        "chunks_indexed": chunks,
+        "status": decision.status,
+        "version": decision.record.version,
+        "sha256_hash": decision.record.sha256_hash,
+        "tenant_id": decision.record.tenant_id,
+    }
 
 
 @app.get("/api/v1/rag/search", response_model=RAGSearchResponse)
 def search_rag(
     q: str = Query(..., min_length=2),
     project: str | None = None,
-    top_k: int = Query(default=4, ge=1, le=10),
+    tenant_id: str = Query(default="default"),
+    top_k: int = Query(default=4, ge=1, le=20),
 ) -> RAGSearchResponse:
-    return RAGSearchResponse(
+    raw_results = drive_rag_store.search(
         query=q,
-        results=drive_rag_store.search(query=q, top_k=top_k, project=project),
+        top_k=max(top_k * 4, 20),
+        project=project,
     )
+    filtered = [
+        chunk
+        for chunk in raw_results
+        if sync_tracker.matches_tenant(chunk.chunk_id.split("::chunk_")[0], tenant_id)
+    ][:top_k]
+    return RAGSearchResponse(query=q, results=filtered)

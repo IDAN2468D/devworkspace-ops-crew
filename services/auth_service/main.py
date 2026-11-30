@@ -8,18 +8,23 @@ from urllib.parse import urlencode
 from uuid import uuid4
 
 import httpx
-import jwt
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 
 from services.auth_service.config import get_auth_settings
 from services.auth_service.db import UserModel, get_auth_session, init_auth_db
-from shared.auth_utils import decode_jwt_token
+from shared.auth_utils import (
+    DEFAULT_ROLE,
+    DEFAULT_TENANT_ID,
+    create_jwt_token,
+    decode_jwt_token,
+)
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_AUTH_USER_AUTHENTICATED, KafkaEventBus
 from shared.observability import register_observability
 from shared.schemas import AuthTokenResponse, GoogleTokenRefreshResponse, UserProfile
+from shared.tracing import init_tracing
 
 settings = get_auth_settings()
 event_bus = KafkaEventBus(
@@ -65,18 +70,29 @@ app = FastAPI(
 )
 register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
+init_tracing(app, settings.service_name)
 
 
-def _create_jwt(user: UserModel) -> str:
-    now = datetime.now(UTC)
-    payload = {
-        "sub": user.user_id,
-        "google_sub": user.google_sub,
-        "email": user.email,
-        "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=settings.jwt_expire_minutes)).timestamp()),
-    }
-    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+def _create_jwt(
+    user: UserModel,
+    *,
+    role: str | None = None,
+    tenant_id: str | None = None,
+) -> str:
+    resolved_role = role or getattr(user, "role", None) or DEFAULT_ROLE
+    resolved_tenant = tenant_id or getattr(user, "tenant_id", None) or DEFAULT_TENANT_ID
+    return create_jwt_token(
+        sub=user.user_id,
+        secret_key=settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+        expire_minutes=settings.jwt_expire_minutes,
+        role=resolved_role,
+        tenant_id=resolved_tenant,
+        extra_claims={
+            "google_sub": user.google_sub,
+            "email": user.email,
+        },
+    )
 
 
 def _save_google_mcp_token_file(
