@@ -157,7 +157,9 @@ class ScheduledJob(BaseModel):
 class CreateScheduledJobRequest(BaseModel):
     job_id: str = Field(..., min_length=2)
     name: str = Field(..., min_length=2)
-    job_type: str = Field(..., pattern="^(morning_brief|drive_rag_sync|ops_run)$")
+    job_type: str = Field(
+        ..., pattern="^(morning_brief|drive_rag_sync|ops_run|github_pr_watch)$"
+    )
     interval_minutes: int = Field(default=60, ge=1)
     cron_expression: str | None = None
     enabled: bool = True

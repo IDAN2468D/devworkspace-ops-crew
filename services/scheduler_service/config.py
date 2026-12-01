@@ -10,6 +10,11 @@ class SchedulerSettings(BaseSettings):
     database_url: str = "sqlite:///./data/scheduler.db"
     ops_agent_service_url: str = "http://ops-agent-service:8004"
     rag_service_url: str = "http://rag-service:8003"
+    hitl_service_url: str = "http://hitl-service:8002"
+    notification_service_url: str = "http://notification-service:8007"
+
+    github_personal_access_token: str = ""
+    google_user_token_path: str = "/app/secrets/google_user_token.json"
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"

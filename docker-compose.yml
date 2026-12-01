@@ -254,11 +254,16 @@ services:
       DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/scheduler_db
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
       RAG_SERVICE_URL: http://rag-service:8003
+      HITL_SERVICE_URL: http://hitl-service:8002
+      NOTIFICATION_SERVICE_URL: http://notification-service:8007
+      GOOGLE_USER_TOKEN_PATH: /app/secrets/google_user_token.json
       SCHEDULER_AUTO_START: "true"
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
       - "8006:8006"
+    volumes:
+      - ./secrets:/app/secrets:ro
     depends_on:
       postgres:
         condition: service_healthy

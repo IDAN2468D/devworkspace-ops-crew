@@ -19,6 +19,7 @@ from services.scheduler_service.db import (
     get_scheduler_session,
     init_scheduler_db,
 )
+from services.scheduler_service.github_pr_watcher import run_github_pr_watch
 from shared.auth_utils import DEFAULT_TENANT_ID
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_SCHEDULER_JOB_EXECUTED, KafkaEventBus
@@ -357,6 +358,8 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
                             await asyncio.sleep(2.0 * (attempt + 1))
                 if last_exc is not None:
                     raise last_exc
+            elif job.job_type == "github_pr_watch":
+                raw_result = await run_github_pr_watch(client, job.payload, settings)
             else:
                 raise ValueError(f"Unsupported job_type: {job.job_type}")
 
@@ -389,6 +392,7 @@ async def execute_job(job: ScheduledJob) -> ScheduledJobResponse:
             )
             session.add(record)
 
+        record.payload = dict(job.payload or {})
         record.last_run_at = started_at
         record.last_status = run_status
         record.last_result = run_result
