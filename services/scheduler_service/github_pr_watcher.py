@@ -138,6 +138,9 @@ async def run_github_pr_watch(
 
     seen: list[str] = [str(k) for k in (payload.get("seen_prs") or [])]
     seen_set = set(seen)
+    seen_updates: dict[str, str] = {
+        str(k): str(v) for k, v in (payload.get("seen_pr_updates") or {}).items()
+    }
     processed: list[dict[str, Any]] = []
     google_tok = await _get_google_token(client, settings.google_user_token_path)
     notify_email = await _resolve_gmail_address(client, google_tok, str(payload.get("notify_email") or ""))
@@ -148,8 +151,10 @@ async def run_github_pr_watch(
         if not repo or num is None:
             continue
         key = f"{repo}#{num}"
+        updated_at = str(item.get("updated_at") or "").strip()
         if key in seen_set:
-            continue
+            if not updated_at or seen_updates.get(key) == updated_at:
+                continue
 
         pr = {
             "repo": repo,
@@ -218,9 +223,13 @@ async def run_github_pr_watch(
             except Exception as exc:
                 logger.warning("Gmail notify failed for %s: %s", key, exc)
 
-        seen.append(key)
-        seen_set.add(key)
+        if key not in seen_set:
+            seen.append(key)
+            seen_set.add(key)
+        if updated_at:
+            seen_updates[key] = updated_at
         processed.append({"pr": key, "url": pr["url"], "pdf_url": pdf_link, "telegram": tg_ok, "gmail": gmail_ok})
 
     payload["seen_prs"] = seen[-200:]
+    payload["seen_pr_updates"] = {k: seen_updates[k] for k in payload["seen_prs"] if k in seen_updates}
     return {"mode": "live", "owner": owner, "open_prs_scanned": len(items), "processed": processed}
