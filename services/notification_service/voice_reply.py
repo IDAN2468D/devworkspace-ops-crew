@@ -86,13 +86,17 @@ async def send_telegram_voice_reply(
             "spoken_preview": spoken[:120],
         }
 
-    url = f"https://api.telegram.org/bot{bot_token}/sendVoice"
+    url = f"https://api.telegram.org/bot{bot_token}/sendAudio"
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
             resp = await client.post(
                 url,
-                data={"chat_id": chat_id},
-                files={"voice": ("reply.mp3", audio_bytes, "audio/mpeg")},
+                data={
+                    "chat_id": chat_id,
+                    "title": "תשובה קולית — DevWorkspace Ops Crew",
+                    "performer": "Ops Crew AI",
+                },
+                files={"audio": ("reply.mp3", audio_bytes, "audio/mpeg")},
             )
             resp.raise_for_status()
             return {
@@ -103,7 +107,7 @@ async def send_telegram_voice_reply(
                 "bytes": len(audio_bytes),
             }
     except Exception as exc:
-        logger.warning("Telegram sendVoice failed for chat '%s': %s", chat_id, exc)
+        logger.warning("Telegram sendAudio failed for chat '%s': %s", chat_id, exc)
         return {"ok": False, "mode": "live", "chat_id": chat_id, "error": str(exc)}
 
 
