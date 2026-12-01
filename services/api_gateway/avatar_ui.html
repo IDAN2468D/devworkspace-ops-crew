@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DevWorkspace Ops Crew — Simli Live Avatar</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh;align-items:center;padding:14px;box-sizing:border-box}
+  .card{width:100%;max-width:520px;background:#1e293b;border-radius:18px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+  .stage{position:relative;height:300px;border-radius:14px;background:radial-gradient(circle at 50% 35%,#1d4ed8,#0f172a 75%);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
+  video{width:100%;height:100%;object-fit:cover;display:none}
+  .badge{position:absolute;top:10px;right:10px;z-index:3;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.85);border:1px solid #38bdf8;color:#7dd3fc}
+  .start-overlay{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(15,23,42,.45)}
+  .start-btn{padding:12px 20px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(14,165,233,.4)}
+  .mouth{transition:transform .09s ease;transform-origin:center}
+  .speaking .mouth{animation:talk .22s infinite alternate}
+  @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.35)}}
+  .log{max-height:170px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;font-size:14px;line-height:1.5;margin-bottom:12px;white-space:pre-wrap}
+  .row{display:flex;gap:8px}
+  input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:14px}
+  button{padding:10px 14px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
+  button.mic{background:#0ea5e9}
+  button:disabled{opacity:.5;cursor:not-allowed}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="stage" id="stage">
+    <span class="badge" id="modeBadge">מוכן לחיבור Simli</span>
+    <video id="simliVideo" autoplay playsinline></video>
+    <audio id="simliAudio" autoplay></audio>
+    <div class="start-overlay" id="overlay">
+      <svg id="fallbackAvatar" width="130" height="130" viewBox="0 0 160 160">
+        <circle cx="80" cy="80" r="68" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/>
+        <circle cx="58" cy="68" r="7" fill="#f8fafc"/>
+        <circle cx="102" cy="68" r="7" fill="#f8fafc"/>
+        <ellipse class="mouth" cx="80" cy="106" rx="22" ry="9" fill="#38bdf8"/>
+      </svg>
+      <button class="start-btn" id="startSimliBtn">🎭 הפעל אוואטר חי (Simli)</button>
+    </div>
+  </div>
+  <div class="log" id="chatLog">👋 שלום! לחץ על "הפעל אוואטר חי (Simli)" כדי להפעיל את הדמות האמיתית, ואז דבר או כתוב משימה למטה.</div>
+  <div class="row">
+    <input id="promptInput" placeholder="בקש משימה (למשל: מה יש לי היום ביומן?)..." />
+    <button class="mic" id="micBtn" title="דיבור בעברית">🎙️</button>
+    <button id="sendBtn">שלח</button>
+  </div>
+</div>
+<script type="module">
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const stage = document.getElementById("stage");
+const videoEl = document.getElementById("simliVideo");
+const audioEl = document.getElementById("simliAudio");
+const overlay = document.getElementById("overlay");
+const startBtn = document.getElementById("startSimliBtn");
+const badge = document.getElementById("modeBadge");
+const logEl = document.getElementById("chatLog");
+const input = document.getElementById("promptInput");
+const sendBtn = document.getElementById("sendBtn");
+const micBtn = document.getElementById("micBtn");
+
+let simliClient = null;
+let simliConnected = false;
+
+async function connectSimli() {
+  startBtn.disabled = true;
+  startBtn.textContent = "⏳ מתחבר ל-Simli WebRTC...";
+  try {
+    const r = await fetch("/api/v1/avatar/simli/token", { method: "POST" });
+    const data = await r.json();
+    if (data.mode !== "live" || !data.session_token) {
+      badge.textContent = "אוואטר קולי מובנה";
+      startBtn.style.display = "none";
+      return;
+    }
+    const mod = await import("https://esm.sh/simli-client@3.0.1");
+    const SimliClient = mod.SimliClient || mod.default;
+    const LogLevel = mod.LogLevel || { INFO: 1 };
+    const iceServers = Array.isArray(data.ice_servers) && data.ice_servers.length ? data.ice_servers : null;
+
+    simliClient = new SimliClient(data.session_token, videoEl, audioEl, iceServers, LogLevel.INFO);
+    simliClient.on("start", () => {
+      simliConnected = true;
+      overlay.style.display = "none";
+      videoEl.style.display = "block";
+      badge.textContent = "🟢 Simli Live";
+      speakThroughAvatar("שלום עידן! האוואטר החי של סימלי מחובר ומוכן למשימות שלך.");
+    });
+    simliClient.on("stop", () => {
+      simliConnected = false;
+      badge.textContent = "מנותק — לחץ להפעלה";
+      overlay.style.display = "flex";
+      videoEl.style.display = "none";
+      startBtn.disabled = false;
+      startBtn.textContent = "🔄 התחבר מחדש ל-Simli";
+    });
+    await simliClient.start();
+  } catch (err) {
+    console.warn("Simli WebRTC failed, using fallback:", err);
+    badge.textContent = "אוואטר קולי מובנה";
+    startBtn.disabled = false;
+    startBtn.textContent = "🔄 נסה שוב Simli";
+  }
+}
+
+async function mp3ToPcm16(arrayBuffer) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+  const channel = decoded.getChannelData(0);
+  const pcm = new Int16Array(channel.length);
+  for (let i = 0; i < channel.length; i++) {
+    const s = Math.max(-1, Math.min(1, channel[i]));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  await ctx.close();
+  return new Uint8Array(pcm.buffer);
+}
+
+async function speakThroughAvatar(text) {
+  const clean = (text || "").replace(/[*_`#]/g, "").slice(0, 600);
+  if (!clean) return;
+  if (simliConnected && simliClient) {
+    try {
+      const resp = await fetch("/api/v1/avatar/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean })
+      });
+      if (resp.ok) {
+        const buf = await resp.arrayBuffer();
+        const pcmBytes = await mp3ToPcm16(buf);
+        const CHUNK = 6000;
+        for (let off = 0; off < pcmBytes.length; off += CHUNK) {
+          simliClient.sendAudioData(pcmBytes.subarray(off, off + CHUNK));
+        }
+        return;
+      }
+    } catch (e) { console.warn("Simli TTS pipe failed:", e); }
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = "he-IL";
+    u.onstart = () => stage.classList.add("speaking");
+    u.onend = () => stage.classList.remove("speaking");
+    window.speechSynthesis.speak(u);
+  }
+}
+
+async function sendPrompt() {
+  const prompt = input.value.trim();
+  if (!prompt) return;
+  input.value = "";
+  sendBtn.disabled = true;
+  logEl.textContent = "🧑 " + prompt + "\n\n⏳ מפעיל את צוות הסוכנים...";
+  try {
+    const r = await fetch("/api/v1/ops/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, session_id: "simli-mini-app", auto_approve: false, source: "telegram_avatar" })
+    });
+    const data = await r.json();
+    const answer = data.supervisor_output || data.detail || "המשימה הושלמה.";
+    logEl.textContent = "🤖 " + answer;
+    await speakThroughAvatar(answer);
+  } catch (e) {
+    logEl.textContent = "⚠️ שגיאה: " + e.message;
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+
+startBtn.onclick = connectSimli;
+sendBtn.onclick = sendPrompt;
+input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendPrompt(); });
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const rec = new SR();
+  rec.lang = "he-IL";
+  rec.onresult = (e) => { input.value = e.results[0][0].transcript; sendPrompt(); };
+  micBtn.onclick = () => rec.start();
+} else { micBtn.disabled = true; }
+</script>
+</body>
+</html>

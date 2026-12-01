@@ -127,6 +127,7 @@ PUBLIC_PREFIXES = (
     "/health",
     "/avatar",
     "/api/v1/avatar/simli/token",
+    "/api/v1/avatar/tts",
     "/api/v1/auth/google/login",
     "/api/v1/auth/google/callback",
     "/api/v1/auth/logout",
