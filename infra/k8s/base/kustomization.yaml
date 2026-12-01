@@ -12,6 +12,7 @@ resources:
   - infra/elasticsearch.yaml
   - infra/observability.yaml
   - infra/tracing.yaml
+  - infra/cloudflared.yaml
   - services/api-gateway.yaml
   - services/auth-service.yaml
   - services/hitl-service.yaml
