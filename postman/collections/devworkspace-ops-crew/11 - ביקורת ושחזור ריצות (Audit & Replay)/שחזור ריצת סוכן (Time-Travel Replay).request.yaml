@@ -1,0 +1,24 @@
+$kind: http-request
+description: מבצע שחזור (Time-Travel Replay) של ריצת סוכן היסטורית במצב dry_run בטוח (או live) ומחזיר השוואת Unified Diff מול הפלט המקורי.
+url: "{{gateway_url}}/api/v1/audit/replay/{{run_id}}"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "mode": "dry_run",
+      "override_prompt": null
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('שחזור הריצה (Replay) הצליח והחזיר Diff', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('run_id');
+          pm.expect(data).to.have.property('diff');
+      });
+    language: text/javascript
+order: 4000

@@ -1,8 +1,8 @@
 # STATE — מצב פרויקט נוכחי (`devworkspace-ops-crew`)
 
-- **ענף פעיל:** `feat/phase5-enterprise-ai-platform`
-- **תאריך עדכון אחרון:** `2026-11-30`
-- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 5 — Enterprise AI Platform) הושלמו ואומתו בהצלחה (`131 passed`, `30/30 evals`, `ruff clean`, `docker compose` + `kustomize` תקינים)!
+- **ענף פעיל:** `feat/phase6-mongo-audit-replay`
+- **תאריך עדכון אחרון:** `2026-12-01`
+- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 6 — 10 מיקרוסרוויסים + `audit-service` + `MongoDB 7` Audit & Time-Travel Replay) הושלמו (`146 passed` ב-21 קובצי בדיקות, 11 תיקיות Postman, כל הקבצים החדשים <=200 שורות).
 
 ## מיפוי שימושים בתיקיית `app/` (מונולית מורשת)
 | קובץ תלוי | שימוש ב-`app/` | סטטוס |
@@ -10,7 +10,7 @@
 | `Dockerfile` (שורש) | `uvicorn app.main:app` | מורשה — ייצור רץ מ-`services/*/Dockerfile` ב-`docker-compose.yml` וב-`infra/k8s/` |
 | `tests/conftest.py` | Fixtures ל-`app.{auth,db,hitl,main,rag,tools}` | נשמר לתאימות לאחור (NFR) עם `USE_REAL_MCP=false` מבודד |
 | `tests/test_api.py`, `tests/test_auth.py`, `tests/test_hitl.py`, `tests/test_rag.py` | בדיקות מונולית קיימות | עוברות 100% ללא שבירה |
-| 14 קובצי בדיקות המיקרוסרוויסים (`tests/test_*.py`) | בדיקות `services/`, `shared/` ו-`evals/` | מקור האמת המרכזי |
+| 17 קובצי בדיקות המיקרוסרוויסים (`tests/test_*.py`) | בדיקות `services/`, `shared/` ו-`evals/` | מקור האמת המרכזי |
 
 ## סטטוס שלבים
 - [x] שלב 0: מסמכי ממשל (`AGENTS.md`, `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`) ומיפוי `app/`
@@ -24,3 +24,7 @@
 - [x] שלב 5.4: RAG v2 (`sync_tracker.py` SHA-256 Incremental Sync + `reranker.py` Post-RRF Reranking & Citations) ו-Hybrid Evals (`llm_judge.py`, `history_store.py`, `--mode live --compare-baseline`, `.github/workflows/evals_nightly.yml`)
 - [x] שלב 5.5: OpenTelemetry Tracing (`shared/tracing.py` בכל 9 השירותים + W3C `traceparent`), Grafana Provisioning (`infra/grafana/provisioning/`), Prometheus Alerts (`infra/prometheus/alert_rules.yml`), Tempo (`docker-compose.yml` + `infra/k8s/base/infra/tracing.yaml`) ו-Multi-Tenant RBAC (`shared/rbac.py`, JWT `role`/`tenant_id`, אכיפה ב-`api-gateway` וב-`mcp-server-service`)
 - [x] שלב 5.6: אימות מקצה לקצה (`131 passed`, `30/30 evals`, תקרת <=200 שורות לכל הקבצים החדשים, `ruff`, `docker compose`, `kubectl kustomize`) ועדכון תיעוד
+- [x] שלב 6.1: סכמות משותפות ב-`shared/schemas.py` (`AuditEventRecord`, `AgentRunTrace`, `AuditAnalyticsSummary`, `ReplayRequest`, `ReplayResult`), תשתית `mongodb:7` + `audit-service` ב-`docker-compose.yml` ו-`.env.example`
+- [x] שלב 6.2: הקמת מיקרוסרוויס #10 `services/audit_service/` (`config.py`, `mongo_store.py` עם Motor + Aggregation Pipelines + `InMemoryAuditStore`, `replay.py` עם `dry_run`/`live` + Diff + `export_eval_jsonl`, `main.py` עם צרכן Kafka על `ALL_TOPICS` ו-Prometheus `/metrics` — כולם <=200 שורות)
+- [x] שלב 6.3: ניתוב `/api/v1/audit/*` + אכיפת RBAC (`admin`/`developer`, `viewer -> 403`, Anti-Spoofing `X-Tenant-ID`) ב-`api-gateway`, ניטור ב-`infra/prometheus/prometheus.yml` ומניפסטים ב-`infra/k8s/base/{infra/mongodb.yaml,services/audit-service.yaml}`
+- [x] שלב 6.4: בדיקות `tests/test_audit_service.py` (8 בדיקות, סה"כ `146 passed`), תיקייה 11 ב-Postman (`11 - ביקורת ושחזור ריצות (Audit & Replay)`), ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `README.md`

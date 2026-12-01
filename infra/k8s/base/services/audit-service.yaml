@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: audit-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-service
+  template:
+    metadata:
+      labels:
+        app: audit-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: audit-service
+          image: ghcr.io/idan2468d/devworkspace-audit_service:latest
+          ports:
+            - containerPort: 8009
+              name: http
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8009
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8009
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: audit-service
+spec:
+  selector:
+    app: audit-service
+  ports:
+    - name: http
+      port: 8009
+      targetPort: 8009

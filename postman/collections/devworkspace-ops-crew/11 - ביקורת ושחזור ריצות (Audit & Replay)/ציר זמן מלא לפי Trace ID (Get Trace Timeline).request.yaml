@@ -1,0 +1,14 @@
+$kind: http-request
+description: שולף ציר זמן מאוחד של כל אירועי Kafka וריצת הסוכן עבור trace_id מסוים (עם בידוד tenant_id).
+url: "{{gateway_url}}/api/v1/audit/traces/{{trace_id}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('ציר הזמן של ה-Trace הוחזר בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('trace_id');
+      });
+    language: text/javascript
+order: 2000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: מפיק דוח אנליטיקה מבוסס MongoDB Aggregation Pipelines — עלויות LLM לפי סוכן, אחוזי אישור/דחייה/עריכה ב-HITL, חסימות Guardrails וזמן תגובה ממוצע.
+url: "{{gateway_url}}/api/v1/audit/analytics/summary"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('דוח אנליטיקת Audit הוחזר בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('tenant_id');
+      });
+    language: text/javascript
+order: 3000

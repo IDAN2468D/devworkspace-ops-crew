@@ -2,7 +2,7 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent מבוזרת (9 מיקרוסרוויסים + Custom MCP Server) עם Guardrails, Context Engineering, Agents Evals, Kubernetes, אוואטר Simli ובוט Telegram קולי חי
+### מערכת Multi-Agent מבוזרת (10 מיקרוסרוויסים + Custom MCP Server + MongoDB Audit & Replay) עם Guardrails, Context Engineering, Agents Evals, Kubernetes, אוואטר Simli ובוט Telegram קולי חי
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -10,11 +10,12 @@
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%20%2B%20DLQ-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 [![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20(3%20DBs)-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![MongoDB 7](https://img.shields.io/badge/MongoDB-7%20(Audit%20%2B%20Replay)-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Redis 7](https://img.shields.io/badge/Redis-7%20(Memory%20%2B%20Rate%20Limit)-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-16%20Pods-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
-[![Tests](https://img.shields.io/badge/Tests-136%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Tests-146%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Evals Gate](https://img.shields.io/badge/Agents%20Evals-30%20Scenarios%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
 
@@ -39,6 +40,7 @@
 | ⚡ **Webhooks בזמן אמת (`GitHub` & `Gmail`)** | קליטת `GitHub Webhooks` מאומתי `HMAC-SHA256` (כשלון CI / פתיחת PR) והתראות `Gmail Pub/Sub Push` (פענוח Base64) עם פרסום ל-Kafka וטריאז' אוטומטי אופציונלי. |
 | 📊 **ניטור מלא (`Observability` + `OpenTelemetry`)** | `X-Correlation-ID` + `W3C traceparent` (`shared/tracing.py`) בכל 9 המיקרוסרוויסים ל-`Grafana Tempo`, מדדי `/metrics` ל-`Prometheus` + `alert_rules.yml`, דשבורדים מוזנים אוטומטית ב-`Grafana` (`ops_crew_overview.json`), `Kafka UI` ו-`Dead Letter Queue` (`ops.dlq`). |
 | 🚀 **שלב 5 — Enterprise AI Platform** | **SSE Streaming** (`POST /api/v1/ops/run/stream` + Live Telegram Progress), **Semantic Cache** (`Redis`) + **Model Fallback Router**, **HITL v2** (Policy Engine `LOW/MEDIUM/HIGH`, `PATCH` Edit, `Idempotency-Key`, TTL & Undo), **Telegram Multimodal** (`Voice` & `Screenshots`), **CI Self-Healing** (`ci.diagnosis.ready`), **RAG v2** (`SHA-256` Incremental Sync + Post-RRF Reranker & Citations), **Hybrid Evals** (`LLM-as-a-Judge` + Nightly Regression), ו-**Multi-Tenant RBAC** (`admin`/`developer`/`viewer`). |
+| 🕰️ **שלב 6 — Audit & Time-Travel Replay (`MongoDB 7`)** | מיקרוסרוויס #10 (`audit-service :8009`) הצורך פאסיבית את כל אירועי Kafka (`ALL_TOPICS`) אל `MongoDB 7` (`domain_events` + `agent_runs`), חושף ציר זמן מאוחד לפי `trace_id`, דוחות **MongoDB Aggregation** (עלויות, HITL, Guardrails), **Time-Travel Replay** (`dry_run` / `live` + Unified Diff) וייצוא ישיר ל-`evals/datasets/` (`JSONL`), עם אכיפת `RBAC` (`admin`/`developer`) ובידוד `tenant_id`. |
 
 ---
 
@@ -57,7 +59,7 @@ flowchart TB
         GW["api-gateway :8000<br/>JWT + Cookie • Redis Rate Limit • Correlation-ID • Webhooks"]
     end
 
-    subgraph Services["8 Backend Microservices"]
+    subgraph Services["9 Backend Microservices"]
         AUTH["auth-service :8001<br/>Google OAuth 2.0 • JWT • Token Refresh"]
         HITL["hitl-service :8002<br/>Approval Queue • Auto-Execute • Live Write Handlers"]
         RAG["rag-service :8003<br/>Semantic SPEC Indexing & Search"]
@@ -66,15 +68,17 @@ flowchart TB
         SCHED["scheduler-service :8006<br/>Persistent Cron • Job Run History"]
         NOTIF["notification-service :8007<br/>Telegram Task/Schedule Bot • Slack"]
         MCPSRV["mcp-server-service :8008<br/>Custom MCP Server (JSON-RPC 2.0 • Jira • Read-Only DB • Pytest)"]
+        AUDIT["audit-service :8009<br/>Immutable Audit • Aggregations • Time-Travel Replay"]
     end
 
     subgraph Data["Data, Messaging & Observability"]
         PG[("PostgreSQL 16 :5432<br/>auth_db • hitl_db • scheduler_db")]
-        KAFKA{{"Apache Kafka KRaft :9092/:29092<br/>9 Topics + ops.dlq • Kafka UI :8080"}}
+        MONGO[("MongoDB 7 :27017<br/>domain_events • agent_runs")]
+        KAFKA{{"Apache Kafka KRaft :9092/:29092<br/>ALL_TOPICS + ops.dlq • Kafka UI :8080"}}
         CHROMA[("ChromaDB<br/>Vector Store")]
         ES[("Elasticsearch 8.15 :9200<br/>ops-specs • ops-events")]
         REDIS[("Redis 7 :6379<br/>Rate Limit • Session Memory")]
-        PROM["Prometheus :9090<br/>Scrapes 8 Services /metrics"]
+        PROM["Prometheus :9090<br/>Scrapes 10 Services /metrics"]
         GRAF["Grafana :3000<br/>Dashboards & Alerts"]
     end
 
@@ -91,6 +95,7 @@ flowchart TB
     GW --> SCHED
     GW --> NOTIF
     GW --> MCPSRV
+    GW --> AUDIT
     GW --> REDIS
     GW --> KAFKA
 
@@ -114,6 +119,9 @@ flowchart TB
     SCHED --> KAFKA
     KAFKA --> NOTIF
     NOTIF --> HITL
+    KAFKA --> AUDIT
+    AUDIT --> MONGO
+    AUDIT --> OPS
 
     PROM --> GW
     PROM --> AUTH
@@ -123,6 +131,8 @@ flowchart TB
     PROM --> SEARCH
     PROM --> SCHED
     PROM --> NOTIF
+    PROM --> MCPSRV
+    PROM --> AUDIT
     PROM --> GRAF
 ```
 
@@ -130,30 +140,34 @@ flowchart TB
 
 ## 🧩 קטלוג מיקרוסרוויסים ותשתיות
 
-### 8 המיקרוסרוויסים
+### 10 המיקרוסרוויסים
 
 | שירות | פורט (Host → Container) | תפקיד עיקרי | אחסון ותשתית |
 | :--- | :--- | :--- | :--- |
-| **`api-gateway`** | `8000 → 8000` | נקודת כניסה אחידה, אימות `JWT` + `HttpOnly Cookie`, `Sliding Window Rate Limiting`, `X-Correlation-ID`, קליטת Webhooks (`GitHub`/`Gmail`) וניתוב לשירותים | `Redis` (עם `in-memory fallback`) + `Kafka` |
-| **`auth-service`** | `8001 → 8001` | `Google OAuth 2.0` (`Gmail`, `Drive`, `Calendar`), הנפקת `JWT`, רענון טוקנים (`/google/refresh`) ושמירת טוקני `MCP` מבודדים לכל משתמש | `PostgreSQL` (`auth_db`) + `Kafka` |
-| **`hitl-service`** | `8002 → 8002` | תור אישורים אנושי (`HITL`) והרצת `Write Handlers` חיים (`Gmail`, `Drive`, `Calendar`, `GitHub` כולל `github_pr_review`) רק לאחר אישור | `PostgreSQL` (`hitl_db`) + `Kafka` |
-| **`rag-service`** | `8003 → 8003` | חלוקת מסמכי `SPEC` למקטעים (`Chunking`), אינדוקס וחיפוש סמנטי | `ChromaDB` + `Kafka` |
-| **`ops-agent-service`** | `8004 → 8004` | צוות 5 סוכני `Agno` + `Gemini` עם חיבורי `MCP` בקריאה בלבד, זיכרון שיחה מתמשך (`Session Memory`) ולמידת העדפות מהחלטות `HITL` | `Redis` (עם `in-memory fallback`) + `Kafka` |
-| **`search-service`** | `8015 → 8005` | צרכן Kafka בזמן אמת המאנדקס ל-Elasticsearch, חיפוש טקסט מלא, דוחות ו**חיפוש היברידי (`RRF`)** המשלב `Elasticsearch` + `ChromaDB` | `Elasticsearch 8.15` + `Kafka` |
+| **`api-gateway`** | `8000 → 8000` | נקודת כניסה אחידה, אימות `JWT` + `HttpOnly Cookie`, אכיפת `RBAC`, `Sliding Window Rate Limiting`, `X-Correlation-ID`, קליטת Webhooks (`GitHub`/`Gmail`), SSE Proxy וניתוב לשירותים | `Redis` (עם `in-memory fallback`) + `Kafka` |
+| **`auth-service`** | `8001 → 8001` | `Google OAuth 2.0` (`Gmail`, `Drive`, `Calendar`), הנפקת `JWT` (כולל `role` ו-`tenant_id`), רענון טוקנים (`/google/refresh`) ושמירת טוקני `MCP` מבודדים לכל משתמש | `PostgreSQL` (`auth_db`) + `Kafka` |
+| **`hitl-service`** | `8002 → 8002` | תור אישורים אנושי (`HITL v2`: Policy Engine, Edit, TTL, Idempotency, Undo) והרצת `Write Handlers` חיים (`Gmail`, `Drive`, `Calendar`, `GitHub` כולל `github_pr_review`) רק לאחר אישור | `PostgreSQL` (`hitl_db`) + `Kafka` |
+| **`rag-service`** | `8003 → 8003` | חלוקת מסמכי `SPEC` למקטעים (`Chunking`), סנכרון אינקרמנטלי (`SHA-256`), אינדוקס וחיפוש סמנטי | `ChromaDB` + `Kafka` |
+| **`ops-agent-service`** | `8004 → 8004` | צוות 5 סוכני `Agno` + `FastOpsAgent` עם חיבורי `MCP` בקריאה בלבד, Guardrails, Semantic Cache, Model Fallback, SSE Streaming, CI Self-Healing וזיכרון שיחה | `Redis` (עם `in-memory fallback`) + `Kafka` |
+| **`search-service`** | `8015 → 8005` | צרכן Kafka בזמן אמת המאנדקס ל-Elasticsearch, חיפוש טקסט מלא, דוחות ו**חיפוש היברידי (`RRF` + Reranker + Citations)** | `Elasticsearch 8.15` + `Kafka` |
 | **`scheduler-service`** | `8006 → 8006` | מתזמן משימות אוטומטי (`morning_brief`, `drive_rag_sync`) עם תמיכת `5-field Cron`, שמירה מתמדת והיסטוריית ריצות (`job_runs`) | `PostgreSQL` (`scheduler_db`) + `Kafka` |
-| **`notification-service`** | `8007 → 8007` | התראות Kafka בזמן אמת ל-`Telegram` ו-`Slack` עם כפתורי אישור/דחייה (`Mobile HITL`), תמיכה ב-`getUpdates` Long Polling ומצב `dry_run` אוטומטי ללא טוקנים | `HTTP` + `Kafka` |
+| **`notification-service`** | `8007 → 8007` | התראות Kafka בזמן אמת ל-`Telegram` ו-`Slack` עם כפתורי `Approve/Edit/Reject`, מענה קולי, מולטי-מודאל (`Voice`/`Photo`), `getUpdates` Long Polling ומצב `dry_run` | `HTTP` + `Kafka` |
+| **`mcp-server-service`** | `8008 → 8008` | שרת MCP עצמאי (`JSON-RPC 2.0`) החושף כלי Jira, שאילתות PostgreSQL לקריאה בלבד והרצת Pytest מבוקרת | `PostgreSQL` (Read-Only) + `HTTP` |
+| **`audit-service`** | `8009 → 8009` | צרכן Kafka פאסיבי על `ALL_TOPICS`, תיעוד `Immutable Audit` (`domain_events` + `agent_runs`), דוחות MongoDB Aggregation, **Time-Travel Replay** (`dry_run`/`live` + Diff) וייצוא `Eval JSONL` | `MongoDB 7` (עם `InMemoryAuditStore`) + `Kafka` |
 
-### 7 שירותי תשתית (`Docker Compose`)
+### שירותי תשתית (`Docker Compose`)
 
 | תשתית | פורט | תפקיד |
 | :--- | :--- | :--- |
 | **`postgres`** | `5432` | מסד נתונים `PostgreSQL 16` עם 3 בסיסי נתונים מבודדים: `auth_db`, `hitl_db`, `scheduler_db` |
+| **`mongodb`** | `27017` | מסד נתונים `MongoDB 7` לביקורת בלתי-משתנה (`domain_events`), תיעוד ריצות סוכנים (`agent_runs`) ודוחות Aggregation |
 | **`kafka`** | `29092` (`9092` פנימי) | `Apache Kafka 3.8 (KRaft)` להעברת אירועים אסינכרוניים בין כלל השירותים |
 | **`kafka-ui`** | `8080` | ממשק ווב לצפייה ב-Topics, הודעות, Consumer Groups ו-`ops.dlq` |
 | **`elasticsearch`** | `9200` | מנוע חיפוש טקסט מלא ואודיט בזמן אמת (`ops-specs`, `ops-events`) |
-| **`redis`** | `6379` | אחסון `Sliding Window Rate Limiting` (`api-gateway`) וזיכרון שיחה + העדפות `HITL` (`ops-agent-service`) |
-| **`prometheus`** | `9090` | איסוף מדדי `/metrics` מכל 8 המיקרוסרוויסים כל 15 שניות |
-| **`grafana`** | `3000` | דשבורדים וניטור מדדי מערכת, קצב בקשות וזמני תגובה |
+| **`redis`** | `6379` | אחסון `Sliding Window Rate Limiting` (`api-gateway`), `Semantic Cache` וזיכרון שיחה + העדפות `HITL` (`ops-agent-service`) |
+| **`tempo`** | `3200` (`4318` OTLP) | `Grafana Tempo` לאיסוף `OpenTelemetry` Distributed Traces מכל 10 המיקרוסרוויסים |
+| **`prometheus`** | `9090` | איסוף מדדי `/metrics` מכל 10 המיקרוסרוויסים כל 15 שניות + כללי התראה (`alert_rules.yml`) |
+| **`grafana`** | `3000` | דשבורדים מוזנים אוטומטית (`ops_crew_overview.json`) וניטור מדדי מערכת, עלויות ו-Traces |
 
 ---
 
@@ -258,6 +272,15 @@ flowchart TB
 | `POST` | `/api/v1/webhooks/github` | קליטת GitHub Webhook (`workflow_run` / `pull_request`), אימות `X-Hub-Signature-256` (`HMAC-SHA256`), פרסום ל-Kafka וטריאז' אוטומטי |
 | `POST` | `/api/v1/webhooks/gmail` | קליטת התראת `Google Pub/Sub Push`, אימות `X-Webhook-Token`, פענוח Base64 ופרסום ל-Kafka |
 
+### 🕰️ ביקורת בלתי-משתנה ושחזור ריצות (`Audit Service` — RBAC: `admin`, `developer`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/audit/traces` | חיפוש וסינון אירועי ביקורת וריצות סוכנים (`event_type`, `agent_name`, `status`, `limit`) בבידוד `tenant_id` |
+| `GET` | `/api/v1/audit/traces/{trace_id}` | שליפת ציר זמן מאוחד של כל אירועי Kafka וריצת הסוכן עבור `trace_id` |
+| `GET` | `/api/v1/audit/analytics/summary` | דוח **MongoDB Aggregation Pipeline**: עלויות LLM לפי סוכן, שיעורי אישור/דחייה/עריכה ב-HITL, חסימות Guardrails וזמן תגובה ממוצע |
+| `POST` | `/api/v1/audit/replay/{run_id}` | שחזור ריצת סוכן (`dry_run` או `live` עם `override_prompt` אופציונלי) והחזרת השוואת Unified Diff |
+| `POST` | `/api/v1/audit/traces/{run_id}/export-eval` | ייצוא ריצת פרודקשן לפורמט JSONL התואם לדאטאסטים ב-`evals/datasets/` |
+
 ---
 
 ## 🚀 הרצה מהירה עם Docker Compose
@@ -353,13 +376,13 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 ---
 
-## 📮 אוסף Postman (`v3` — 10 תיקיות, 42 בקשות)
+## 📮 אוסף Postman (`v3` — 11 תיקיות, 47 בקשות)
 
-הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id` ו-`job_id`):
+הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id`, `job_id`, `trace_id` ו-`run_id`):
 
 | # | תיקייה | תכולה עיקרית |
 | :---: | :--- | :--- |
-| `01` | **בדיקות תקינות (`Health Checks`)** | Aggregated Health (כל 8 השירותים), Elasticsearch Cluster Health, Prometheus `/metrics` |
+| `01` | **בדיקות תקינות (`Health Checks`)** | Aggregated Health (כל 10 השירותים), Elasticsearch Cluster Health, Prometheus `/metrics` |
 | `02` | **התחברות ואבטחה (`Auth & Google OAuth`)** | Google Login URL, Token Refresh, `/me`, Logout |
 | `03` | **צוות הסוכנים ו-MCP (`Ops Agent Crew`)** | הרצת `OpsSupervisor`, חיבור מחדש ל-MCP, `GET/DELETE` לזיכרון שיחה והעדפות HITL |
 | `04` | **שער אישורים אנושי (`HITL Gate`)** | רשימת ממתינים, הפקדת פעולות (כולל Calendar), צפייה בפרטים, Approve ו-Reject |
@@ -369,15 +392,16 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 | `08` | **התראות ואישורים מהנייד (`Notifications`)** | היסטוריית התראות, שליחת התראת בדיקה, Telegram Callback ו-Slack Interactive |
 | `09` | **וובהוקים בזמן אמת (`Webhooks`)** | סימולציית GitHub Webhook (`workflow_run` failure) ו-Gmail Pub/Sub Push (Base64) |
 | `10` | **שרת MCP עצמאי (`Custom MCP Server`)** | שליפת כלי MCP, שאילתת Jira דרך MCP וקריאת JSON-RPC 2.0 (`tools/list`) |
+| `11` | **ביקורת ושחזור ריצות (`Audit & Replay`)** | שליפת Traces, ציר זמן מלא לפי `trace_id`, דוח אנליטיקת MongoDB, שחזור ריצה (`Replay`) וייצוא `Eval JSONL` |
 
 ---
 
 ## 🧪 הרצת טסטים, Agents Evals ובדיקות איכות
 
-כל 131 הטסטים (18 קבצי טסטים) ו-30 תרחישי ה-`Agents Evals` (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
+כל 146 הטסטים (21 קבצי טסטים) ו-30 תרחישי ה-`Agents Evals` (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL, MongoDB או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי):
 
 ```bash
-# הרצת כלל 131 הטסטים (18 קבצי טסטים)
+# הרצת כלל 146 הטסטים (21 קבצי טסטים)
 uv run --with-requirements requirements.txt pytest tests/ -v
 
 # הרצת Agents Evaluation Gate (30 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness)
@@ -413,17 +437,20 @@ devworkspace-ops-crew/
 │   ├── observability.py                # X-Correlation-ID + מדדי Prometheus
 │   └── schemas.py                      # מודלי Pydantic משותפים
 ├── services/
-│   ├── api_gateway/                    # פורט 8000 — Proxy, Rate Limiting, Webhooks (GitHub/Gmail)
-│   ├── auth_service/                   # פורט 8001 — Google OAuth 2.0, JWT, Token Refresh
-│   ├── hitl_service/                   # פורט 8002 — HITL Queue + Auto-Execute + Live Write Handlers
-│   ├── rag_service/                    # פורט 8003 — ChromaDB Semantic SPEC Search
-│   ├── ops_agent_service/              # פורט 8004 — 5 Agno Agents + FastOpsAgent, Live Google API/MCP, Redis Memory
-│   ├── search_service/                 # פורט 8015->8005 — Elasticsearch + Hybrid Search (RRF)
+│   ├── api_gateway/                    # פורט 8000 — Proxy, RBAC, Rate Limiting, SSE, Webhooks (GitHub/Gmail)
+│   ├── auth_service/                   # פורט 8001 — Google OAuth 2.0, JWT (role + tenant_id), Token Refresh
+│   ├── hitl_service/                   # פורט 8002 — HITL v2 Queue + Policy Engine + Undo + Live Write Handlers
+│   ├── rag_service/                    # פורט 8003 — ChromaDB Semantic SPEC Search + SHA-256 Incremental Sync
+│   ├── ops_agent_service/              # פורט 8004 — 5 Agno Agents + FastOpsAgent, Guardrails, Cache, SSE, CI Healer
+│   ├── search_service/                 # פורט 8015->8005 — Elasticsearch + Hybrid Search (RRF + Reranker)
 │   ├── scheduler_service/              # פורט 8006 — Persistent PostgreSQL Cron + Run History
-│   └── notification_service/           # פורט 8007 — Telegram Interactive Task/Schedule Bot + Slack HITL
+│   ├── notification_service/           # פורט 8007 — Telegram Interactive/Voice/Multimodal Bot + Slack HITL
+│   ├── mcp_server_service/             # פורט 8008 — Custom MCP Server (JSON-RPC 2.0, Jira, Read-Only DB, Pytest)
+│   └── audit_service/                  # פורט 8009 — MongoDB Immutable Audit, Aggregations, Replay & Eval Export
 ├── infra/
+│   ├── k8s/                            # Kustomize base + local/prod overlays (10 services + MongoDB/Tempo/etc.)
 │   ├── postgres/init-dbs.sql           # יצירת auth_db, hitl_db, scheduler_db
-│   └── prometheus/prometheus.yml       # הגדרות Scrape ל-8 המיקרוסרוויסים
-├── postman/                            # אוסף Postman v3 (9 תיקיות, 39 בקשות — מסונכרן לענן)
-└── tests/                              # 95 טסטים יחידתיים ואינטגרטיביים
+│   └── prometheus/prometheus.yml       # הגדרות Scrape ל-10 המיקרוסרוויסים + alert_rules.yml
+├── postman/                            # אוסף Postman v3 (11 תיקיות, 47 בקשות)
+└── tests/                              # טסטים יחידתיים ואינטגרטיביים (כולל test_audit_service.py)
 ```

@@ -1,0 +1,4 @@
+$kind: collection
+name: 11 - ביקורת ושחזור ריצות (Audit & Replay)
+description: תצפיתיות, ביקורת בלתי-משתנה (MongoDB Audit), דוחות Aggregation, שחזור ריצות (Time-Travel Replay) וייצוא ל-Eval JSONL דרך audit-service.
+order: 11000
