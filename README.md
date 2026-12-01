@@ -2,7 +2,7 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent מבוזרת (9 מיקרוסרוויסים + Custom MCP Server) עם Guardrails, Context Engineering, Agents Evals, Kubernetes ובוט Telegram חי
+### מערכת Multi-Agent מבוזרת (9 מיקרוסרוויסים + Custom MCP Server) עם Guardrails, Context Engineering, Agents Evals, Kubernetes, אוואטר Simli ובוט Telegram קולי חי
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -11,9 +11,10 @@
 [![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20(3%20DBs)-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Redis 7](https://img.shields.io/badge/Redis-7%20(Memory%20%2B%20Rate%20Limit)-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
-[![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
-[![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-16%20Containers-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
-[![Tests](https://img.shields.io/badge/Tests-131%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
+[![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-16%20Pods-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
+[![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
+[![Tests](https://img.shields.io/badge/Tests-136%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Evals Gate](https://img.shields.io/badge/Agents%20Evals-30%20Scenarios%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
 
@@ -340,7 +341,15 @@ kubectl kustomize infra/k8s/overlays/prod > $null
      - שעה יומית: `/schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן`
      - מרווח זמן: `/schedule 60m בדוק מיילים דחופים ותכין טיוטות`
      - ביטוי Cron מלא: `/schedule 0 9 * * 0-4 סקור PRs פתוחים ב-GitHub`
-   - **ניהול ובקרה מהנייד:** `/jobs` (רשימת תזמונים), `/trigger <job_id>` (הפעלה מיידית), `/deletejob <job_id>` (מחיקה), `/pending` (תור HITL), `/clear` (איפוס זיכרון שיחה), ו-`/help` (מדריך מלא).
+   - **ניהול ובקרה מהנייד:** `/jobs` (רשימת תזמונים), `/trigger <job_id>` (הפעלה מיידית), `/deletejob <job_id>` (מחיקה), `/pending` (תור HITL עם כפתורי `Approve / Reject`), `/edit <action_id>` (עריכה לפני אישור), `/voice` (הפעלה/כיבוי של מענה קולי), `/avatar` (פתיחת אוואטר `Simli`), `/clear` (איפוס זיכרון שיחה), ו-`/help` (מדריך מלא).
+
+### 🎭 אוואטר Simli ומענה קולי בעברית בטלגרם
+
+- **מענה קולי אוטומטי (`sendVoice` + `edge-tts`)**: כאשר `TELEGRAM_VOICE_REPLY_ENABLED=true`, הבוט ממיר אוטומטית כל תשובת סוכן לקול עברי נוירלי (`he-IL-HilaNeural`) ושולח **הודעה קולית (`Voice Note`)** לצד הטקסט וכפתורי ה-`HITL`. ניתן להדליק או לכבות בכל עת עם `/voice on` / `/voice off`.
+- **אוואטר מדבר (`GET /avatar` + `Telegram Mini App`)**:
+  - ממשק Web אינטראקטיבי בעברית בכתובת **`http://localhost:8000/avatar`** עם מיקרופון, דיבור ואנימציית אוואטר מובנית (עובד מיד גם ללא מפתח חיצוני).
+  - חיבור ל-**Simli Live WebRTC**: הגדר `SIMLI_API_KEY` ו-`SIMLI_FACE_ID` ב-`.env` (מוחלף בצד השרת ב-`POST /api/v1/avatar/simli/token` מבלי לחשוף מפתח לדפדפן).
+  - לפתיחה כ-**Telegram Mini App** ישירות מתוך `/avatar`: הפעל מנהרת HTTPS (למשל `cloudflared tunnel --url http://localhost:8000`) והגדר `SIMLI_MINI_APP_URL=https://<your-url>/avatar`.
 
 ---
 

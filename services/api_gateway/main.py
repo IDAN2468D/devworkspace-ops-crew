@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
+from services.api_gateway.simli_avatar import create_simli_avatar_router
 from services.api_gateway.sse_proxy import proxy_sse_stream
 from services.api_gateway.webhooks import create_webhooks_router
 from shared.auth_utils import DEFAULT_TENANT_ID, decode_jwt_token
@@ -50,6 +51,9 @@ class GatewaySettings(BaseSettings):
     rate_limit_window_seconds: int = 60
     redis_enabled: bool = False
     redis_url: str = "redis://redis:6379/0"
+
+    simli_api_key: str = ""
+    simli_face_id: str = "tmp9i8bbq7c"
 
 
 @lru_cache
@@ -105,6 +109,7 @@ app.add_middleware(NormalizePathMiddleware)
 register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 init_tracing(app, settings.service_name)
+app.include_router(create_simli_avatar_router(settings))
 
 ROUTE_MAP: list[tuple[str, str]] = [
     ("/api/v1/auth", settings.auth_service_url),
@@ -120,6 +125,9 @@ ROUTE_MAP: list[tuple[str, str]] = [
 
 PUBLIC_PREFIXES = (
     "/health",
+    "/avatar",
+    "/api/v1/avatar/simli/token",
+    "/api/v1/avatar/tts",
     "/api/v1/auth/google/login",
     "/api/v1/auth/google/callback",
     "/api/v1/auth/logout",

@@ -19,7 +19,10 @@ class NotificationSettings(BaseSettings):
     telegram_chat_id: str = ""
     telegram_webhook_secret: str = ""
     telegram_polling_enabled: bool = True
-    telegram_auto_execute: bool = True
+    telegram_auto_execute: bool = False
+    telegram_voice_reply_enabled: bool = True
+    telegram_voice_name: str = "he-IL-HilaNeural"
+    simli_mini_app_url: str = ""
 
     slack_webhook_url: str = ""
     slack_signing_secret: str = ""
