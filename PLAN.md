@@ -56,3 +56,31 @@ cmd /c docker compose config -q
 - [x] אימות שכל קובץ Python חדש תחת `services/`, `shared/` ו-`evals/` עומד בתקרת 200 השורות.
 - [x] אימות מניפסטים מעודכנים של `infra/k8s/` (`kustomize build` / `kubeconform`).
 - [x] עדכון `README.md`, `STATE.md` ו-Postman Collection לגרסת שלב 5.
+
+---
+
+# PLAN — תוכנית ביצוע מדורגת: `audit-service` + MongoDB (שלב 6)
+
+ענף עבודה מומלץ: `feat/phase6-mongo-audit-replay`
+
+## שלב 6.1: סכמות משותפות ותשתית MongoDB (יום 1)
+- [x] הוספת מודלי Pydantic (`AuditEventRecord`, `AgentRunTrace`, `AuditAnalyticsSummary`, `ReplayRequest`, `ReplayResult`) ב-`shared/schemas.py`.
+- [x] הוספת שירות `mongodb:7` (פורט `27017`, Volume מתמיד ו-Healthcheck) ו-`audit-service` (פורט `8009`) ל-`docker-compose.yml`.
+- [x] עדכון `.env.example` עם `MONGO_URI`, `MONGO_DB_NAME` ו-`AUDIT_SERVICE_URL`.
+
+## שלב 6.2: הקמת מיקרוסרוויס `audit-service` (ימים 2–3)
+- [x] יצירת `services/audit_service/Dockerfile`, `requirements.txt` ו-`config.py` (עד 200 שורות).
+- [x] יצירת `services/audit_service/mongo_store.py` (עד 200 שורות) — מימוש `AuditMongoStore` (Motor + אינדקסים + Aggregation Pipelines) ו-`InMemoryAuditStore` (Fallback לטסטים).
+- [x] יצירת `services/audit_service/replay.py` (עד 200 שורות) — לוגיקת Time-Travel Replay (`dry_run` ו-`live`), חישוב Diff, והמרה ל-Eval JSONL.
+- [x] יצירת `services/audit_service/main.py` (עד 200 שורות) — צרכן Kafka פאסיבי על `ALL_TOPICS`, חשיפת כל ה-Endpoints, וחיבור `shared/observability.py`, `shared/errors.py` ו-`shared/tracing.py`.
+
+## שלב 6.3: חיבור ל-API Gateway, RBAC ו-Observability (יום 4)
+- [x] עדכון `services/api_gateway/main.py` לניתוב `/api/v1/audit/*` אל `audit-service` עם אכיפת `RBAC` (`admin` ו-`developer` בלבד) והזרקת `tenant_id` מה-JWT.
+- [x] הוספת `audit-service:8009` ל-`infra/prometheus/prometheus.yml` ולבדיקת ה-Aggregated Health ב-`api-gateway`.
+- [x] יצירת מניפסטים של Kubernetes: `infra/k8s/base/infra/mongodb.yaml` ו-`infra/k8s/base/services/audit-service.yaml`, ועדכון `infra/k8s/base/kustomization.yaml` ו-`configmap.yaml`.
+
+## שלב 6.4: בדיקות אוטומטיות, Postman ואימות מלא (יום 5)
+- [x] כתיבת `tests/test_audit_service.py` המכסה קליטת אירועי Kafka, בידוד `tenant_id`, אכיפת RBAC (`viewer -> 403`), דוח Aggregation, Replay (`dry_run` + `live`) וייצוא Eval JSONL.
+- [x] הוספת תיקייה `11 - ביקורת ושחזור ריצות (Audit & Replay)` לאוסף ה-Postman.
+- [x] אימות תקרת 200 שורות לכל הקבצים החדשים תחת `services/audit_service/`.
+- [x] הרצת חבילת האימות המחייבת (`AGENTS.md`) ועדכון `STATE.md` ו-`README.md`.

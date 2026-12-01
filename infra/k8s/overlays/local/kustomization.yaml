@@ -32,6 +32,9 @@ images:
   - name: ghcr.io/idan2468d/devworkspace-mcp_server_service
     newName: devworkspace-mcp_server_service
     newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-audit_service
+    newName: devworkspace-audit_service
+    newTag: local
 
 patches:
   - path: patch-local.yaml

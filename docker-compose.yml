@@ -1,6 +1,6 @@
 services:
   # ============================================================
-  # Infrastructure: PostgreSQL, Apache Kafka (KRaft), Kafka UI, Elasticsearch
+  # Infrastructure: PostgreSQL, MongoDB, Apache Kafka (KRaft), Kafka UI, Elasticsearch
   # ============================================================
   postgres:
     image: postgres:16-alpine
@@ -17,6 +17,19 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ops_user -d postgres"]
       interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    container_name: devworkspace-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
       timeout: 5s
       retries: 10
 
@@ -327,6 +340,31 @@ services:
       scheduler-service:
         condition: service_started
 
+  audit-service:
+    build:
+      context: .
+      dockerfile: services/audit_service/Dockerfile
+    container_name: devworkspace-audit-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongodb:27017}
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-devworkspace_audit}
+      MONGO_ENABLED: ${MONGO_ENABLED:-true}
+      OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8009:8009"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      ops-agent-service:
+        condition: service_started
+
   api-gateway:
     build:
       context: .
@@ -344,6 +382,7 @@ services:
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
       NOTIFICATION_SERVICE_URL: http://notification-service:8007
       MCP_SERVER_SERVICE_URL: http://mcp-server-service:8008
+      AUDIT_SERVICE_URL: http://audit-service:8009
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_ENABLED: "true"
@@ -359,9 +398,11 @@ services:
       - scheduler-service
       - notification-service
       - mcp-server-service
+      - audit-service
       - redis
 
 volumes:
   postgres_data:
+  mongo_data:
   chroma_data:
   es_data:

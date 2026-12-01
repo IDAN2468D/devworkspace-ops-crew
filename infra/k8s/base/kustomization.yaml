@@ -7,6 +7,7 @@ resources:
   - namespace.yaml
   - configmap.yaml
   - infra/postgres.yaml
+  - infra/mongodb.yaml
   - infra/redis.yaml
   - infra/kafka.yaml
   - infra/elasticsearch.yaml
@@ -22,4 +23,5 @@ resources:
   - services/scheduler-service.yaml
   - services/notification-service.yaml
   - services/mcp-server-service.yaml
+  - services/audit-service.yaml
   - ingress.yaml

@@ -46,6 +46,10 @@ jobs:
               "services/mcp_server_service/server.py",
               "services/mcp_server_service/tools_ops.py",
               "services/mcp_server_service/tools_dev.py",
+              "services/audit_service/config.py",
+              "services/audit_service/mongo_store.py",
+              "services/audit_service/replay.py",
+              "services/audit_service/main.py",
               "evals/runner.py",
               "evals/scorers.py",
               "evals/report.py",
@@ -69,6 +73,7 @@ jobs:
           USE_REAL_MCP: "false"
           KAFKA_ENABLED: "false"
           ELASTICSEARCH_ENABLED: "false"
+          MONGO_ENABLED: "false"
           GOOGLE_API_KEY: "test-placeholder-key"
         run: pytest -v
 
@@ -77,4 +82,5 @@ jobs:
           USE_REAL_MCP: "false"
           KAFKA_ENABLED: "false"
           ELASTICSEARCH_ENABLED: "false"
+          MONGO_ENABLED: "false"
         run: python -m evals.runner --mode deterministic --strict

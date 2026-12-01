@@ -1,0 +1,22 @@
+$kind: http-request
+description: שולף רשימת אירועי ביקורת וריצות סוכנים מסוננים לפי tenant_id מתוך audit-service (MongoDB / In-Memory) ושומר trace_id ו-run_id בסביבה.
+url: "{{gateway_url}}/api/v1/audit/traces?limit=20"
+method: GET
+queryParams:
+  limit: "20"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('רשימת אירועי הביקורת הוחזרה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.be.an('object');
+          if (Array.isArray(data.agent_runs) && data.agent_runs.length > 0) {
+              if (data.agent_runs[0].trace_id) pm.environment.set('trace_id', data.agent_runs[0].trace_id);
+              if (data.agent_runs[0].run_id) pm.environment.set('run_id', data.agent_runs[0].run_id);
+          } else if (Array.isArray(data.events) && data.events.length > 0 && data.events[0].trace_id) {
+              pm.environment.set('trace_id', data.events[0].trace_id);
+          }
+      });
+    language: text/javascript
+order: 1000

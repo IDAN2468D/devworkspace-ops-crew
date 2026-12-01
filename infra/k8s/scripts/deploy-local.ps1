@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Build all 9 microservice Docker images locally and deploy devworkspace-ops-crew to local Kubernetes (Docker Desktop / kind / minikube).
+    Build all 10 microservice Docker images locally and deploy devworkspace-ops-crew to local Kubernetes (Docker Desktop / kind / minikube).
 #>
 param(
     [switch]$SkipBuild,
@@ -27,7 +27,8 @@ $Services = @(
     "search_service",
     "scheduler_service",
     "notification_service",
-    "mcp_server_service"
+    "mcp_server_service",
+    "audit_service"
 )
 
 Write-Host "==> Verifying Kubernetes cluster connectivity..." -ForegroundColor Cyan
@@ -49,7 +50,7 @@ Write-Host "  Active context: $currentContext" -ForegroundColor Gray
 Invoke-Checked { kubectl cluster-info | Out-Null } "Unable to connect to Kubernetes cluster '$currentContext'."
 
 if (-not $SkipBuild) {
-    Write-Host "==> Building 9 microservice images with :local tag..." -ForegroundColor Cyan
+    Write-Host "==> Building 10 microservice images with :local tag..." -ForegroundColor Cyan
     foreach ($svc in $Services) {
         $tag = "devworkspace-${svc}:local"
         Write-Host "  Building $tag ..." -ForegroundColor Gray
@@ -70,7 +71,7 @@ if (Test-Path $EnvFile) {
         foreach ($rawLine in Get-Content $EnvFile) {
             $trimmed = $rawLine.Trim()
             if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
-            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH)=") { continue }
+            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH|AUDIT_SERVICE_URL|KAFKA_ENABLED|KAFKA_BOOTSTRAP_SERVERS|ELASTICSEARCH_ENABLED|ELASTICSEARCH_URL)=") { continue }
             if ($trimmed -match "^POSTGRES_USER=") { $hasPgUser = $true }
             if ($trimmed -match "^POSTGRES_PASSWORD=") { $hasPgPass = $true }
             $lines.Add($trimmed)

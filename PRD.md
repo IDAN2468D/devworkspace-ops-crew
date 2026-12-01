@@ -39,3 +39,39 @@
 - בניית ממשק Web מלא (Frontend React/Next.js) — ניתן יהיה להוסיף Ops Control Plane עתידי בשלב 6 מעל ה-`SSE` וה-API הקיים.
 - החלפת תשתית `PostgreSQL` / `Kafka` / `Elasticsearch` / `ChromaDB` הקיימת.
 - תוספת פיצ'רים לתיקיית `app/` המונוליתית המורשת.
+
+---
+
+# PRD — שלב 6: Audit & Time-Travel Replay (`audit-service` + MongoDB)
+
+## מטרת העדכון (Phase 6)
+
+לאחר השלמת שלב 5 (9 מיקרוסרוויסים, Kafka, HITL v2, Guardrails, RAG v2, OTel ו-Multi-Tenant RBAC), מטרת שלב 6 היא להוסיף למערכת `DevWorkspace Ops Crew` שכבת **Audit בלתי-משתנה (Immutable Black Box)** ושחזור ריצות (**Time-Travel Replay**) המבוססת על **MongoDB 7** ומיקרוסרוויס #10 (`audit-service`).
+
+השירות פותר שני צרכים מרכזיים:
+1. **תצפיתיות וביקורת מלאה (Full Agent Lineage):** שמירת כל מסלול הריצה של סוכן ה-AI במסמך דוקומנטרי אחד (קלט מסונן, החלטות Guardrails, הקשר מ-`ContextManager`, קריאות כלים, החלטות ועריכות HITL, עלות וסטטוס) ללא הוספת השהיה למסלול הקריטי.
+2. **שחזור ריצות וזיהוי רגרסיות (Time-Travel Replay & Analytics):** הרצה חוזרת של ריצת עבר במצב `dry_run` או חי מול פרומפט/מודל עדכני, והפקת דוחות אנליטיים מבוססי MongoDB Aggregation Pipelines.
+
+## קהל יעד ומשתמשים (Phase 6)
+
+- **מנהל מערכת / צוות אבטחה (`admin`):** צופה בתיעוד מלא של כל אירועי המערכת לפי `tenant_id`, מנתח דוחות עלויות, שגיאות ושיעורי אישור/דחייה ב-HITL, ומבצע Replay לתחקור תקלות.
+- **מפתח AI / Backend (`developer`):** משחזר ריצות סוכנים שנכשלו או הפיקו פלט לא מדויק במצב `dry_run` כדי לבדוק שיפורי פרומפט/מודל, ומייצא מקרי קצה ישירות אל `evals/datasets/`.
+
+## דרישות פונקציונליות (Functional Requirements — Phase 6)
+
+| מזהה | מודול / יכולת | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-21.1** | **Immutable Kafka Audit Consumer** | מיקרוסרוויס `audit-service` (פורט `8009`) המאזין כצרכן פאסיבי לכלל ה-Topics ב-Kafka (`ALL_TOPICS` מתוך `shared/events.py`) ושומר כל אירוע ב-`MongoDB` תחת אוסף `domain_events` עם `trace_id`, `tenant_id` ו-`timestamp`. | P0 |
+| **FR-21.2** | **Agent Run Lineage Store** | איחוד ושמירת תיעוד ריצות סוכנים באוסף `agent_runs` (פרומפט מסונן, `session_id`, כלים שנבחרו, החלטות Guardrails, פעולות HITL שנוצרו/נערכו, עלות `$` וסטטוס סופי). | P0 |
+| **FR-21.3** | **Trace Query & Filtering API** | חשיפת `GET /api/v1/audit/traces` ו-`GET /api/v1/audit/traces/{trace_id}` דרך `api-gateway` לסינון לפי `tenant_id`, `event_type`, `agent_name`, סטטוס וטווח תאריכים (עם אכיפת RBAC ובידוד `tenant_id`). | P0 |
+| **FR-21.4** | **MongoDB Aggregation Analytics** | חשיפת `GET /api/v1/audit/analytics/summary` המריץ MongoDB Aggregation Pipelines (`$match`, `$group`, `$sort`) ומחזיר: עלות LLM לפי סוכן, אחוז אישור/דחייה/עריכה ב-HITL, כמות חסימות Guardrails וזמן תגובה ממוצע. | P1 |
+| **FR-21.5** | **Time-Travel Replay** | חשיפת `POST /api/v1/audit/replay/{run_id}` השולף את ה-Snapshot ההיסטורי של הריצה ומריץ אותו מחדש מול `ops-agent-service` במצב `dry_run` (ברירת מחדל) או חי, ומחזיר השוואת Diff בין הפלט המקורי לפלט החדש. | P1 |
+| **FR-21.6** | **Eval Dataset Export** | חשיפת `POST /api/v1/audit/traces/{run_id}/export-eval` הממיר ריצת פרודקשן לאובייקט JSONL התואם לפורמט `evals/datasets/` לצורך מניעת רגרסיות עתידיות. | P2 |
+
+## דרישות לא-פונקציונליות ויעדי הצלחה (Phase 6 NFRs & KPIs)
+
+- **תקרת מודולריות (`AGENTS.md`):** כל קובץ Python חדש תחת `services/audit_service/` חייב להישאר **עד 200 שורות קוד**, ללא שום שינוי בתיקיית `app/` המורשת וללא שבירת הטסטים הקיימים.
+- **אפס השהיה במסלול הקריטי (Zero Critical-Path Latency):** כתיבת ה-Audit מתבצעת אסינכרונית דרך Kafka בלבד (`ops-agent-service` ו-`hitl-service` אינם ממתינים ל-MongoDB).
+- **עקביות ביקורת (Audit Completeness):** 100% מאירועי `ALL_TOPICS` נשמרים ב-MongoDB תוך פחות מ-`2s` עם אינדקסים על `(tenant_id, timestamp)` ו-`trace_id`.
+- **תמיכה בבדיקות ללא תשתית (In-Memory Fallback):** ל-`mongo_store.py` קיים `in-memory fallback` מלא (`InMemoryAuditStore`) כך שכל בדיקות `pytest` ירוצו מהר וללא תלות בקונטיינר MongoDB חי.
+- **אבטחה ובידוד (Multi-Tenant RBAC):** גישה ל-`/api/v1/audit/*` מותרת לתפקידי `admin` ו-`developer` בלבד (`viewer` נחסם ב-`403`), וכל שאילתה מסוננת קשיח לפי `tenant_id` מה-JWT.

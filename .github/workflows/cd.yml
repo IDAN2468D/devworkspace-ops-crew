@@ -40,6 +40,7 @@ jobs:
           - scheduler_service
           - notification_service
           - mcp_server_service
+          - audit_service
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
