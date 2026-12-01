@@ -25,6 +25,10 @@ from services.notification_service.multimodal import (
     has_photo_message,
     has_voice_message,
 )
+from services.notification_service.voice_reply import (
+    build_simli_avatar_markup,
+    send_telegram_voice_reply,
+)
 from shared.errors import register_error_handlers
 from shared.events import (
     TOPIC_HITL_ACTION_REQUESTED,
@@ -459,6 +463,8 @@ async def _register_telegram_bot_commands() -> None:
         {"command": "trigger", "description": "הפעלה מיידית של משימה מתוזמנת לפי מזהה"},
         {"command": "deletejob", "description": "מחיקת משימה מתוזמנת לפי מזהה"},
         {"command": "pending", "description": "צפייה בפעולות ממתינות בתור HITL"},
+        {"command": "avatar", "description": "פתיחת אוואטר מדבר חי (Simli Mini App)"},
+        {"command": "voice", "description": "הפעלה/כיבוי של מענה קולי אוטומטי בטלגרם"},
         {"command": "clear", "description": "ניקוי זיכרון השיחה של הצ'אט"},
     ]
     await _telegram_api_post("setMyCommands", {"commands": commands})
@@ -548,6 +554,9 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
     pending_actions = data.get("pending_actions") or []
     reply_text = f"✅ תוצאת המשימה:\n\n{supervisor_output}{_format_executed_actions_block(executed_actions)}"
     await _telegram_send_safe(chat_id, reply_text)
+
+    if settings.telegram_voice_reply_enabled and settings.telegram_bot_token:
+        await send_telegram_voice_reply(chat_id, supervisor_output, settings)
 
     if not settings.telegram_auto_execute and pending_actions:
         for act in pending_actions:
@@ -835,6 +844,33 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
 
         if cmd == "/pending":
             return await _handle_pending_command(chat_id)
+
+        if cmd == "/avatar":
+            avatar_text, avatar_kb = build_simli_avatar_markup(settings.simli_mini_app_url)
+            await _telegram_send_safe(chat_id, avatar_text, reply_markup=avatar_kb)
+            return {
+                "ok": True,
+                "source": "telegram",
+                "type": "avatar",
+                "chat_id": chat_id,
+                "has_web_app": avatar_kb is not None,
+            }
+
+        if cmd == "/voice":
+            if args.lower() in ("on", "true", "1"):
+                settings.telegram_voice_reply_enabled = True
+            elif args.lower() in ("off", "false", "0"):
+                settings.telegram_voice_reply_enabled = False
+            else:
+                settings.telegram_voice_reply_enabled = not settings.telegram_voice_reply_enabled
+            state_txt = "מופעל 🔊" if settings.telegram_voice_reply_enabled else "כבוי 🔇"
+            await _telegram_send_safe(chat_id, f"🎙️ מענה קולי אוטומטי בטלגרם כעת: **{state_txt}**")
+            return {
+                "ok": True,
+                "source": "telegram",
+                "type": "voice_toggle",
+                "voice_enabled": settings.telegram_voice_reply_enabled,
+            }
 
         if cmd == "/edit":
             target_id, _, edit_body = args.partition(" ")
