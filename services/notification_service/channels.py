@@ -9,6 +9,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from services.notification_service.config import NotificationSettings
+from services.notification_service.telegram_ui import markdown_to_telegram_html
 
 logger = logging.getLogger(__name__)
 
@@ -31,17 +32,18 @@ def build_telegram_payload(
     action_id: str | None = None,
     include_edit: bool = False,
 ) -> dict[str, Any]:
-    """Render a Telegram Bot API sendMessage payload with optional HITL inline keyboard."""
+    """Render a Telegram Bot API sendMessage payload with clean HTML & optional HITL inline keyboard."""
     payload: dict[str, Any] = {
         "chat_id": chat_id or "dry-run-chat",
-        "text": text,
-        "parse_mode": "Markdown",
+        "text": markdown_to_telegram_html(text) if text else "",
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
     }
     if action_id:
-        buttons = [{"text": "Approve", "callback_data": f"approve:{action_id}"}]
+        buttons = [{"text": "✅ אישור", "callback_data": f"approve:{action_id}"}]
         if include_edit:
-            buttons.append({"text": "Edit", "callback_data": f"edit:{action_id}"})
-        buttons.append({"text": "Reject", "callback_data": f"reject:{action_id}"})
+            buttons.append({"text": "✏️ עריכה", "callback_data": f"edit:{action_id}"})
+        buttons.append({"text": "❌ דחייה", "callback_data": f"reject:{action_id}"})
         payload["reply_markup"] = {"inline_keyboard": [buttons]}
     return payload
 

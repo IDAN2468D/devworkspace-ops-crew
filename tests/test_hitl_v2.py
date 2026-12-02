@@ -188,3 +188,41 @@ def test_tenant_isolation_and_legacy_db_migration(tmp_path: Path, hitl_client):
     cols = {c["name"] for c in hitl_db.inspect(legacy_engine).get_columns("pending_actions")}
     assert {"tenant_id", "risk_level", "idempotency_key", "expires_at", "undone_at"}.issubset(cols)
     legacy_engine.dispose()
+
+
+def test_github_pr_review_falls_back_to_comment_on_422(monkeypatch: pytest.MonkeyPatch):
+    import httpx
+
+    from services.hitl_service import handlers as hitl_handlers
+
+    calls: list[dict] = []
+
+    def fake_post(url: str, headers: dict, json: dict, timeout: float) -> httpx.Response:
+        calls.append({"url": url, "json": json})
+        if json["event"] == "APPROVE":
+            return httpx.Response(
+                422,
+                json={"message": "Unprocessable Entity", "errors": ["Can not approve your own pull request"]},
+                request=httpx.Request("POST", url),
+            )
+        return httpx.Response(
+            200,
+            json={"id": 777, "html_url": "https://github.com/org/repo/pull/1#pullrequestreview-777"},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(hitl_handlers.settings, "use_real_mcp", True)
+    monkeypatch.setattr(hitl_handlers.settings, "github_personal_access_token", "ghp_test")
+    monkeypatch.setattr(hitl_handlers.httpx, "post", fake_post)
+
+    result = hitl_handlers._execute_github_pr_review(
+        {"repo": "org/repo", "pr_number": 1, "event": "APPROVE", "body": "LGTM!"}
+    )
+    assert len(calls) == 2
+    assert calls[0]["json"]["event"] == "APPROVE"
+    assert calls[1]["json"]["event"] == "COMMENT"
+    assert result["mode"] == "live"
+    assert result["event"] == "COMMENT"
+    assert result["requested_event"] == "APPROVE"
+    assert result["fallback_event"] == "COMMENT"
+    assert result["review_id"] == 777

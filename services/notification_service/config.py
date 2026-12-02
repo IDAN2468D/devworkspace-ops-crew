@@ -24,6 +24,11 @@ class NotificationSettings(BaseSettings):
     telegram_voice_name: str = "he-IL-HilaNeural"
     simli_mini_app_url: str = ""
 
+    use_real_mcp: bool = False
+    google_user_token_path: str = "./secrets/google_user_token.json"
+    telegram_email_notifications_enabled: bool = True
+    telegram_notification_email: str = ""
+
     slack_webhook_url: str = ""
     slack_signing_secret: str = ""
 
