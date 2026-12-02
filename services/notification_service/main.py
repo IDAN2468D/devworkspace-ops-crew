@@ -18,6 +18,7 @@ from services.notification_service.channels import (
     build_telegram_payload,
 )
 from services.notification_service.config import get_notification_settings
+from services.notification_service.drive_pdf import upload_approved_action_pdf
 from services.notification_service.email_channel import send_telegram_action_email
 from services.notification_service.multimodal import (
     handle_photo_message,
@@ -907,6 +908,43 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
     return await _run_telegram_ops_task(chat_id, text)
 
 
+async def _notify_decision_artifacts(
+    *,
+    action_id: str,
+    approve: bool,
+    hitl_response: dict[str, Any],
+    source_label: str = "בטלגרם",
+) -> dict[str, Any] | None:
+    """Upload RTL PDF to Drive (on approve) and email the decision summary."""
+    pdf_result: dict[str, Any] | None = None
+    if approve:
+        pdf_result = await upload_approved_action_pdf(
+            settings=settings,
+            action_id=action_id,
+            hitl_response=hitl_response,
+        )
+    pdf_url = str((pdf_result or {}).get("url") or "")
+    decision_label = "אושרה ובוצעה" if approve else "נדחתה"
+    email_body = (
+        f"פעולה: {action_id}\n"
+        f"החלטה: {decision_label}\n"
+        f"סוג: {hitl_response.get('action_type', 'action')}\n"
+        f"תקציר: {hitl_response.get('summary', '')}\n"
+        f"סטטוס: {hitl_response.get('status', '')}"
+    )
+    if pdf_url:
+        email_body += f"\nקישור PDF בדרייב: {pdf_url}"
+    await send_telegram_action_email(
+        settings=settings,
+        dispatcher=dispatcher,
+        event_type="telegram.hitl.decided",
+        subject=f"DevWorkspace Ops — פעולה {action_id} {decision_label} {source_label}",
+        body=email_body,
+        action_id=action_id,
+    )
+    return pdf_result
+
+
 async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> dict[str, Any]:
     """Process a Telegram inline-button callback_query, decide in HITL, and confirm in chat."""
     callback_query_id = str(callback_query.get("id") or "")
@@ -937,11 +975,20 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
             approve=approve,
             note="Decided via Telegram",
         )
+        pdf_result = await _notify_decision_artifacts(
+            action_id=action_id,
+            approve=approve,
+            hitl_response=hitl_response,
+            source_label="בטלגרם",
+        )
+        pdf_url = str((pdf_result or {}).get("url") or "")
         ack_text = (
             f"✅ Action {action_id} approved and executed"
             if approve
             else f"❌ Action {action_id} rejected"
         )
+        if pdf_url:
+            ack_text += f"\n📄 PDF בדרייב: {pdf_url}"
         result: dict[str, Any] = {
             "ok": True,
             "source": "telegram",
@@ -949,21 +996,8 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
             "approved": approve,
             "hitl_response": hitl_response,
         }
-        decision_label = "אושרה ובוצעה" if approve else "נדחתה"
-        await send_telegram_action_email(
-            settings=settings,
-            dispatcher=dispatcher,
-            event_type="telegram.hitl.decided",
-            subject=f"DevWorkspace Ops — פעולה {action_id} {decision_label} בטלגרם",
-            body=(
-                f"פעולה: {action_id}\n"
-                f"החלטה: {decision_label}\n"
-                f"סוג: {hitl_response.get('action_type', 'action')}\n"
-                f"תקציר: {hitl_response.get('summary', '')}\n"
-                f"סטטוס: {hitl_response.get('status', '')}"
-            ),
-            action_id=action_id,
-        )
+        if pdf_result:
+            result["drive_pdf"] = pdf_result
     except HTTPException as exc:
         ack_text = f"⚠️ Action {action_id}: {exc.detail}"
         result = {
@@ -1142,13 +1176,22 @@ async def telegram_callback(
             approve=approve,
             note="Decided via Telegram",
         )
-        return {
+        pdf_result = await _notify_decision_artifacts(
+            action_id=action_id,
+            approve=approve,
+            hitl_response=hitl_response,
+            source_label="בטלגרם",
+        )
+        resp_body: dict[str, Any] = {
             "ok": True,
             "source": "telegram",
             "action_id": action_id,
             "approved": approve,
             "hitl_response": hitl_response,
         }
+        if pdf_result:
+            resp_body["drive_pdf"] = pdf_result
+        return resp_body
 
     message = update.get("message")
     if isinstance(message, dict):
@@ -1195,10 +1238,19 @@ async def slack_interactive(req: SlackInteractiveRequest) -> dict[str, Any]:
         approve=approve,
         note=note,
     )
-    return {
+    pdf_result = await _notify_decision_artifacts(
+        action_id=action_id,
+        approve=approve,
+        hitl_response=hitl_response,
+        source_label="ב-Slack",
+    )
+    resp_body: dict[str, Any] = {
         "ok": True,
         "source": "slack",
         "action_id": action_id,
         "approved": approve,
         "hitl_response": hitl_response,
     }
+    if pdf_result:
+        resp_body["drive_pdf"] = pdf_result
+    return resp_body
