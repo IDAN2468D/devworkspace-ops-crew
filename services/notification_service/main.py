@@ -1,6 +1,5 @@
 import asyncio
 import hmac
-import html
 import json
 import logging
 import re
@@ -19,11 +18,20 @@ from services.notification_service.channels import (
     build_telegram_payload,
 )
 from services.notification_service.config import get_notification_settings
+from services.notification_service.email_channel import send_telegram_action_email
 from services.notification_service.multimodal import (
     handle_photo_message,
     handle_voice_message,
     has_photo_message,
     has_voice_message,
+)
+from services.notification_service.telegram_ui import (
+    format_help_card,
+    format_hitl_card,
+    format_jobs_list_card,
+    format_scheduler_card,
+    format_task_result_card,
+    markdown_to_telegram_html,
 )
 from services.notification_service.voice_reply import (
     build_simli_avatar_markup,
@@ -313,13 +321,7 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
         agent_name = str(payload.get("agent_name") or "UnknownAgent")
         action_type = str(payload.get("action_type") or "action")
         summary = str(payload.get("summary") or "Pending approval required")
-        text = (
-            f"*HITL Approval Requested*\n"
-            f"• Action ID: `{action_id}`\n"
-            f"• Agent: `{agent_name}`\n"
-            f"• Type: `{action_type}`\n"
-            f"• Summary: {summary}"
-        )
+        text = format_hitl_card(action_id, agent_name, action_type, summary)
         await dispatcher.dispatch(
             text=text,
             event_type=event.event_type,
@@ -335,9 +337,10 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
         summary = str(payload.get("summary") or "Ops run finished")
         pending_count = payload.get("pending_actions_count", 0)
         text = (
-            f"*Ops Crew Run Completed*\n"
-            f"• Pending HITL actions: `{pending_count}`\n"
-            f"• Summary: {summary[:280]}"
+            "🤖 **הרצת צוות הסוכנים הושלמה**\n"
+            "───────────────\n"
+            f"🛡️ **ממתינות לאישור:** `{pending_count}`\n\n"
+            f"> {summary[:280]}"
         )
         await dispatcher.dispatch(
             text=text,
@@ -352,17 +355,8 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
         status = str(payload.get("status") or "unknown")
         job_type = str(payload.get("job_type") or "job")
         result_obj = payload.get("result")
-        extra_summary = ""
-        if isinstance(result_obj, dict) and result_obj.get("supervisor_output"):
-            out_snippet = str(result_obj["supervisor_output"])[:500]
-            extra_summary = f"\n• Output:\n{out_snippet}"
-        text = (
-            f"*Scheduled Job Executed*\n"
-            f"• Job: `{name}` (`{job_id}`)\n"
-            f"• Type: `{job_type}`\n"
-            f"• Status: `{status}`"
-            f"{extra_summary}"
-        )
+        out_snippet = str(result_obj.get("supervisor_output") or "") if isinstance(result_obj, dict) else ""
+        text = format_scheduler_card(name, job_id, job_type, status, out_snippet)
         await dispatcher.dispatch(
             text=text,
             event_type=event.event_type,
@@ -405,11 +399,8 @@ _CODE_MD_RE = re.compile(r"`([^`\n]+)`")
 
 
 def _markdown_to_telegram_html(text: str) -> str:
-    """Escape HTML and convert Markdown **bold** and `code` into valid Telegram HTML."""
-    escaped = html.escape(text, quote=False)
-    escaped = _BOLD_MD_RE.sub(r"<b>\1</b>", escaped)
-    escaped = _CODE_MD_RE.sub(r"<code>\1</code>", escaped)
-    return escaped
+    """Convert Markdown (headings, bold, code, links, lists, blockquotes) into valid Telegram HTML."""
+    return markdown_to_telegram_html(text)
 
 
 async def _telegram_api_post(method: str, payload: dict[str, Any]) -> bool:
@@ -442,6 +433,7 @@ async def _telegram_send_safe(
             "chat_id": chat_id,
             "text": html_chunk,
             "parse_mode": "HTML",
+            "disable_web_page_preview": True,
         }
         if reply_markup is not None and idx == len(chunks) - 1:
             msg_payload["reply_markup"] = reply_markup
@@ -465,6 +457,7 @@ async def _register_telegram_bot_commands() -> None:
         {"command": "pending", "description": "צפייה בפעולות ממתינות בתור HITL"},
         {"command": "avatar", "description": "פתיחת אוואטר מדבר חי (Simli Mini App)"},
         {"command": "voice", "description": "הפעלה/כיבוי של מענה קולי אוטומטי בטלגרם"},
+        {"command": "email", "description": "הפעלה/כיבוי של התראות מייל אוטומטיות על פעולות"},
         {"command": "clear", "description": "ניקוי זיכרון השיחה של הצ'אט"},
     ]
     await _telegram_api_post("setMyCommands", {"commands": commands})
@@ -478,27 +471,7 @@ def _is_authorized_telegram_chat(chat_id: str) -> bool:
 
 
 def _build_help_text() -> str:
-    mode_label = "אוטומטי מלא (Auto-Execute)" if settings.telegram_auto_execute else "אישור בלחיצה (HITL)"
-    return (
-        "🤖 DevWorkspace Ops Crew — בוט משימות חכם\n"
-        f"מצב ביצוע פעולות כתיבה: {mode_label}\n\n"
-        "אפשר פשוט לשלוח כל בקשה בשפה חופשית והסוכנים יבצעו אותה מיד! לדוגמה:\n"
-        "• \"מה יש לי היום ביומן?\"\n"
-        "• \"תבדוק מיילים דחופים ותכין טיוטת תשובה\"\n"
-        "• \"תקבע לי פגישה מחר ב-10:00 עד 10:30 בשם סנכרון צוות\"\n"
-        "• \"תסקור את PR #5 ותפרסם Review\"\n\n"
-        "פקודות זמינות:\n"
-        "• /task <משימה> — הרצה מיידית של משימה\n"
-        "• /schedule <זמן> <משימה> — יצירת משימה מתוזמנת קבועה:\n"
-        "   - שעה יומית: /schedule 08:30 הכן לי בריף בוקר\n"
-        "   - מרווח זמן: /schedule 60m בדוק מיילים דחופים\n"
-        "   - Cron מלא: /schedule 0 9 * * 0-4 סקור PRs פתוחים\n"
-        "• /jobs — צפייה בכל המשימות המתוזמנות\n"
-        "• /trigger <job_id> — הרצה מיידית של משימה מתוזמנת\n"
-        "• /deletejob <job_id> — מחיקת משימה מתוזמנת\n"
-        "• /pending — צפייה בפעולות ממתינות לאישור\n"
-        "• /clear — איפוס זיכרון השיחה מול הסוכנים"
-    )
+    return format_help_card(settings.telegram_auto_execute)
 
 
 def _format_executed_actions_block(executed_actions: list[dict[str, Any]]) -> str:
@@ -552,29 +525,46 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
     supervisor_output = str(data.get("supervisor_output") or "המשימה הושלמה.")
     executed_actions = data.get("executed_actions") or []
     pending_actions = data.get("pending_actions") or []
-    reply_text = f"✅ תוצאת המשימה:\n\n{supervisor_output}{_format_executed_actions_block(executed_actions)}"
+    reply_text = format_task_result_card(supervisor_output, _format_executed_actions_block(executed_actions))
     await _telegram_send_safe(chat_id, reply_text)
 
     if settings.telegram_voice_reply_enabled and settings.telegram_bot_token:
         await send_telegram_voice_reply(chat_id, supervisor_output, settings)
 
-    if not settings.telegram_auto_execute and pending_actions:
+    if pending_actions:
         for act in pending_actions:
             action_id = str(act.get("action_id") or "").strip()
             if not action_id or action_id in _notified_hitl_action_ids:
                 continue
             _notified_hitl_action_ids.add(action_id)
-            card_text = (
-                "🛡️ **פעולה ממתינה לאישור (HITL)**\n"
-                f"• מזהה: `{action_id}`\n"
-                f"• סוכן: `{act.get('agent_name') or 'OpsAgent'}`\n"
-                f"• סוג: `{act.get('action_type') or 'action'}`\n"
-                f"• תקציר: {act.get('summary') or ''}"
+            card_text = format_hitl_card(
+                action_id=action_id,
+                agent_name=str(act.get("agent_name") or "OpsAgent"),
+                action_type=str(act.get("action_type") or "action"),
+                summary=str(act.get("summary") or ""),
             )
-            kb = build_telegram_payload(chat_id=chat_id, text=card_text, action_id=action_id).get(
+            kb = build_telegram_payload(chat_id=chat_id, text=card_text, action_id=action_id, include_edit=True).get(
                 "reply_markup"
             )
             await _telegram_send_safe(chat_id, card_text, reply_markup=kb)
+
+    email_body = (
+        f"בקשה מהטלגרם: {prompt}\n\n"
+        f"{reply_text}"
+    )
+    if pending_actions:
+        pending_lines = [
+            f"• [{a.get('action_type') or 'action'}] {a.get('summary') or ''} (ID: {a.get('action_id') or ''})"
+            for a in pending_actions
+        ]
+        email_body += "\n\n🛡️ פעולות הממתינות לאישור (HITL):\n" + "\n".join(pending_lines)
+    await send_telegram_action_email(
+        settings=settings,
+        dispatcher=dispatcher,
+        event_type="telegram.task.completed",
+        subject=f"DevWorkspace Ops — סיכום פעולה מהטלגרם: {prompt[:60]}",
+        body=email_body,
+    )
 
     return {
         "ok": True,
@@ -634,6 +624,13 @@ async def _handle_schedule_command(chat_id: str, args: str) -> dict[str, Any]:
         f"למחיקה שלח: /deletejob {job_id}"
     )
     await _telegram_send_safe(chat_id, msg)
+    await send_telegram_action_email(
+        settings=settings,
+        dispatcher=dispatcher,
+        event_type="telegram.schedule.created",
+        subject=f"DevWorkspace Ops — נוצרה משימה מתוזמנת ({job_id})",
+        body=msg,
+    )
     return {"ok": True, "source": "telegram", "type": "schedule", "job_id": job_id, "job": created}
 
 
@@ -652,15 +649,7 @@ async def _handle_jobs_command(chat_id: str) -> dict[str, Any]:
         await _telegram_send_safe(chat_id, "📭 אין כרגע משימות מתוזמנות פעילות.")
         return {"ok": True, "source": "telegram", "type": "jobs", "count": 0}
 
-    lines = [f"⏰ משימות מתוזמנות ({len(jobs)}):"]
-    for job in jobs:
-        jid = job.get("job_id", "")
-        name = job.get("name", jid)
-        cron = job.get("cron_expression")
-        sched = f"Cron: {cron}" if cron else f"כל {job.get('interval_minutes')} דק'"
-        status = job.get("last_status") or "טרם רץ"
-        lines.append(f"• {jid} — {name}\n  תזמון: {sched} | סטטוס אחרון: {status}")
-    await _telegram_send_safe(chat_id, "\n".join(lines))
+    await _telegram_send_safe(chat_id, format_jobs_list_card(jobs))
     return {"ok": True, "source": "telegram", "type": "jobs", "count": len(jobs)}
 
 
@@ -691,6 +680,13 @@ async def _handle_trigger_command(chat_id: str, job_id: str) -> dict[str, Any]:
     if out:
         msg += f"\n\n{out}"
     await _telegram_send_safe(chat_id, msg)
+    await send_telegram_action_email(
+        settings=settings,
+        dispatcher=dispatcher,
+        event_type="telegram.schedule.triggered",
+        subject=f"DevWorkspace Ops — הופעלה משימה מתוזמנת ({target})",
+        body=msg,
+    )
     return {"ok": True, "source": "telegram", "type": "trigger", "job_id": target, "status": last_status}
 
 
@@ -713,6 +709,13 @@ async def _handle_delete_job_command(chat_id: str, job_id: str) -> dict[str, Any
         return {"ok": False, "source": "telegram", "type": "deletejob", "error": str(exc)}
 
     await _telegram_send_safe(chat_id, f"🗑️ המשימה המתוזמנת '{target}' נמחקה בהצלחה.")
+    await send_telegram_action_email(
+        settings=settings,
+        dispatcher=dispatcher,
+        event_type="telegram.schedule.deleted",
+        subject=f"DevWorkspace Ops — נמחקה משימה מתוזמנת ({target})",
+        body=f"המשימה המתוזמנת '{target}' נמחקה דרך הטלגרם.",
+    )
     return {"ok": True, "source": "telegram", "type": "deletejob", "job_id": target}
 
 
@@ -733,14 +736,13 @@ async def _handle_pending_command(chat_id: str) -> dict[str, Any]:
 
     for act in pending[:10]:
         action_id = str(act.get("action_id") or "")
-        text = (
-            f"🛡️ פעולה ממתינה לאישור\n"
-            f"• מזהה: {action_id}\n"
-            f"• סוכן: {act.get('agent_name')}\n"
-            f"• סוג: {act.get('action_type')}\n"
-            f"• תקציר: {act.get('summary')}"
+        text = format_hitl_card(
+            action_id=action_id,
+            agent_name=str(act.get("agent_name") or "OpsAgent"),
+            action_type=str(act.get("action_type") or "action"),
+            summary=str(act.get("summary") or ""),
         )
-        kb = build_telegram_payload(chat_id=chat_id, text=text, action_id=action_id).get("reply_markup")
+        kb = build_telegram_payload(chat_id=chat_id, text=text, action_id=action_id, include_edit=True).get("reply_markup")
         await _telegram_send_safe(chat_id, text, reply_markup=kb)
     return {"ok": True, "source": "telegram", "type": "pending", "count": len(pending)}
 
@@ -872,6 +874,22 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
                 "voice_enabled": settings.telegram_voice_reply_enabled,
             }
 
+        if cmd == "/email":
+            if args.lower() in ("on", "true", "1"):
+                settings.telegram_email_notifications_enabled = True
+            elif args.lower() in ("off", "false", "0"):
+                settings.telegram_email_notifications_enabled = False
+            else:
+                settings.telegram_email_notifications_enabled = not settings.telegram_email_notifications_enabled
+            state_txt = "מופעלות 📧" if settings.telegram_email_notifications_enabled else "כבויות 🔕"
+            await _telegram_send_safe(chat_id, f"📬 התראות מייל אוטומטיות על פעולות בטלגרם כעת: **{state_txt}**")
+            return {
+                "ok": True,
+                "source": "telegram",
+                "type": "email_toggle",
+                "email_notifications_enabled": settings.telegram_email_notifications_enabled,
+            }
+
         if cmd == "/edit":
             target_id, _, edit_body = args.partition(" ")
             return await _handle_edit_command(chat_id, target_id, edit_body)
@@ -931,6 +949,21 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
             "approved": approve,
             "hitl_response": hitl_response,
         }
+        decision_label = "אושרה ובוצעה" if approve else "נדחתה"
+        await send_telegram_action_email(
+            settings=settings,
+            dispatcher=dispatcher,
+            event_type="telegram.hitl.decided",
+            subject=f"DevWorkspace Ops — פעולה {action_id} {decision_label} בטלגרם",
+            body=(
+                f"פעולה: {action_id}\n"
+                f"החלטה: {decision_label}\n"
+                f"סוג: {hitl_response.get('action_type', 'action')}\n"
+                f"תקציר: {hitl_response.get('summary', '')}\n"
+                f"סטטוס: {hitl_response.get('status', '')}"
+            ),
+            action_id=action_id,
+        )
     except HTTPException as exc:
         ack_text = f"⚠️ Action {action_id}: {exc.detail}"
         result = {
@@ -1049,6 +1082,7 @@ def health() -> dict[str, Any]:
         "telegram_configured": dispatcher.telegram_configured,
         "telegram_polling_active": _telegram_poll_task is not None and not _telegram_poll_task.done(),
         "telegram_auto_execute": settings.telegram_auto_execute,
+        "telegram_email_notifications_enabled": settings.telegram_email_notifications_enabled,
         "slack_configured": dispatcher.slack_configured,
         "history_count": len(dispatcher.history),
     }

@@ -1,7 +1,7 @@
 # STATE — מצב פרויקט נוכחי (`devworkspace-ops-crew`)
 
 - **ענף פעיל:** `feat/phase6-mongo-audit-replay`
-- **תאריך עדכון אחרון:** `2026-12-01`
+- **תאריך עדכון אחרון:** `2026-12-02`
 - **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 6 — 10 מיקרוסרוויסים + `audit-service` + `MongoDB 7` Audit & Time-Travel Replay) הושלמו (`146 passed` ב-21 קובצי בדיקות, 11 תיקיות Postman, כל הקבצים החדשים <=200 שורות).
 
 ## מיפוי שימושים בתיקיית `app/` (מונולית מורשת)
@@ -28,3 +28,4 @@
 - [x] שלב 6.2: הקמת מיקרוסרוויס #10 `services/audit_service/` (`config.py`, `mongo_store.py` עם Motor + Aggregation Pipelines + `InMemoryAuditStore`, `replay.py` עם `dry_run`/`live` + Diff + `export_eval_jsonl`, `main.py` עם צרכן Kafka על `ALL_TOPICS` ו-Prometheus `/metrics` — כולם <=200 שורות)
 - [x] שלב 6.3: ניתוב `/api/v1/audit/*` + אכיפת RBAC (`admin`/`developer`, `viewer -> 403`, Anti-Spoofing `X-Tenant-ID`) ב-`api-gateway`, ניטור ב-`infra/prometheus/prometheus.yml` ומניפסטים ב-`infra/k8s/base/{infra/mongodb.yaml,services/audit-service.yaml}`
 - [x] שלב 6.4: בדיקות `tests/test_audit_service.py` (8 בדיקות, סה"כ `146 passed`), תיקייה 11 ב-Postman (`11 - ביקורת ושחזור ריצות (Audit & Replay)`), ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `README.md`
+- [x] תיקון Telegram Email & HITL: Fallback אוטומטי ל-`pending` עבור פעולות `HIGH` (כמו `gmail_send`) תחת `TELEGRAM_AUTO_EXECUTE=true` עם שליחת כרטיס `Approve/Reject` בטלגרם, והוספת ערוץ התראות מייל אוטומטי (`services/notification_service/email_channel.py` + פקודת `/email`) לפעולות מהטלגרם.

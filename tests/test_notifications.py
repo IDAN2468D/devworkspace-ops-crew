@@ -682,3 +682,211 @@ def test_hitl_auto_approve_executes_immediately_without_pending_alert(
         assert TOPIC_HITL_ACTION_REQUESTED not in topics
 
     engine.dispose()
+
+
+def test_hitl_high_risk_gmail_send_falls_back_to_pending_under_auto_approve(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from services.hitl_service import db as hitl_db
+    from services.hitl_service import main as hitl_main
+    from services.ops_agent_service import tools as ops_tools
+
+    db_file = tmp_path / "hitl_high_risk_fallback.db"
+    engine = create_engine(
+        f"sqlite:///{db_file}",
+        future=True,
+        connect_args={"check_same_thread": False},
+    )
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    hitl_db.HITLBase.metadata.create_all(bind=engine)
+    monkeypatch.setattr(hitl_db, "engine", engine)
+    monkeypatch.setattr(hitl_db, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(hitl_main, "get_hitl_session", lambda: SessionLocal())
+    hitl_main.event_bus.published_events.clear()
+    hitl_main.event_bus._local_subscribers.clear()
+
+    with TestClient(hitl_main.app) as hitl_client:
+        def fake_post(url: str, json: dict[str, Any], timeout: float):
+            resp = hitl_client.post("/api/v1/hitl/enqueue", json=json)
+            return httpx.Response(resp.status_code, json=resp.json(), request=httpx.Request("POST", url))
+
+        monkeypatch.setattr(ops_tools.httpx, "post", fake_post)
+
+        with ops_tools.hitl_execution_scope(auto_approve=True, decision_note="Auto-executed via telegram") as executed:
+            tool_msg = ops_tools.request_gmail_send(
+                to="user@company.io",
+                subject="עדכון חשוב",
+                body="תוכן המייל",
+            )
+
+        assert "blocked by policy" in tool_msg
+        assert "queued for HITL approval" in tool_msg
+        assert executed == []
+        pending = hitl_client.get("/api/v1/hitl/pending").json()
+        assert len(pending) == 1
+        assert pending[0]["action_type"] == "gmail_send"
+        assert pending[0]["risk_level"] == "HIGH"
+
+    engine.dispose()
+
+
+def test_telegram_auto_execute_sends_pending_card_and_email_summary(
+    isolated_notification_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from services.notification_service import email_channel
+
+    email_channel.clear_profile_email_cache()
+    notif_main._notified_hitl_action_ids.clear()
+    sent_tg_messages: list[dict[str, Any]] = []
+    google_calls: list[tuple[str, str]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any] | None = None, **kwargs: Any) -> _MockResponse:
+            if "/api/v1/ops/run" in url:
+                return _MockResponse(
+                    {
+                        "supervisor_output": "הכנתי את המייל ושלחתי לאישור בלחיצה.",
+                        "executed_actions": [],
+                        "pending_actions": [
+                            {
+                                "action_id": "act_mail_99",
+                                "agent_name": "GmailTriageAgent",
+                                "action_type": "gmail_send",
+                                "summary": "שליחת מייל אל boss@company.io",
+                            }
+                        ],
+                    }
+                )
+            return _MockResponse({"ok": True})
+
+    def fake_google_api_request(
+        method: str,
+        url: str,
+        token_path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+        timeout: float = 15.0,
+    ) -> httpx.Response:
+        google_calls.append((method, url))
+        if url.endswith("/users/me/profile"):
+            return httpx.Response(200, json={"emailAddress": "owner@example.com"}, request=httpx.Request(method, url))
+        return httpx.Response(200, json={"id": "gmail_msg_42"}, request=httpx.Request(method, url))
+
+    async def fake_send_safe(chat_id: str, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+        sent_tg_messages.append({"chat_id": chat_id, "text": text, "reply_markup": reply_markup})
+
+    monkeypatch.setattr(notif_main.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(notif_main, "_telegram_send_safe", fake_send_safe)
+    monkeypatch.setattr(email_channel, "google_api_request", fake_google_api_request)
+    monkeypatch.setattr(notif_main.settings, "telegram_auto_execute", True)
+    monkeypatch.setattr(notif_main.settings, "telegram_email_notifications_enabled", True)
+    monkeypatch.setattr(notif_main.settings, "telegram_notification_email", "")
+    monkeypatch.setattr(notif_main.settings, "use_real_mcp", True)
+
+    resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        json={"message": {"chat": {"id": 12345}, "text": "שלח מייל לבוס"}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["pending_actions_count"] == 1
+
+    # HITL Approve/Reject card was sent despite telegram_auto_execute=True
+    cards = [m for m in sent_tg_messages if m["reply_markup"] is not None]
+    assert len(cards) == 1
+    assert "act_mail_99" in cards[0]["text"]
+
+    # Automatic email summary was sent via Gmail API to the auto-resolved profile address
+    assert ("GET", "https://gmail.googleapis.com/gmail/v1/users/me/profile") in google_calls
+    assert ("POST", "https://gmail.googleapis.com/gmail/v1/users/me/messages/send") in google_calls
+    email_records = notif_main.dispatcher.get_history(channel="email")
+    assert len(email_records) == 1
+    assert email_records[0].mode == "live"
+    assert email_records[0].delivered is True
+    assert email_records[0].payload["to"] == "owner@example.com"
+    assert email_records[0].payload["message_id"] == "gmail_msg_42"
+
+    # /email off toggles automatic email notifications off
+    toggle_resp = isolated_notification_client.post(
+        "/api/v1/notifications/telegram/callback",
+        json={"message": {"chat": {"id": 12345}, "text": "/email off"}},
+    )
+    assert toggle_resp.status_code == 200
+    assert toggle_resp.json()["email_notifications_enabled"] is False
+    assert notif_main.settings.telegram_email_notifications_enabled is False
+
+
+def test_email_channel_auto_retries_on_gmail_429(monkeypatch: pytest.MonkeyPatch):
+    from services.notification_service import email_channel
+
+    email_channel.clear_profile_email_cache()
+    assert email_channel.parse_retry_after_seconds("", "12") == 12.0
+
+    attempts = {"count": 0}
+
+    def fake_google_api_request(
+        method: str,
+        url: str,
+        token_path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+        timeout: float = 15.0,
+    ) -> httpx.Response:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            return httpx.Response(
+                429,
+                text='{"error":{"message":"User-rate limit exceeded. Retry after 2026-12-02T08:48:59.132Z"}}',
+                headers={"Retry-After": "1"},
+                request=httpx.Request(method, url),
+            )
+        return httpx.Response(200, json={"id": "msg_after_retry"}, request=httpx.Request(method, url))
+
+    async def fast_sleep(_delay: float) -> None:
+        return None
+
+    monkeypatch.setattr(email_channel, "google_api_request", fake_google_api_request)
+    monkeypatch.setattr(email_channel.asyncio, "sleep", fast_sleep)
+
+    cfg = NotificationSettings(
+        use_real_mcp=True,
+        telegram_email_notifications_enabled=True,
+        telegram_notification_email="owner@example.com",
+    )
+    disp = notif_channels.NotificationDispatcher(cfg)
+
+    async def _run() -> None:
+        first = await email_channel.send_telegram_action_email(
+            settings=cfg,
+            dispatcher=disp,
+            event_type="telegram.task.completed",
+            subject="Retry test",
+            body="Testing 429 auto-retry",
+        )
+        assert first is not None
+        assert first.delivered is False
+        assert first.payload["retry_scheduled"] is True
+        if email_channel._retry_tasks:
+            await asyncio.gather(*list(email_channel._retry_tasks))
+
+    asyncio.run(_run())
+    assert attempts["count"] == 2
+    assert len(disp.history) == 2
+    assert disp.history[-1].delivered is True
+    assert disp.history[-1].payload["message_id"] == "msg_after_retry"
+    assert disp.history[-1].payload["retry_attempt"] == 2

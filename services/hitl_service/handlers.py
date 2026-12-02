@@ -261,26 +261,44 @@ def _execute_github_pr_review(payload: dict[str, Any]) -> dict[str, Any]:
     body = payload.get("body", "")
 
     if settings.github_personal_access_token and settings.use_real_mcp:
+        headers = {
+            "Authorization": f"Bearer {settings.github_personal_access_token}",
+            "Accept": "application/vnd.github+json",
+        }
+        url = f"https://api.github.com/repos/{repo}/pulls/{pr_number}/reviews"
+        effective_event = event
         resp = httpx.post(
-            f"https://api.github.com/repos/{repo}/pulls/{pr_number}/reviews",
-            headers={
-                "Authorization": f"Bearer {settings.github_personal_access_token}",
-                "Accept": "application/vnd.github+json",
-            },
-            json={"event": event, "body": body},
+            url,
+            headers=headers,
+            json={"event": effective_event, "body": body},
             timeout=15.0,
         )
+        # GitHub returns 422 when trying to APPROVE or REQUEST_CHANGES on your own PR;
+        # gracefully fall back to posting the review as a COMMENT.
+        if resp.status_code == 422 and effective_event != "COMMENT":
+            effective_event = "COMMENT"
+            fallback_body = f"*(הערה: GitHub אינו מאפשר `{event}` על PR עצמי — פורסם כ-`COMMENT`)*\n\n{body}"
+            resp = httpx.post(
+                url,
+                headers=headers,
+                json={"event": effective_event, "body": fallback_body},
+                timeout=15.0,
+            )
         resp.raise_for_status()
         data = resp.json()
-        return {
+        result: dict[str, Any] = {
             "mode": "live",
             "submitted_review": True,
             "review_id": data.get("id"),
             "repo": repo,
             "pr_number": pr_number,
-            "event": event,
+            "event": effective_event,
             "url": data.get("html_url"),
         }
+        if effective_event != event:
+            result["requested_event"] = event
+            result["fallback_event"] = effective_event
+        return result
 
     return {
         "mode": "dry_run",

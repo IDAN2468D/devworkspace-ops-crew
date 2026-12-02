@@ -299,11 +299,17 @@ services:
       HITL_SERVICE_URL: http://hitl-service:8002
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
+      USE_REAL_MCP: ${USE_REAL_MCP:-true}
+      GOOGLE_USER_TOKEN_PATH: /app/secrets/google_user_token.json
       TELEGRAM_AUTO_EXECUTE: ${TELEGRAM_AUTO_EXECUTE:-false}
+      TELEGRAM_EMAIL_NOTIFICATIONS_ENABLED: ${TELEGRAM_EMAIL_NOTIFICATIONS_ENABLED:-true}
+      TELEGRAM_NOTIFICATION_EMAIL: ${TELEGRAM_NOTIFICATION_EMAIL:-}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
       - "8007:8007"
+    volumes:
+      - ./secrets:/app/secrets:ro
     depends_on:
       kafka:
         condition: service_healthy

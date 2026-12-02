@@ -232,8 +232,9 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     ]
     if req.auto_approve:
         sys_parts.append(
-            "[מצב ביצוע אוטומטי מלא (Auto-Execute) מופעל: כל כלי כתיבה שתפעיל יבוצע מיד בפועל "
-            "ללא המתנה לאישור אנושי. דווח למשתמש בצורה ברורה אילו פעולות בוצעו בפועל.]"
+            "[מצב ביצוע אוטומטי (Auto-Execute) מופעל: פעולות כתיבה בסיכון נמוך/בינוני יבוצעו מיד בפועל, "
+            "ופעולות בסיכון גבוה (כמו gmail_send או github_pr_review) יועברו אוטומטית לאישור בלחיצה (HITL). "
+            "דווח למשתמש בצורה ברורה מה בוצע בפועל ומה ממתין לאישור.]"
         )
     enriched_prompt, _ctx_report = context_manager.assemble(
         system_note="\n".join(sys_parts),
