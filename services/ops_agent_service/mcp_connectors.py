@@ -6,6 +6,9 @@ from pathlib import Path
 from typing import Any
 
 from services.ops_agent_service.config import get_ops_settings
+from services.ops_agent_service.mcp_client import UnifiedMCPClient
+
+__all__ = ["MCPToolBundle", "UnifiedMCPClient", "build_mcp_bundle"]
 
 logger = logging.getLogger(__name__)
 settings = get_ops_settings()
@@ -28,10 +31,13 @@ class MCPToolBundle:
     jira: Any = None
     postgres: Any = None
     custom_mcp_url: str = ""
+    unified_client: UnifiedMCPClient | None = None
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack, repr=False)
 
     async def connect(self) -> None:
-        self.custom_mcp_url = settings.mcp_server_service_url
+        self.custom_mcp_url = settings.custom_mcp_url or settings.mcp_server_service_url
+        if settings.use_unified_mcp_gateway:
+            self.unified_client = UnifiedMCPClient(base_url=self.custom_mcp_url)
         if not settings.use_real_mcp:
             return
         from agno.tools.mcp import MCPTools

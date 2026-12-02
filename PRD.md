@@ -75,3 +75,27 @@
 - **עקביות ביקורת (Audit Completeness):** 100% מאירועי `ALL_TOPICS` נשמרים ב-MongoDB תוך פחות מ-`2s` עם אינדקסים על `(tenant_id, timestamp)` ו-`trace_id`.
 - **תמיכה בבדיקות ללא תשתית (In-Memory Fallback):** ל-`mongo_store.py` קיים `in-memory fallback` מלא (`InMemoryAuditStore`) כך שכל בדיקות `pytest` ירוצו מהר וללא תלות בקונטיינר MongoDB חי.
 - **אבטחה ובידוד (Multi-Tenant RBAC):** גישה ל-`/api/v1/audit/*` מותרת לתפקידי `admin` ו-`developer` בלבד (`viewer` נחסם ב-`403`), וכל שאילתה מסוננת קשיח לפי `tenant_id` מה-JWT.
+
+---
+
+# PRD — שלב 5.5: Unified MCP Gateway & Protocol Upgrade (`mcp-server-service` + `ops-agent-service`)
+
+## מטרת העדכון (Phase 5.5 — MCP Consolidation)
+
+הפיכת `mcp-server-service` (פורט `8008`) ל-**Unified MCP Gateway** — שכבת כלים, משאבים ופרומפטים אחודה, מאובטחת ומנוטרת (JSON-RPC 2.0 + REST) המשרתת הן את סוכני ה-Agno הפנימיים (`OpsSupervisor` ו-`FastOpsAgent`) והן לקוחות IDE חיצוניים (Cursor / Claude Code).
+
+## דרישות פונקציונליות (Functional Requirements — Phase 5.5)
+
+| מזהה | מודול / יכולת | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-5.5.1** | **Unified MCP Client ב-`ops-agent-service`** | חיבור `ops-agent-service` ל-`mcp-server-service` דרך `custom_mcp_url` עם הזרקת `X-Tenant-ID`, `X-Correlation-ID` ו-`traceparent`, ומנגנון Fallback בטוח לבדיקות (`USE_UNIFIED_MCP_GATEWAY=false`). | P0 |
+| **FR-5.5.2** | **MCP Prompts (`prompts/list`, `prompts/get`)** | חשיפת 3 תבניות עבודה מובנות לשימוש חוזר: `spec_compliance_review`, `incident_triage` ו-`morning_ops_brief`, כולל נקודת קצה REST משלימה (`/api/v1/mcp-server/prompts`). | P0 |
+| **FR-5.5.3** | **Dynamic Resource Templates** | חשיפת `resources/templates/list` וקריאה דינמית (`resources/read`) עבור `workspace://specs/{doc_id}`, `workspace://hitl/{action_id}` ו-`workspace://events/topic/{topic}` בכפוף ל-RBAC (`check_mcp_resource_permission`). | P0 |
+| **FR-5.5.4** | **5 כלי MCP חדשים** | הוספת `invoke_ops_crew` (עם הגנת רקורסיה `X-MCP-Origin`), `hitl_manage_action` (`approve`/`reject`/`edit`/`undo` — `undo` ל-`admin` בלבד), `search_dlq_events`, `index_spec_document` ו-`run_evals_suite`. | P0 |
+
+## דרישות לא-פונקציונליות (Phase 5.5 NFRs)
+
+- **ממשל קוד (`AGENTS.md`):** כל מודול Python חדש או מפוצל יישמר מתחת לתקרה של **200 שורות**.
+- **אבטחה ו-RBAC:** אכיפת `shared/rbac.py` ברמת כל כלי ומשאב (`viewer` מוגבל לכלי קריאה בלבד; `undo` מוגבל ל-`admin` בלבד; מניעת לולאות רקורסיביות באמצעות `X-MCP-Origin: mcp-server-service`).
+- **Observability:** מדידת `mcp_tool_latency_seconds` עם תווית `caller="ops-agent|external"`, `mcp_resource_reads_total{template, status}` ו-`mcp_prompt_requests_total{prompt_name, status}` + פאנלים ייעודיים ב-Grafana (`ops_crew_overview.json`).
+- **תאימות לאחור:** שמירה מלאה על 6 הכלים הקיימים ונקודות הקצה REST (`/api/v1/mcp-server/*`).

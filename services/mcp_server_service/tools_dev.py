@@ -1,3 +1,4 @@
+import asyncio
 import re
 import subprocess
 import sys
@@ -71,18 +72,13 @@ async def jira_query_or_create(
             reason=f"יצירת משימת Jira חדשה: {summary}",
             agent_name="JiraMCPTool",
         )
-
     if act != "query":
         raise ValueError("Unsupported Jira action; expected 'query' or 'create'")
 
     if settings.jira_base_url and settings.jira_email and settings.jira_api_token:
         url = f"{settings.jira_base_url.rstrip('/')}/rest/api/3/search"
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(
-                url,
-                params={"jql": jql, "maxResults": 10},
-                auth=(settings.jira_email, settings.jira_api_token),
-            )
+            resp = await client.get(url, params={"jql": jql, "maxResults": 10}, auth=(settings.jira_email, settings.jira_api_token))
             resp.raise_for_status()
             data = resp.json()
             return {"mode": "live", "total": data.get("total", 0), "issues": data.get("issues", [])}
@@ -102,21 +98,48 @@ def run_targeted_tests(test_path: str = "tests/test_hitl.py") -> dict[str, Any]:
     normalized = test_path.replace("\\", "/").strip()
     if not normalized.startswith("tests/") or ".." in normalized:
         raise ValueError("test_path must stay inside 'tests/' without '..' traversal")
-    target = Path(normalized)
-    if not target.exists():
+    if not Path(normalized).exists():
         raise FileNotFoundError(f"Test target '{normalized}' not found")
 
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", normalized, "-q", "--tb=short"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
+        capture_output=True, text=True, timeout=30, check=False,
     )
     tail = (proc.stdout + "\n" + proc.stderr).strip().splitlines()[-8:]
+    return {"ok": proc.returncode == 0, "exit_code": proc.returncode, "test_path": normalized, "summary": "\n".join(tail)}
+
+
+async def index_spec_document(
+    doc_id: str,
+    title: str,
+    content: str,
+    project: str = "general",
+    tenant_id: str = "default",
+) -> dict[str, Any]:
+    """Index or update a SPEC document in rag-service."""
+    if not doc_id.strip() or not title.strip() or len(content.strip()) < 10:
+        raise ValueError("doc_id, title, and content (min 10 chars) are required")
+    rag_base = getattr(settings, "rag_service_url", "http://rag-service:8003").rstrip("/")
+    body = {"doc_id": doc_id.strip(), "title": title.strip(), "content": content, "project": project, "tenant_id": tenant_id}
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.post(f"{rag_base}/api/v1/rag/ingest", json=body, headers={"X-Tenant-ID": tenant_id})
+        resp.raise_for_status()
+        return resp.json()
+
+
+async def run_evals_suite(mode: str = "deterministic") -> dict[str, Any]:
+    """Run the deterministic agent evals suite off the event loop and return a JSON summary."""
+    resolved_mode = mode.strip().lower()
+    if resolved_mode != "deterministic":
+        raise ValueError("Only 'deterministic' evals mode is supported via MCP")
+    from evals.runner import run_evals
+
+    summary = await asyncio.to_thread(run_evals, mode="deterministic")
     return {
-        "ok": proc.returncode == 0,
-        "exit_code": proc.returncode,
-        "test_path": normalized,
-        "summary": "\n".join(tail),
+        "mode": summary.get("mode", resolved_mode),
+        "total_cases": summary.get("total_cases", 0),
+        "duration_seconds": summary.get("duration_seconds", 0.0),
+        "metrics": summary.get("metrics", {}),
+        "gate_passed": summary.get("gate_passed", False),
+        "failures": summary.get("failures", []),
     }

@@ -1,0 +1,170 @@
+from typing import Any
+
+from services.mcp_server_service.tools_dev import (
+    db_readonly_query,
+    index_spec_document,
+    jira_query_or_create,
+    run_evals_suite,
+    run_targeted_tests,
+)
+from services.mcp_server_service.tools_ops import (
+    enqueue_hitl_action,
+    hitl_manage_action,
+    invoke_ops_crew,
+    manage_scheduled_job,
+    search_dlq_events,
+    search_workspace_hybrid,
+)
+
+READ_ONLY_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
+DEV_ADMIN_ROLES: tuple[str, ...] = ("developer", "admin")
+
+
+def _tool_spec(
+    fn: Any,
+    description: str,
+    props: dict[str, Any],
+    required: list[str] | None = None,
+    required_roles: tuple[str, ...] = DEV_ADMIN_ROLES,
+) -> dict[str, Any]:
+    return {
+        "fn": fn,
+        "description": description,
+        "inputSchema": {"type": "object", "properties": props, "required": required or []},
+        "required_roles": required_roles,
+    }
+
+
+TOOL_REGISTRY: dict[str, dict[str, Any]] = {
+    "search_workspace_hybrid": _tool_spec(
+        search_workspace_hybrid,
+        "Hybrid RRF search over Elasticsearch + ChromaDB SPEC docs",
+        {"query": {"type": "string"}, "top_k": {"type": "integer", "default": 5}},
+        ["query"],
+        READ_ONLY_ROLES,
+    ),
+    "enqueue_hitl_action": _tool_spec(
+        enqueue_hitl_action,
+        "Enqueue a write action in hitl-service for human approval",
+        {"action_type": {"type": "string"}, "payload": {"type": "object"}, "reason": {"type": "string"}},
+        ["action_type", "payload", "reason"],
+        DEV_ADMIN_ROLES,
+    ),
+    "manage_scheduled_job": _tool_spec(
+        manage_scheduled_job,
+        "List, create, trigger, or delete scheduled jobs in scheduler-service",
+        {
+            "operation": {"type": "string"},
+            "cron": {"type": "string"},
+            "task_prompt": {"type": "string"},
+            "job_id": {"type": "string"},
+        },
+        ["operation"],
+        DEV_ADMIN_ROLES,
+    ),
+    "jira_query_or_create": _tool_spec(
+        jira_query_or_create,
+        "Query Jira issues (read-only) or enqueue Jira creation through HITL",
+        {"action": {"type": "string"}, "jql": {"type": "string"}, "issue_payload": {"type": "object"}},
+        ["action"],
+        DEV_ADMIN_ROLES,
+    ),
+    "db_readonly_query": _tool_spec(
+        db_readonly_query,
+        "Execute a validated SELECT-only SQL query with enforced LIMIT and 3s timeout",
+        {"sql": {"type": "string"}, "max_limit": {"type": "integer", "default": 50}},
+        ["sql"],
+        READ_ONLY_ROLES,
+    ),
+    "run_targeted_tests": _tool_spec(
+        run_targeted_tests,
+        "Run pytest restricted to tests/ and return concise pass/fail summary",
+        {"test_path": {"type": "string", "default": "tests/test_hitl.py"}},
+        [],
+        DEV_ADMIN_ROLES,
+    ),
+    "invoke_ops_crew": _tool_spec(
+        invoke_ops_crew,
+        "Invoke ops-agent-service with prompt, session_id, and X-MCP-Origin recursion guard",
+        {
+            "prompt": {"type": "string"},
+            "session_id": {"type": "string", "default": "mcp-session"},
+            "fast_mode": {"type": "boolean", "default": False},
+        },
+        ["prompt"],
+        DEV_ADMIN_ROLES,
+    ),
+    "hitl_manage_action": _tool_spec(
+        hitl_manage_action,
+        "Approve, reject, edit, or undo a HITL v2 action (undo requires admin role)",
+        {
+            "action_id": {"type": "string"},
+            "operation": {"type": "string", "enum": ["approve", "reject", "edit", "undo"]},
+            "note": {"type": "string"},
+            "updated_payload": {"type": "object"},
+        },
+        ["action_id", "operation"],
+        DEV_ADMIN_ROLES,
+    ),
+    "search_dlq_events": _tool_spec(
+        search_dlq_events,
+        "Search failed Dead-Letter Queue (ops.dlq) events in search-service",
+        {
+            "query": {"type": "string", "default": "*"},
+            "limit": {"type": "integer", "default": 10, "minimum": 1, "maximum": 50},
+        },
+        [],
+        DEV_ADMIN_ROLES,
+    ),
+    "index_spec_document": _tool_spec(
+        index_spec_document,
+        "Index or update a SPEC document in rag-service",
+        {
+            "doc_id": {"type": "string"},
+            "title": {"type": "string"},
+            "content": {"type": "string"},
+            "project": {"type": "string", "default": "general"},
+        },
+        ["doc_id", "title", "content"],
+        DEV_ADMIN_ROLES,
+    ),
+    "run_evals_suite": _tool_spec(
+        run_evals_suite,
+        "Run deterministic agent evaluation suite and return metrics and gate status",
+        {"mode": {"type": "string", "enum": ["deterministic"], "default": "deterministic"}},
+        [],
+        DEV_ADMIN_ROLES,
+    ),
+}
+
+
+def list_tool_definitions() -> list[dict[str, Any]]:
+    """Return MCP-compliant tool metadata list for tools/list and REST endpoints."""
+    return [
+        {"name": name, "description": spec["description"], "inputSchema": spec["inputSchema"]}
+        for name, spec in TOOL_REGISTRY.items()
+    ]
+
+
+def get_tool_entry(name: str) -> dict[str, Any] | None:
+    """Return a tool registry entry by name, or None if unknown."""
+    return TOOL_REGISTRY.get(name)
+
+
+def check_tool_role_permission(
+    role: str,
+    tool_name: str,
+    arguments: dict[str, Any] | None = None,
+) -> bool:
+    """Validate role permissions for a tool, including operation-level RBAC (undo=admin only)."""
+    entry = TOOL_REGISTRY.get(tool_name)
+    if entry is None:
+        return False
+    normalized_role = (role or "viewer").strip().lower()
+    if normalized_role not in entry["required_roles"]:
+        return False
+    if tool_name == "hitl_manage_action":
+        op = str((arguments or {}).get("operation") or "").strip().lower()
+        if op == "undo" and normalized_role != "admin":
+            return False
+    return True

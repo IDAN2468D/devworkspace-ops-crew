@@ -1,4 +1,5 @@
 import json
+import logging
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -9,9 +10,18 @@ from typing import Any
 import httpx
 
 from services.ops_agent_service.config import get_ops_settings
+from services.ops_agent_service.mcp_client import MCPRecursionError, UnifiedMCPClient
 from shared.google_auth import google_api_request
 
+logger = logging.getLogger(__name__)
 settings = get_ops_settings()
+_unified_mcp_client: UnifiedMCPClient | None = None
+
+
+def _get_unified_mcp_client() -> UnifiedMCPClient:
+    if _unified_mcp_client is not None:
+        return _unified_mcp_client
+    return UnifiedMCPClient(base_url=settings.custom_mcp_url or settings.mcp_server_service_url)
 
 _auto_approve_var: ContextVar[bool] = ContextVar("_auto_approve_var", default=False)
 _decision_note_var: ContextVar[str | None] = ContextVar("_decision_note_var", default=None)
@@ -314,7 +324,21 @@ def search_specs_elasticsearch(query: str, project: str | None = None, size: int
 
 
 def search_hybrid_specs(query: str, project: str | None = None, top_k: int = 5) -> str:
-    """Hybrid search (Elasticsearch BM25 + ChromaDB semantic RRF) via search-service."""
+    """Hybrid search (Elasticsearch BM25 + ChromaDB semantic RRF) via Unified MCP Gateway or search-service."""
+    if settings.use_unified_mcp_gateway:
+        try:
+            result = _get_unified_mcp_client().call_tool_sync(
+                "search_workspace_hybrid",
+                {"query": query, "top_k": top_k},
+            )
+            return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+        except MCPRecursionError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Unified MCP gateway unavailable for search_hybrid_specs (%s); falling back to direct HTTP",
+                exc,
+            )
     params: dict[str, str | int] = {"q": query, "top_k": top_k}
     if project:
         params["project"] = project
@@ -324,7 +348,23 @@ def search_hybrid_specs(query: str, project: str | None = None, top_k: int = 5) 
 
 
 def index_doc_to_rag(doc_id: str, title: str, content: str, project: str = "general") -> str:
-    """Index or update a document via rag-service (which also publishes a Kafka event to Elasticsearch)."""
+    """Index or update a document via Unified MCP Gateway or rag-service."""
+    if settings.use_unified_mcp_gateway:
+        try:
+            data = _get_unified_mcp_client().call_tool_sync(
+                "index_spec_document",
+                {"doc_id": doc_id, "title": title, "content": content, "project": project},
+            )
+            if isinstance(data, dict):
+                return f"Indexed '{title}' ({doc_id}) via rag-service ({data.get('chunks_indexed', 0)} chunks)."
+            return str(data)
+        except MCPRecursionError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Unified MCP gateway unavailable for index_doc_to_rag (%s); falling back to direct HTTP",
+                exc,
+            )
     resp = httpx.post(
         f"{settings.rag_service_url}/api/v1/rag/ingest",
         json={"doc_id": doc_id, "title": title, "content": content, "project": project},
@@ -419,6 +459,19 @@ def request_drive_organize(file_id: str, target_folder: str) -> str:
         action_type="drive_move",
         summary=f"העברת קובץ {file_id} לתיקייה '{target_folder}'",
         payload={"file_id": file_id, "target_folder": target_folder},
+    )
+
+
+def request_drive_upload_pdf(filename: str, title: str, content: str) -> str:
+    """Queue creating & uploading a styled Hebrew RTL PDF report to Google Drive via hitl-service."""
+    safe_name = filename.strip() or "DevWorkspace-Report.pdf"
+    if not safe_name.lower().endswith(".pdf"):
+        safe_name += ".pdf"
+    return _enqueue_hitl(
+        agent_name="DriveLibrarianAgent",
+        action_type="drive_upload_pdf",
+        summary=f"העלאת דוח PDF '{safe_name}' אל Google Drive ({title})",
+        payload={"filename": safe_name, "title": title, "content": content},
     )
 
 

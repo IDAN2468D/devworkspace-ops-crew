@@ -1,0 +1,28 @@
+$kind: http-request
+description: קורא משאב דינמי משרת ה-MCP לפי URI Template (תומך ב-workspace://specs/{doc_id}, workspace://hitl/{action_id} ו-workspace://events/topic/{topic}).
+url: "{{gateway_url}}/api/v1/mcp-server/rpc"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "jsonrpc": "2.0",
+      "id": 13,
+      "method": "resources/read",
+      "params": {
+        "uri": "workspace://specs/prd-main"
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('קריאת משאב דינמי ב-MCP הצליחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('jsonrpc', '2.0');
+          pm.expect(data.result.contents).to.be.an('array');
+      });
+    language: text/javascript
+order: 7000

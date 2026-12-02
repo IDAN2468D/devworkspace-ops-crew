@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -17,6 +17,14 @@ from services.ops_agent_service.agents import (
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.context_manager import ContextManager
 from services.ops_agent_service.guardrails import AgentGuardrails
+from services.ops_agent_service.mcp_client import (
+    MCP_CALLER_HEADER,
+    MCP_ORIGIN_HEADER,
+    MCP_SERVER_ORIGIN,
+    OPS_AGENT_CALLER,
+    is_mcp_recursion_origin,
+    mcp_request_context,
+)
 from services.ops_agent_service.mcp_connectors import build_mcp_bundle
 from services.ops_agent_service.memory import ConversationMemoryStore
 from services.ops_agent_service.model_router import (
@@ -202,9 +210,26 @@ def health() -> dict[str, Any]:
     }
 
 
+def _extract_mcp_headers(request: Request) -> tuple[str, str, str]:
+    """Extract MCP origin/tenant/auth headers and reject recursive invoke_ops_crew hops."""
+    origin = request.headers.get(MCP_ORIGIN_HEADER, "").strip()
+    caller = request.headers.get(MCP_CALLER_HEADER, "").strip().lower()
+    if origin.lower() == MCP_SERVER_ORIGIN and (
+        caller == OPS_AGENT_CALLER or is_mcp_recursion_origin()
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Recursive invoke_ops_crew call blocked (X-MCP-Origin: mcp-server-service)",
+        )
+    tenant_id = request.headers.get("x-tenant-id", "").strip()
+    authorization = request.headers.get("authorization", "").strip()
+    return origin, tenant_id, authorization
+
+
 @app.post("/api/v1/ops/run", response_model=OpsRunResponse)
-async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
+async def run_ops_crew(req: OpsRunWithSessionRequest, request: Request) -> OpsRunResponse:
     t0 = time.perf_counter()
+    mcp_origin, mcp_tenant, mcp_auth = _extract_mcp_headers(request)
     input_check = guardrails.check_input(req.prompt)
     if not input_check.allowed:
         telemetry_tracker.record_guardrail_block(input_check.stage, input_check.reason)
@@ -236,6 +261,11 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
             "ופעולות בסיכון גבוה (כמו gmail_send או github_pr_review) יועברו אוטומטית לאישור בלחיצה (HITL). "
             "דווח למשתמש בצורה ברורה מה בוצע בפועל ומה ממתין לאישור.]"
         )
+    if mcp_origin.lower() == MCP_SERVER_ORIGIN:
+        sys_parts.append(
+            "[בקשה זו הגיעה מתוך mcp-server-service (X-MCP-Origin: mcp-server-service): "
+            "חל איסור לקרוא באופן רקורסיבי לכלי invoke_ops_crew.]"
+        )
     enriched_prompt, _ctx_report = context_manager.assemble(
         system_note="\n".join(sys_parts),
         memory_block=context_block,
@@ -251,7 +281,10 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
     note = f"Auto-executed via {req.source}" if req.auto_approve else None
     model_used = settings.gemini_model_id
     is_rate_limited = False
-    with hitl_execution_scope(auto_approve=req.auto_approve, decision_note=note) as raw_executed:
+    with (
+        mcp_request_context(origin=mcp_origin, tenant_id=mcp_tenant, authorization=mcp_auth),
+        hitl_execution_scope(auto_approve=req.auto_approve, decision_note=note) as raw_executed,
+    ):
         try:
             routed = await model_router.execute(
                 lambda model_id: _invoke_runner_with_model(runner, model_id, enriched_prompt)
@@ -323,7 +356,8 @@ async def run_ops_crew(req: OpsRunWithSessionRequest) -> OpsRunResponse:
 
 
 @app.post("/api/v1/ops/run/stream")
-async def run_ops_crew_stream(req: OpsRunWithSessionRequest) -> StreamingResponse:
+async def run_ops_crew_stream(req: OpsRunWithSessionRequest, request: Request) -> StreamingResponse:
+    mcp_origin, mcp_tenant, mcp_auth = _extract_mcp_headers(request)
     session_id = req.session_id or "default"
     use_fast_agent = (
         settings.ops_fast_single_agent_for_telegram
@@ -359,8 +393,13 @@ async def run_ops_crew_stream(req: OpsRunWithSessionRequest) -> StreamingRespons
         publish_completed=_publish,
         default_model_id=settings.gemini_model_id,
     )
+    async def _scoped_stream():
+        with mcp_request_context(origin=mcp_origin, tenant_id=mcp_tenant, authorization=mcp_auth):
+            async for chunk in event_stream:
+                yield chunk
+
     return StreamingResponse(
-        event_stream,
+        _scoped_stream(),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

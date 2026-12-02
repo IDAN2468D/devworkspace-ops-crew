@@ -1,10 +1,10 @@
 {
   "uid": "ops-crew-overview",
   "title": "DevWorkspace Ops Crew — Overview",
-  "tags": ["devworkspace", "ops-crew", "llm", "observability"],
+  "tags": ["devworkspace", "ops-crew", "llm", "observability", "mcp"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
   "panels": [
     {
@@ -102,6 +102,48 @@
           "refId": "A",
           "expr": "sum(increase(kafka_dlq_messages_total{topic=\"ops.dlq\"}[1h]))",
           "legendFormat": "ops.dlq"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "MCP Tool Latency p95 by Tool & Caller (s)",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(rate(mcp_tool_latency_seconds_bucket[5m])) by (le, tool, caller))",
+          "legendFormat": "{{tool}} ({{caller}}) p95"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "MCP Dynamic Resource Reads Rate",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(mcp_resource_reads_total[5m])) by (template, status)",
+          "legendFormat": "{{template}} ({{status}})"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "MCP Prompt Requests Rate",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(mcp_prompt_requests_total[5m])) by (prompt_name, status)",
+          "legendFormat": "{{prompt_name}} ({{status}})"
         }
       ]
     }

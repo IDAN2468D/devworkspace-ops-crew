@@ -263,3 +263,62 @@ flowchart LR
 - **`main.py`:**
   - `lifespan` המפעיל חיבור ל-MongoDB וצרכן Kafka ברקע על `ALL_TOPICS` (כולל סינון שגיאות ו-DLQ safe handling).
   - חיבור `register_observability`, `register_error_handlers` ו-`init_tracing` מתוך `shared/`.
+
+---
+
+# SPEC — מפרט טכני וארכיטקטורה: Unified MCP Gateway (שלב 5.5)
+
+## 1. מבנה מודולים (Module Decomposition — <200 LOC Rule)
+
+כל מודול חדש תחת `services/mcp_server_service/` ו-`services/ops_agent_service/` נשמר מתחת ל-200 שורות קוד (`AGENTS.md`):
+
+```text
+services/mcp_server_service/
+├── config.py           # הגדרות URLs (ops_agent, hitl, rag, search, scheduler)
+├── server.py           # FastAPI App, JSON-RPC 2.0 Router, REST Endpoints, Prometheus Metrics
+├── prompts.py          # [NEW] PROMPT_REGISTRY + handlers ל-prompts/list ו-prompts/get
+├── resources.py        # [NEW] 3 Static Resources + 3 Dynamic URI Templates + compiled regex matcher
+├── tools_ops.py        # [NEW] invoke_ops_crew, hitl_manage_action, search_dlq_events
+├── tools_dev.py        # [NEW] index_spec_document, run_evals_suite
+└── tools_registry.py   # [NEW] איחוד 6 הכלים הקיימים + 5 החדשים ל-TOOL_REGISTRY אחיד
+services/ops_agent_service/
+├── mcp_client.py       # [NEW] UnifiedMCPClient (JSON-RPC 2.0 over httpx + OTel/Tenant propagation)
+└── tools.py            # [UPDATE] ניתוב search_hybrid_specs ו-index_doc_to_rag דרך UnifiedMCPClient עם Fallback
+shared/
+└── rbac.py             # [UPDATE] check_mcp_resource_permission(role, uri) + שמירת _VIEWER_ALLOWED_MCP_TOOLS
+```
+
+## 2. ארכיטקטורת זרימה (Unified MCP Gateway)
+
+```mermaid
+flowchart LR
+    IDE["Cursor / Claude Code"] --> GW["api-gateway :8000<br/>JWT • RBAC • Rate Limit"]
+    OPS["ops-agent-service :8004<br/>UnifiedMCPClient"] --> MCPSRV["mcp-server-service :8008<br/>JSON-RPC 2.0 • Prompts • Dynamic Resources • 11 Tools"]
+    GW --> MCPSRV
+    MCPSRV --> SEARCH["search-service :8005"]
+    MCPSRV --> HITL["hitl-service :8002"]
+    MCPSRV --> RAG["rag-service :8003"]
+    MCPSRV --> OPS
+```
+
+## 3. חוזה פרוטוקול JSON-RPC 2.0, משאבים דינמיים וכלים חדשים
+
+- **נקודות קצה:** `POST /mcp`, `POST /api/v1/mcp-server/rpc`, `GET /api/v1/mcp-server/prompts`, ו-`POST /api/v1/mcp-server/tools/{tool_name}`.
+- **Prompts (`prompts/list`, `prompts/get`):** `spec_compliance_review`, `incident_triage`, `morning_ops_brief`.
+- **Dynamic Resource Templates (`resources/templates/list`, `resources/read`):**
+  - `workspace://specs/{doc_id}` (`viewer+`) → `search-service` / `rag-service`
+  - `workspace://hitl/{action_id}` (`viewer+`) → `hitl-service`
+  - `workspace://events/topic/{topic}` (`developer+`) → `search-service`
+- **5 כלי MCP חדשים:**
+  - `invoke_ops_crew` (`developer`, `admin`): מפעיל `POST {ops_agent_service_url}/api/v1/ops/run` עם כותרת `X-MCP-Origin: mcp-server-service` למניעת רקורסיה.
+  - `hitl_manage_action` (`developer`, `admin`; `undo` דורש `admin` בלבד): מנתב `approve`/`reject` → `/decide`, `edit` → `PATCH /api/v1/hitl/{action_id}`, `undo` → `POST /api/v1/hitl/{action_id}/undo`.
+  - `search_dlq_events` (`developer`, `admin`): `GET {search_service_url}/api/v1/search/events?topic=ops.dlq`.
+  - `index_spec_document` (`developer`, `admin`): `POST {rag_service_url}/api/v1/rag/ingest`.
+  - `run_evals_suite` (`developer`, `admin`): הרצה אסינכרונית (`asyncio.to_thread`) של `evals.runner.run_evals(mode="deterministic")`.
+
+## 4. ניטור ומדדי Prometheus & Grafana (Phase 5.5)
+
+- `mcp_tool_latency_seconds` — כולל תווית `caller="ops-agent|external"`.
+- `mcp_resource_reads_total{template, status}` — קריאות למשאבים סטטיים ודינמיים.
+- `mcp_prompt_requests_total{prompt_name, status}` — בקשות לפרומפטים מובנים.
+- פאנלים ייעודיים נוספו לדשבורד `infra/grafana/provisioning/dashboards/ops_crew_overview.json`.

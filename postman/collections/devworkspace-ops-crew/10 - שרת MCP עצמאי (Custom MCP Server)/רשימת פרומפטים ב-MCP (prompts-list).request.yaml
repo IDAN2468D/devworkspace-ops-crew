@@ -1,0 +1,26 @@
+$kind: http-request
+description: שולף את רשימת תבניות הפרומפטים המובנות בשרת ה-MCP דרך JSON-RPC 2.0 (prompts/list).
+url: "{{gateway_url}}/api/v1/mcp-server/rpc"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "jsonrpc": "2.0",
+      "id": 10,
+      "method": "prompts/list",
+      "params": {}
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('רשימת פרומפטים ב-MCP הוחזרה בהצלחה', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('jsonrpc', '2.0');
+          pm.expect(data.result.prompts).to.be.an('array').that.is.not.empty;
+      });
+    language: text/javascript
+order: 4000
