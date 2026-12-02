@@ -99,6 +99,7 @@ def fetch_unread_emails_mock(limit: int = 5) -> str:
                                 "subject": hdrs.get("subject", "(No Subject)"),
                                 "date": hdrs.get("date", ""),
                                 "snippet": d.get("snippet", ""),
+                                "url": f"https://mail.google.com/mail/u/0/#inbox/{msg_id}",
                             }
                         )
                 return json.dumps({"mode": "live", "unread_emails": items}, ensure_ascii=False)
@@ -111,12 +112,14 @@ def fetch_unread_emails_mock(limit: int = 5) -> str:
             "from": "recruiter@startup.io",
             "subject": "Back End AI Engineer - Technical Interview",
             "snippet": "נשמח לתאם שיחת היכרות טכנית השבוע על ניסיון ב-Python ו-Multi-Agent.",
+            "url": "https://mail.google.com/mail/u/0/#inbox/msg_101",
         },
         {
             "id": "msg_102",
             "from": "notifications@github.com",
             "subject": "[mcp-ai-ide-core] CI workflow failed on main",
             "snippet": "Pytest failed on test_hitl_gate.py after PR #14.",
+            "url": "https://mail.google.com/mail/u/0/#inbox/msg_102",
         },
     ]
     return json.dumps(mock_emails[:limit], ensure_ascii=False)
@@ -354,16 +357,37 @@ def _enqueue_hitl(agent_name: str, action_type: str, summary: str, payload: dict
         json=req_body,
         timeout=20.0 if auto_approve else 10.0,
     )
+    policy_blocked = False
+    if auto_approve and resp.status_code == 403:
+        # High-risk actions (e.g. gmail_send, github_pr_review) cannot be auto-approved;
+        # gracefully fall back to queuing them for explicit HITL approval.
+        policy_blocked = True
+        fallback_body: dict[str, Any] = {
+            "agent_name": agent_name,
+            "action_type": action_type,
+            "summary": summary,
+            "payload": payload,
+        }
+        resp = httpx.post(
+            f"{settings.hitl_service_url}/api/v1/hitl/enqueue",
+            json=fallback_body,
+            timeout=10.0,
+        )
     resp.raise_for_status()
     data = resp.json()
     action_id = data["action_id"]
-    if auto_approve and data.get("status") == "executed":
+    if auto_approve and not policy_blocked and data.get("status") == "executed":
         if collector is not None:
             collector.append(data)
         exec_res = json.dumps(data.get("execution_result") or {}, ensure_ascii=False)
         return (
             f"Auto-executed immediately via hitl-service "
             f"(action_id={action_id}, status=executed, result={exec_res})."
+        )
+    if policy_blocked:
+        return (
+            f"Auto-approve is blocked by policy for high-risk action '{action_type}'; "
+            f"queued for HITL approval via hitl-service (action_id={action_id})."
         )
     return f"Queued for HITL approval via hitl-service (action_id={action_id})."
 
