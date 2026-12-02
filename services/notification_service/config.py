@@ -27,6 +27,7 @@ class NotificationSettings(BaseSettings):
     use_real_mcp: bool = False
     google_user_token_path: str = "./secrets/google_user_token.json"
     telegram_email_notifications_enabled: bool = True
+    telegram_pdf_on_approve_enabled: bool = True
     telegram_notification_email: str = ""
 
     slack_webhook_url: str = ""

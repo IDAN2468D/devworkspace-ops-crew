@@ -890,3 +890,70 @@ def test_email_channel_auto_retries_on_gmail_429(monkeypatch: pytest.MonkeyPatch
     assert disp.history[-1].delivered is True
     assert disp.history[-1].payload["message_id"] == "msg_after_retry"
     assert disp.history[-1].payload["retry_attempt"] == 2
+
+
+def test_telegram_approve_uploads_drive_pdf_and_includes_link_in_email(monkeypatch):
+    from services.notification_service import drive_pdf
+    from services.notification_service import main as notif_main
+
+    captured: dict[str, object] = {}
+
+    async def fake_forward(action_id: str, approve: bool, note: str):
+        return {
+            "action_id": action_id,
+            "action_type": "github_pr_review",
+            "summary": "סקירת PR #20",
+            "status": "executed",
+            "execution_result": {"url": "https://github.com/org/repo/pull/20#review"},
+        }
+
+    def fake_upload_pdf_sync(settings, action_id: str, hitl_response: dict):
+        captured["pdf_action_id"] = action_id
+        return {
+            "uploaded": True,
+            "file_id": "drv_pdf_123",
+            "name": f"DevWorkspace-Action-{action_id}.pdf",
+            "url": "https://drive.google.com/file/d/drv_pdf_123/view",
+        }
+
+    async def fake_send_email(*, settings, dispatcher, event_type, subject, body, action_id=None):
+        captured["email_subject"] = subject
+        captured["email_body"] = body
+        return None
+
+    async def fake_tg_post(method: str, payload: dict):
+        captured.setdefault("tg_calls", []).append((method, payload))  # type: ignore[union-attr]
+        return {"ok": True}
+
+    monkeypatch.setattr(notif_main, "_forward_decision_to_hitl", fake_forward)
+    monkeypatch.setattr(drive_pdf, "_upload_pdf_sync", fake_upload_pdf_sync)
+    monkeypatch.setattr(notif_main, "send_telegram_action_email", fake_send_email)
+    monkeypatch.setattr(notif_main, "_telegram_api_post", fake_tg_post)
+    monkeypatch.setattr(notif_main.settings, "use_real_mcp", True)
+    monkeypatch.setattr(notif_main.settings, "telegram_pdf_on_approve_enabled", True)
+
+    res = asyncio.run(
+        notif_main._process_telegram_callback_query(
+            {
+                "id": "cb_pdf_1",
+                "data": "approve:act_pdf_99",
+                "message": {"chat": {"id": 123456}},
+            }
+        )
+    )
+    assert res["ok"] is True
+    assert res["drive_pdf"]["file_id"] == "drv_pdf_123"
+    assert captured["pdf_action_id"] == "act_pdf_99"
+    assert "https://drive.google.com/file/d/drv_pdf_123/view" in str(captured["email_body"])
+    send_msgs = [p for m, p in captured["tg_calls"] if m == "sendMessage"]  # type: ignore[misc]
+    assert any("https://drive.google.com/file/d/drv_pdf_123/view" in m["text"] for m in send_msgs)
+
+    # Ensure drive_upload_pdf action does not trigger a duplicate PDF upload
+    skipped = asyncio.run(
+        drive_pdf.upload_approved_action_pdf(
+            settings=notif_main.settings,
+            action_id="dup_1",
+            hitl_response={"action_type": "drive_upload_pdf"},
+        )
+    )
+    assert skipped is None
