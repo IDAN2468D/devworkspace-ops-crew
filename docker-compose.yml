@@ -210,6 +210,8 @@ services:
       HITL_SERVICE_URL: http://hitl-service:8002
       RAG_SERVICE_URL: http://rag-service:8003
       SEARCH_SERVICE_URL: http://search-service:8005
+      CUSTOM_MCP_URL: http://mcp-server-service:8008
+      USE_UNIFIED_MCP_GATEWAY: ${USE_UNIFIED_MCP_GATEWAY:-true}
       USE_REAL_MCP: ${USE_REAL_MCP:-true}
       REDIS_ENABLED: "true"
       REDIS_URL: redis://redis:6379/0
@@ -331,6 +333,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/hitl_db
       SEARCH_SERVICE_URL: http://search-service:8005
+      RAG_SERVICE_URL: http://rag-service:8003
       HITL_SERVICE_URL: http://hitl-service:8002
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
@@ -340,6 +343,8 @@ services:
       postgres:
         condition: service_healthy
       hitl-service:
+        condition: service_started
+      rag-service:
         condition: service_started
       search-service:
         condition: service_started

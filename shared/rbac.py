@@ -29,6 +29,11 @@ _VIEWER_ALLOWED_POST_PREFIXES = (
     "/api/v1/auth/logout",
 )
 _VIEWER_ALLOWED_MCP_TOOLS = frozenset({"search_workspace_hybrid", "db_readonly_query"})
+_VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
+    "workspace://specs/",
+    "workspace://hitl/",
+    "workspace://metrics/",
+)
 _ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/admin", "/api/v1/tenants")
 
 
@@ -84,6 +89,17 @@ def check_mcp_tool_permission(role: Role | str, tool_name: str) -> bool:
     if resolved in (Role.ADMIN, Role.DEVELOPER):
         return True
     return tool_name in _VIEWER_ALLOWED_MCP_TOOLS
+
+
+def check_mcp_resource_permission(role: Role | str, uri: str) -> bool:
+    """Check whether a role may read a static or dynamic Custom MCP Server resource URI."""
+    resolved = parse_role(role, default=Role.VIEWER)
+    if resolved in (Role.ADMIN, Role.DEVELOPER):
+        return True
+    clean_uri = (uri or "").strip().lower()
+    if clean_uri.startswith("workspace://events/"):
+        return False
+    return any(clean_uri.startswith(prefix) for prefix in _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES)
 
 
 def extract_tenant_context(

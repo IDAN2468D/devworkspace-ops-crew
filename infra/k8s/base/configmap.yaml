@@ -14,6 +14,8 @@ data:
   SCHEDULER_SERVICE_URL: "http://scheduler-service:8006"
   NOTIFICATION_SERVICE_URL: "http://notification-service:8007"
   MCP_SERVER_SERVICE_URL: "http://mcp-server-service:8008"
+  CUSTOM_MCP_URL: "http://mcp-server-service:8008"
+  USE_UNIFIED_MCP_GATEWAY: "true"
   AUDIT_SERVICE_URL: "http://audit-service:8009"
   GEMINI_MODEL_ID: "gemini-3.5-flash-lite"
   OPS_FAST_SINGLE_AGENT_FOR_TELEGRAM: "true"

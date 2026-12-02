@@ -15,6 +15,7 @@ from services.ops_agent_service.tools import (
     list_upcoming_calendar_events_mock,
     request_calendar_event,
     request_drive_organize,
+    request_drive_upload_pdf,
     request_github_issue,
     request_github_pr_review,
     request_gmail_draft,
@@ -65,6 +66,7 @@ def build_ops_supervisor(
             search_specs_elasticsearch,
             index_doc_to_rag,
             request_drive_organize,
+            request_drive_upload_pdf,
         ]
     )
 
@@ -83,6 +85,7 @@ def build_ops_supervisor(
         tools=gmail_tools,
         instructions=[
             "סווג מיילים לפי דחיפות (ראיונות עבודה, תקלות CI/CD, משימות).",
+            "לעולם אל תמציא כתובת מייל פיקטיבית (כמו owner@example.com או example.com). אם לא צוינה כתובת נמען — אל תפקיד טיוטה לכתובת מומצאת, אלא בקש מהמשתמש כתובת מייל אמיתית.",
             "כאשר מציגים קישור למייל ב-Gmail, השתמש תמיד בקישור הדפדפן https://mail.google.com/mail/u/0/#inbox/<message_id> ולעולם אל תציג כתובות API של gmail.googleapis.com.",
             "למיילים שדורשים תגובה, השתמש ב-request_gmail_draft להפקדת טיוטה.",
             "אם המשתמש מבקש לשלוח מייל או להכין טיוטה לפי שם פרטי בלבד ללא כתובת מייל, בדוק קודם במיילים האחרונים אם קיימת כתובת אמיתית. אם לא נמצאה כתובת — לעולם אל תמציא כתובת פיקטיבית (כמו example.com); בקש מהמשתמש את כתובת המייל לפני הפקדת הפעולה.",
@@ -186,6 +189,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         search_specs_elasticsearch,
         index_doc_to_rag,
         request_drive_organize,
+        request_drive_upload_pdf,
         mcp_bundle.calendar if mcp_bundle.calendar else list_upcoming_calendar_events_mock,
         request_calendar_event,
         mcp_bundle.github if mcp_bundle.github else list_open_github_items_mock,
@@ -204,7 +208,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
             "הפעל אך ורק את הכלים הרלוונטיים לבקשת המשתמש (אפשר להפעיל כמה כלים במקביל באותו סיבוב כדי לחסוך זמן ובקשות).",
             f"מאגר ברירת המחדל ב-GitHub הוא '{settings.github_default_repo}' — השתמש בו כאשר לא צוין owner/repo.",
             "אם המשתמש מבקש לשלוח מייל או לזמן פגישה לפי שם פרטי בלבד ללא כתובת מייל, בדוק קודם במיילים האחרונים אם קיימת כתובת אמיתית. אם לא נמצאה כתובת — לעולם אל תמציא כתובת פיקטיבית (כמו example.com); בקש מהמשתמש את כתובת המייל לפני הפקדת הפעולה.",
-            "בכל פעולת כתיבה (טיוטת מייל, קביעת פגישה ביומן, העברת קובץ בדרייב, פתיחת Issue או ביקורת PR) השתמש בכלי ה-request_* המתאים.",
+            "בכל פעולת כתיבה (טיוטת מייל, קביעת פגישה ביומן, העברת קובץ או העלאת דוח PDF לדרייב עם request_drive_upload_pdf, פתיחת Issue או ביקורת PR) השתמש בכלי ה-request_* המתאים.",
             "כאשר מציגים קישור למייל ב-Gmail, השתמש תמיד בקישור הדפדפן https://mail.google.com/mail/u/0/#inbox/<message_id> ולעולם אל תציג כתובות API של gmail.googleapis.com.",
             "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],

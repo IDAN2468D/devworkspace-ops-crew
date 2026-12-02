@@ -40,6 +40,8 @@ STATE_CHANGING_TOOLS = frozenset({
     "request_gmail_send",
     "drive_move",
     "request_drive_organize",
+    "drive_upload_pdf",
+    "request_drive_upload_pdf",
     "calendar_create",
     "calendar_event_create",
     "request_calendar_event",

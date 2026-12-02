@@ -29,7 +29,7 @@ def isolated_mcp_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_mcp_health_tools_and_jsonrpc_list(isolated_mcp_client: TestClient):
     h = isolated_mcp_client.get("/health")
     assert h.status_code == 200
-    assert h.json()["tools_count"] == 6
+    assert h.json()["tools_count"] == 11
     assert h.json()["resources_count"] == 3
 
     rpc_init = isolated_mcp_client.post(

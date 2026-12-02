@@ -84,3 +84,26 @@ cmd /c docker compose config -q
 - [x] הוספת תיקייה `11 - ביקורת ושחזור ריצות (Audit & Replay)` לאוסף ה-Postman.
 - [x] אימות תקרת 200 שורות לכל הקבצים החדשים תחת `services/audit_service/`.
 - [x] הרצת חבילת האימות המחייבת (`AGENTS.md`) ועדכון `STATE.md` ו-`README.md`.
+
+---
+
+# PLAN — תוכנית ביצוע מדורגת: Unified MCP Gateway (שלב 5.5)
+
+## שלב 5.5.1: ארגון מחדש של `mcp-server-service` והוספת Prompts + Dynamic Resources
+- [x] יצירת `services/mcp_server_service/prompts.py` (<150 שורות) עם 3 תבניות הפרומפטים (`spec_compliance_review`, `incident_triage`, `morning_ops_brief`).
+- [x] יצירת `services/mcp_server_service/resources.py` (<180 שורות) עם 3 משאבים סטטיים + 3 תבניות דינמיות (`specs/{doc_id}`, `hitl/{action_id}`, `events/topic/{topic}`).
+- [x] עדכון `services/mcp_server_service/server.py` לתמיכה ב-`prompts/list`, `prompts/get`, `resources/templates/list`, `resources/read` דינמי, `/api/v1/mcp-server/prompts` ומדדי Prometheus החדשים.
+- [x] עדכון `shared/rbac.py` עם `check_mcp_resource_permission(role, uri)` וטסטים ב-`tests/test_mcp_protocol_v2.py`.
+
+## שלב 5.5.2: מימוש 5 הכלים החדשים ואיחוד `TOOL_REGISTRY`
+- [x] יצירת `services/mcp_server_service/tools_ops.py` (`invoke_ops_crew`, `hitl_manage_action`, `search_dlq_events`) ו-`tools_dev.py` (`index_spec_document`, `run_evals_suite`).
+- [x] יצירת `services/mcp_server_service/tools_registry.py` המאחד את 6 הכלים הקיימים + 5 החדשים, וכתיבת `tests/test_mcp_new_tools.py`.
+
+## שלב 5.5.3: חיבור `ops-agent-service` ל-Unified MCP Gateway
+- [x] הוספת `use_unified_mcp_gateway` ב-`services/ops_agent_service/config.py`, מימוש `UnifiedMCPClient`, ניתוב `search_hybrid_specs` ו-`index_doc_to_rag` עם Fallback, והגנת רקורסיה `X-MCP-Origin` ב-`main.py`.
+- [x] כתיבת טסט אינטגרציה `tests/test_ops_unified_mcp.py`.
+
+## שלב 5.5.4: תיעוד, Postman, Grafana ואימות סופי
+- [x] הוספת 6 בקשות חדשות בעברית לתיקיית `10 - שרת MCP עצמאי (Custom MCP Server)` ב-Postman (`prompts/list`, `prompts/get`, `resources/templates/list`, `resources/read`, `hitl_manage_action`, `search_dlq_events`).
+- [x] עדכון דשבורד Grafana (`infra/grafana/provisioning/dashboards/ops_crew_overview.json`) עם פאנלים ל-`mcp_tool_latency_seconds` (לפי `caller`), `mcp_resource_reads_total` ו-`mcp_prompt_requests_total`.
+- [x] עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md` והרצת חבילת האימות המלאה (`AGENTS.md`).

@@ -41,6 +41,7 @@
 | 📊 **ניטור מלא (`Observability` + `OpenTelemetry`)** | `X-Correlation-ID` + `W3C traceparent` (`shared/tracing.py`) בכל 9 המיקרוסרוויסים ל-`Grafana Tempo`, מדדי `/metrics` ל-`Prometheus` + `alert_rules.yml`, דשבורדים מוזנים אוטומטית ב-`Grafana` (`ops_crew_overview.json`), `Kafka UI` ו-`Dead Letter Queue` (`ops.dlq`). |
 | 🚀 **שלב 5 — Enterprise AI Platform** | **SSE Streaming** (`POST /api/v1/ops/run/stream` + Live Telegram Progress), **Semantic Cache** (`Redis`) + **Model Fallback Router**, **HITL v2** (Policy Engine `LOW/MEDIUM/HIGH`, `PATCH` Edit, `Idempotency-Key`, TTL & Undo), **Telegram Multimodal** (`Voice` & `Screenshots`), **CI Self-Healing** (`ci.diagnosis.ready`), **RAG v2** (`SHA-256` Incremental Sync + Post-RRF Reranker & Citations), **Hybrid Evals** (`LLM-as-a-Judge` + Nightly Regression), ו-**Multi-Tenant RBAC** (`admin`/`developer`/`viewer`). |
 | 🕰️ **שלב 6 — Audit & Time-Travel Replay (`MongoDB 7`)** | מיקרוסרוויס #10 (`audit-service :8009`) הצורך פאסיבית את כל אירועי Kafka (`ALL_TOPICS`) אל `MongoDB 7` (`domain_events` + `agent_runs`), חושף ציר זמן מאוחד לפי `trace_id`, דוחות **MongoDB Aggregation** (עלויות, HITL, Guardrails), **Time-Travel Replay** (`dry_run` / `live` + Unified Diff) וייצוא ישיר ל-`evals/datasets/` (`JSONL`), עם אכיפת `RBAC` (`admin`/`developer`) ובידוד `tenant_id`. |
+| 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **11 כלי MCP** (כולל `invoke_ops_crew` עם הגנת רקורסיה `X-MCP-Origin`, `hitl_manage_action`, `search_dlq_events`, `index_spec_document`, `run_evals_suite`), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
 
 ---
 
@@ -67,7 +68,7 @@ flowchart TB
         SEARCH["search-service :8015 -> :8005<br/>Hybrid RRF • Full-Text • Audit Reports"]
         SCHED["scheduler-service :8006<br/>Persistent Cron • Job Run History"]
         NOTIF["notification-service :8007<br/>Telegram Task/Schedule Bot • Slack"]
-        MCPSRV["mcp-server-service :8008<br/>Custom MCP Server (JSON-RPC 2.0 • Jira • Read-Only DB • Pytest)"]
+        MCPSRV["mcp-server-service :8008<br/>Unified MCP Gateway (JSON-RPC 2.0 • Prompts • Dynamic Resources • 11 Tools)"]
         AUDIT["audit-service :8009<br/>Immutable Audit • Aggregations • Time-Travel Replay"]
     end
 
@@ -152,7 +153,7 @@ flowchart TB
 | **`search-service`** | `8015 → 8005` | צרכן Kafka בזמן אמת המאנדקס ל-Elasticsearch, חיפוש טקסט מלא, דוחות ו**חיפוש היברידי (`RRF` + Reranker + Citations)** | `Elasticsearch 8.15` + `Kafka` |
 | **`scheduler-service`** | `8006 → 8006` | מתזמן משימות אוטומטי (`morning_brief`, `drive_rag_sync`) עם תמיכת `5-field Cron`, שמירה מתמדת והיסטוריית ריצות (`job_runs`) | `PostgreSQL` (`scheduler_db`) + `Kafka` |
 | **`notification-service`** | `8007 → 8007` | התראות Kafka בזמן אמת ל-`Telegram` ו-`Slack` עם כפתורי `Approve/Edit/Reject`, מענה קולי, מולטי-מודאל (`Voice`/`Photo`), `getUpdates` Long Polling ומצב `dry_run` | `HTTP` + `Kafka` |
-| **`mcp-server-service`** | `8008 → 8008` | שרת MCP עצמאי (`JSON-RPC 2.0`) החושף כלי Jira, שאילתות PostgreSQL לקריאה בלבד והרצת Pytest מבוקרת | `PostgreSQL` (Read-Only) + `HTTP` |
+| **`mcp-server-service`** | `8008 → 8008` | **Unified MCP Gateway** (`JSON-RPC 2.0` + REST) החושף 11 כלים (Jira, Read-Only DB, Pytest, `invoke_ops_crew`, `hitl_manage_action`, `search_dlq_events`, `index_spec_document`, `run_evals_suite`), MCP Prompts ו-Dynamic Resource Templates תחת RBAC | `PostgreSQL` (Read-Only) + `HTTP` |
 | **`audit-service`** | `8009 → 8009` | צרכן Kafka פאסיבי על `ALL_TOPICS`, תיעוד `Immutable Audit` (`domain_events` + `agent_runs`), דוחות MongoDB Aggregation, **Time-Travel Replay** (`dry_run`/`live` + Diff) וייצוא `Eval JSONL` | `MongoDB 7` (עם `InMemoryAuditStore`) + `Kafka` |
 
 ### שירותי תשתית (`Docker Compose`)
@@ -272,6 +273,14 @@ flowchart TB
 | `POST` | `/api/v1/webhooks/github` | קליטת GitHub Webhook (`workflow_run` / `pull_request`), אימות `X-Hub-Signature-256` (`HMAC-SHA256`), פרסום ל-Kafka וטריאז' אוטומטי |
 | `POST` | `/api/v1/webhooks/gmail` | קליטת התראת `Google Pub/Sub Push`, אימות `X-Webhook-Token`, פענוח Base64 ופרסום ל-Kafka |
 
+### 🔌 שער MCP אחוד (`Unified MCP Gateway` — `:8008`, נחשף דרך `api-gateway`)
+| מתודה | נתיב | תיאור |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/mcp-server/rpc` | נקודת קצה `JSON-RPC 2.0` מלאה: `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list`, `resources/read` (סטטי ודינמי) |
+| `GET` | `/api/v1/mcp-server/tools` | רשימת כל 11 כלי ה-MCP החשופים כולל סכמות והרשאות RBAC |
+| `GET` | `/api/v1/mcp-server/prompts` | רשימת תבניות הפרומפטים המובנות (`spec_compliance_review`, `incident_triage`, `morning_ops_brief`) |
+| `POST` | `/api/v1/mcp-server/tools/{tool_name}` | הפעלת כלי MCP ישירות ב-REST (כגון `hitl_manage_action`, `search_dlq_events`, `invoke_ops_crew`, `index_spec_document`, `run_evals_suite`) |
+
 ### 🕰️ ביקורת בלתי-משתנה ושחזור ריצות (`Audit Service` — RBAC: `admin`, `developer`)
 | מתודה | נתיב | תיאור |
 | :--- | :--- | :--- |
@@ -376,7 +385,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 ---
 
-## 📮 אוסף Postman (`v3` — 11 תיקיות, 47 בקשות)
+## 📮 אוסף Postman (`v3` — 11 תיקיות, 53 בקשות)
 
 הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id`, `job_id`, `trace_id` ו-`run_id`):
 
@@ -391,7 +400,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 | `07` | **מתזמן משימות ואוטומציה (`Scheduler`)** | רשימת משימות, יצירת משימת Cron, הפעלה ידנית, היסטוריית ריצות (`runs`) ומחיקה |
 | `08` | **התראות ואישורים מהנייד (`Notifications`)** | היסטוריית התראות, שליחת התראת בדיקה, Telegram Callback ו-Slack Interactive |
 | `09` | **וובהוקים בזמן אמת (`Webhooks`)** | סימולציית GitHub Webhook (`workflow_run` failure) ו-Gmail Pub/Sub Push (Base64) |
-| `10` | **שרת MCP עצמאי (`Custom MCP Server`)** | שליפת כלי MCP, שאילתת Jira דרך MCP וקריאת JSON-RPC 2.0 (`tools/list`) |
+| `10` | **שרת MCP עצמאי (`Custom MCP Server`)** | שליפת כלי MCP, שאילתת Jira, `JSON-RPC 2.0` (`tools/list`, `prompts/list`, `prompts/get`, `resources/templates/list`, `resources/read` דינמי), `hitl_manage_action` ו-`search_dlq_events` |
 | `11` | **ביקורת ושחזור ריצות (`Audit & Replay`)** | שליפת Traces, ציר זמן מלא לפי `trace_id`, דוח אנליטיקת MongoDB, שחזור ריצה (`Replay`) וייצוא `Eval JSONL` |
 
 ---
@@ -445,12 +454,13 @@ devworkspace-ops-crew/
 │   ├── search_service/                 # פורט 8015->8005 — Elasticsearch + Hybrid Search (RRF + Reranker)
 │   ├── scheduler_service/              # פורט 8006 — Persistent PostgreSQL Cron + Run History
 │   ├── notification_service/           # פורט 8007 — Telegram Interactive/Voice/Multimodal Bot + Slack HITL
-│   ├── mcp_server_service/             # פורט 8008 — Custom MCP Server (JSON-RPC 2.0, Jira, Read-Only DB, Pytest)
+│   ├── mcp_server_service/             # פורט 8008 — Unified MCP Gateway (JSON-RPC 2.0, Prompts, Dynamic Resources, 11 Tools)
 │   └── audit_service/                  # פורט 8009 — MongoDB Immutable Audit, Aggregations, Replay & Eval Export
 ├── infra/
+│   ├── grafana/                        # Provisioned Dashboards (ops_crew_overview.json כולל פאנלי MCP)
 │   ├── k8s/                            # Kustomize base + local/prod overlays (10 services + MongoDB/Tempo/etc.)
 │   ├── postgres/init-dbs.sql           # יצירת auth_db, hitl_db, scheduler_db
 │   └── prometheus/prometheus.yml       # הגדרות Scrape ל-10 המיקרוסרוויסים + alert_rules.yml
-├── postman/                            # אוסף Postman v3 (11 תיקיות, 47 בקשות)
+├── postman/                            # אוסף Postman v3 (11 תיקיות, 53 בקשות)
 └── tests/                              # טסטים יחידתיים ואינטגרטיביים (כולל test_audit_service.py)
 ```

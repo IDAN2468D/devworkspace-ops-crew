@@ -2,7 +2,7 @@
 
 - **ענף פעיל:** `feat/phase6-mongo-audit-replay`
 - **תאריך עדכון אחרון:** `2026-12-02`
-- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 6 — 10 מיקרוסרוויסים + `audit-service` + `MongoDB 7` Audit & Time-Travel Replay) הושלמו (`146 passed` ב-21 קובצי בדיקות, 11 תיקיות Postman, כל הקבצים החדשים <=200 שורות).
+- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 6 + שלב 5.5 Unified MCP Gateway — 10 מיקרוסרוויסים + Unified MCP Gateway + `audit-service` + `MongoDB 7` Audit & Time-Travel Replay) הושלמו (11 תיקיות Postman / 53 בקשות, דשבורד Grafana מעודכן עם פאנלי MCP, כל הקבצים החדשים <=200 שורות).
 
 ## מיפוי שימושים בתיקיית `app/` (מונולית מורשת)
 | קובץ תלוי | שימוש ב-`app/` | סטטוס |
@@ -29,3 +29,4 @@
 - [x] שלב 6.3: ניתוב `/api/v1/audit/*` + אכיפת RBAC (`admin`/`developer`, `viewer -> 403`, Anti-Spoofing `X-Tenant-ID`) ב-`api-gateway`, ניטור ב-`infra/prometheus/prometheus.yml` ומניפסטים ב-`infra/k8s/base/{infra/mongodb.yaml,services/audit-service.yaml}`
 - [x] שלב 6.4: בדיקות `tests/test_audit_service.py` (8 בדיקות, סה"כ `146 passed`), תיקייה 11 ב-Postman (`11 - ביקורת ושחזור ריצות (Audit & Replay)`), ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `README.md`
 - [x] תיקון Telegram Email & HITL: Fallback אוטומטי ל-`pending` עבור פעולות `HIGH` (כמו `gmail_send`) תחת `TELEGRAM_AUTO_EXECUTE=true` עם שליחת כרטיס `Approve/Reject` בטלגרם, והוספת ערוץ התראות מייל אוטומטי (`services/notification_service/email_channel.py` + פקודת `/email`) לפעולות מהטלגרם.
+- [x] שלב 5.5 (Unified MCP Gateway & Protocol Upgrade): שדרוג `mcp-server-service` ל-Unified MCP Gateway עם MCP Prompts (`prompts/list`, `prompts/get`), Dynamic Resource Templates (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), 5 כלים חדשים (`invoke_ops_crew` עם הגנת רקורסיה `X-MCP-Origin`, `hitl_manage_action` עם `undo` ל-`admin` בלבד, `search_dlq_events`, `index_spec_document`, `run_evals_suite`), חיבור `ops-agent-service` דרך `UnifiedMCPClient` עם Fallback, מדדי Prometheus (`mcp_resource_reads_total`, `mcp_prompt_requests_total`, `caller` label) + פאנלי Grafana ב-`ops_crew_overview.json`, ו-6 בקשות Postman חדשות בתיקייה 10 (סה"כ 53 בקשות).

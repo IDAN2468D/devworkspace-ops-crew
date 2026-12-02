@@ -16,6 +16,8 @@ class OpsAgentSettings(BaseSettings):
     rag_service_url: str = "http://rag-service:8003"
     search_service_url: str = "http://search-service:8005"
     mcp_server_service_url: str = "http://mcp-server-service:8008"
+    custom_mcp_url: str = "http://mcp-server-service:8008"
+    use_unified_mcp_gateway: bool = True
 
     # MCP Configuration
     use_real_mcp: bool = False

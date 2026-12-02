@@ -10,6 +10,7 @@ class MCPServerSettings(BaseSettings):
     transport: str = "streamable-http"
 
     search_service_url: str = "http://search-service:8005"
+    rag_service_url: str = "http://rag-service:8003"
     hitl_service_url: str = "http://hitl-service:8002"
     scheduler_service_url: str = "http://scheduler-service:8006"
     ops_agent_service_url: str = "http://ops-agent-service:8004"

@@ -1,0 +1,22 @@
+$kind: http-request
+description: מפעיל את כלי ה-MCP search_dlq_events לחיפוש וסינון הודעות שנפלו לתור ops.dlq דרך search-service.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/search_dlq_events"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "*",
+      "limit": 10
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('חיפוש אירועי DLQ דרך MCP הצליח', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json()).to.have.property('result');
+      });
+    language: text/javascript
+order: 9000

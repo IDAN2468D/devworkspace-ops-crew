@@ -4,116 +4,73 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 
+from services.mcp_server_service import prompts as mcp_prompts
+from services.mcp_server_service import resources as mcp_resources
+from services.mcp_server_service import tools_registry as mcp_tools
 from services.mcp_server_service.config import get_mcp_server_settings
-from services.mcp_server_service.tools_dev import (
-    db_readonly_query,
-    jira_query_or_create,
-    run_targeted_tests,
-)
-from services.mcp_server_service.tools_ops import (
-    enqueue_hitl_action,
-    manage_scheduled_job,
-    read_hitl_pending_resource,
-    read_metrics_summary_resource,
-    read_specs_list_resource,
-    search_workspace_hybrid,
-)
-from shared.auth_utils import DEFAULT_ROLE, decode_jwt_token
+from services.mcp_server_service.resources import RESOURCE_REGISTRY
+from services.mcp_server_service.tools_registry import TOOL_REGISTRY
+from shared.auth_utils import DEFAULT_ROLE, DEFAULT_TENANT_ID, decode_jwt_token
 from shared.errors import register_error_handlers
 from shared.observability import register_observability
-from shared.rbac import check_mcp_tool_permission, check_permission
+from shared.rbac import check_mcp_tool_permission, check_permission, parse_role
 from shared.tracing import init_tracing
 
 settings = get_mcp_server_settings()
-
 app = FastAPI(
     title="DevWorkspace Custom MCP Server",
-    version="2.0.0",
-    description="Streamable HTTP / JSON-RPC 2.0 MCP Server exposing Ops & Dev Lifecycle tools and resources",
+    version="2.1.0",
+    description="Unified MCP Gateway (Streamable HTTP / JSON-RPC 2.0) exposing Ops & Dev tools, prompts, and resources",
 )
 metrics_registry = register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 init_tracing(app, settings.service_name)
 
 
-def _tool_spec(fn: Any, description: str, props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
-    return {
-        "fn": fn,
-        "description": description,
-        "inputSchema": {"type": "object", "properties": props, "required": required or []},
-    }
+def _resolve_caller(request: Request) -> str:
+    return "ops-agent" if request.headers.get("x-mcp-caller", "").strip().lower() == "ops-agent" else "external"
 
 
-TOOL_REGISTRY: dict[str, dict[str, Any]] = {
-    "search_workspace_hybrid": _tool_spec(
-        search_workspace_hybrid,
-        "Hybrid RRF search over Elasticsearch + ChromaDB SPEC docs",
-        {"query": {"type": "string"}, "top_k": {"type": "integer", "default": 5}},
-        ["query"],
-    ),
-    "enqueue_hitl_action": _tool_spec(
-        enqueue_hitl_action,
-        "Enqueue a write action in hitl-service for human approval",
-        {"action_type": {"type": "string"}, "payload": {"type": "object"}, "reason": {"type": "string"}},
-        ["action_type", "payload", "reason"],
-    ),
-    "manage_scheduled_job": _tool_spec(
-        manage_scheduled_job,
-        "List, create, trigger, or delete scheduled jobs in scheduler-service",
-        {"operation": {"type": "string"}, "cron": {"type": "string"}, "task_prompt": {"type": "string"}, "job_id": {"type": "string"}},
-        ["operation"],
-    ),
-    "jira_query_or_create": _tool_spec(
-        jira_query_or_create,
-        "Query Jira issues (read-only) or enqueue Jira creation through HITL",
-        {"action": {"type": "string"}, "jql": {"type": "string"}, "issue_payload": {"type": "object"}},
-        ["action"],
-    ),
-    "db_readonly_query": _tool_spec(
-        db_readonly_query,
-        "Execute a validated SELECT-only SQL query with enforced LIMIT and 3s timeout",
-        {"sql": {"type": "string"}, "max_limit": {"type": "integer", "default": 50}},
-        ["sql"],
-    ),
-    "run_targeted_tests": _tool_spec(
-        run_targeted_tests,
-        "Run pytest restricted to tests/ and return concise pass/fail summary",
-        {"test_path": {"type": "string", "default": "tests/test_hitl.py"}},
-    ),
-}
-
-RESOURCE_REGISTRY: dict[str, dict[str, Any]] = {
-    "workspace://specs/list": {"fn": read_specs_list_resource, "description": "Indexed SPEC documents"},
-    "workspace://hitl/pending": {"fn": read_hitl_pending_resource, "description": "Pending HITL actions"},
-    "workspace://metrics/summary": {"fn": read_metrics_summary_resource, "description": "Audit & metrics summary"},
-}
-
-
-def _verify_mcp_auth(request: Request, tool_name: str | None = None) -> dict[str, Any] | None:
-    if not settings.auth_required:
-        return None
-    auth_header = request.headers.get("authorization", "")
-    if not auth_header.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Bearer JWT required for MCP Server")
-    claims = decode_jwt_token(auth_header[7:].strip(), settings.jwt_secret_key, settings.jwt_algorithm)
-    role = str(claims.get("role") or DEFAULT_ROLE)
+def _verify_mcp_auth(
+    request: Request, *, tool_name: str | None = None, arguments: dict[str, Any] | None = None
+) -> tuple[str, str]:
+    tenant_id = request.headers.get("x-tenant-id", "").strip() or DEFAULT_TENANT_ID
+    role = parse_role(request.headers.get("x-user-role") or DEFAULT_ROLE).value
+    if settings.auth_required:
+        auth_header = request.headers.get("authorization", "")
+        if not auth_header.lower().startswith("bearer "):
+            raise HTTPException(status_code=401, detail="Bearer JWT required for MCP Server")
+        claims = decode_jwt_token(auth_header[7:].strip(), settings.jwt_secret_key, settings.jwt_algorithm)
+        role = parse_role(claims.get("role") or DEFAULT_ROLE).value
+        tenant_id = str(claims.get("tenant_id") or tenant_id)
+        if tool_name is None and request.url.path not in ("/mcp", "/api/v1/mcp-server/rpc"):
+            if not check_permission(role, request.method, request.url.path):
+                raise HTTPException(status_code=403, detail=f"Role '{role}' is forbidden from {request.method} {request.url.path}")
     if tool_name is not None:
-        if not check_mcp_tool_permission(role, tool_name):
+        if not check_mcp_tool_permission(role, tool_name) or not mcp_tools.check_tool_role_permission(role, tool_name, arguments):
             raise HTTPException(status_code=403, detail=f"Role '{role}' is forbidden from MCP tool '{tool_name}'")
-    elif not check_permission(role, request.method, request.url.path) and request.url.path not in ("/mcp", "/api/v1/mcp-server/rpc"):
-        raise HTTPException(status_code=403, detail=f"Role '{role}' is forbidden from {request.method} {request.url.path}")
-    return claims
+    return role, tenant_id
 
 
-async def _invoke_tool(name: str, arguments: dict[str, Any]) -> Any:
-    entry = TOOL_REGISTRY.get(name)
+async def _invoke_tool(
+    name: str, arguments: dict[str, Any], *, caller: str = "external", role: str = DEFAULT_ROLE, tenant_id: str = DEFAULT_TENANT_ID
+) -> Any:
+    entry = mcp_tools.get_tool_entry(name)
     if not entry:
         raise HTTPException(status_code=404, detail=f"Unknown MCP tool '{name}'")
-    t0 = time.perf_counter()
-    status_label = "ok"
+    fn, call_kwargs = entry["fn"], dict(arguments)
+    params = inspect.signature(fn).parameters
+    if "tenant_id" in params and "tenant_id" not in call_kwargs:
+        call_kwargs["tenant_id"] = tenant_id
+    if "caller_role" in params and "caller_role" not in call_kwargs:
+        call_kwargs["caller_role"] = role
+    t0, status_label = time.perf_counter(), "ok"
     try:
-        res = entry["fn"](**arguments)
+        res = fn(**call_kwargs)
         return await res if inspect.isawaitable(res) else res
+    except PermissionError as exc:
+        status_label = "forbidden"
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except (ValueError, FileNotFoundError) as exc:
         status_label = "client_error"
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -124,73 +81,115 @@ async def _invoke_tool(name: str, arguments: dict[str, Any]) -> Any:
         metrics_registry.observe_custom_latency(
             "mcp_tool_latency_seconds",
             "Latency of Custom MCP Server tool executions in seconds.",
-            {"service": settings.service_name, "tool": name, "status": status_label},
+            {"service": settings.service_name, "tool": name, "status": status_label, "caller": caller},
             time.perf_counter() - t0,
+        )
+
+
+async def _read_resource_with_metrics(uri: str, *, role: str, tenant_id: str) -> dict[str, Any]:
+    template, status_label = uri, "ok"
+    try:
+        template, result = await mcp_resources.read_resource(uri, role=role, tenant_id=tenant_id)
+        return result
+    except PermissionError as exc:
+        status_label = "forbidden"
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except LookupError as exc:
+        status_label = "not_found"
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        metrics_registry.inc_counter(
+            "mcp_resource_reads_total", "Total number of Custom MCP Server resource reads.",
+            {"service": settings.service_name, "template": template, "status": status_label},
+        )
+
+
+def _get_prompt_with_metrics(name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    status_label = "ok"
+    try:
+        return mcp_prompts.get_prompt(name, arguments)
+    except LookupError as exc:
+        status_label = "not_found"
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        status_label = "client_error"
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        metrics_registry.inc_counter(
+            "mcp_prompt_requests_total", "Total number of Custom MCP Server prompt requests.",
+            {"service": settings.service_name, "prompt_name": name, "status": status_label},
         )
 
 
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
-        "service": settings.service_name,
-        "status": "ok",
-        "transport": settings.transport,
-        "tools_count": len(TOOL_REGISTRY),
-        "resources_count": len(RESOURCE_REGISTRY),
+        "service": settings.service_name, "status": "ok", "transport": settings.transport,
+        "tools_count": len(TOOL_REGISTRY), "resources_count": len(RESOURCE_REGISTRY),
+        "resource_templates_count": len(mcp_resources.RESOURCE_TEMPLATES), "prompts_count": len(mcp_prompts.PROMPT_REGISTRY),
     }
 
 
 @app.get("/api/v1/mcp-server/tools")
 def list_tools(request: Request) -> dict[str, Any]:
     _verify_mcp_auth(request)
-    return {"tools": [{"name": k, "description": v["description"], "inputSchema": v["inputSchema"]} for k, v in TOOL_REGISTRY.items()]}
+    return {"tools": mcp_tools.list_tool_definitions()}
 
 
 @app.post("/api/v1/mcp-server/tools/{tool_name}")
 async def call_tool_rest(tool_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
-    _verify_mcp_auth(request, tool_name=tool_name)
-    return {"tool": tool_name, "result": await _invoke_tool(tool_name, body)}
+    role, tenant_id = _verify_mcp_auth(request, tool_name=tool_name, arguments=body)
+    res = await _invoke_tool(tool_name, body, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)
+    return {"tool": tool_name, "result": res}
 
 
 @app.get("/api/v1/mcp-server/resources")
 async def read_resource_rest(request: Request, uri: str | None = None) -> dict[str, Any]:
-    _verify_mcp_auth(request)
+    role, tenant_id = _verify_mcp_auth(request)
     if not uri:
-        return {"resources": [{"uri": k, "description": v["description"]} for k, v in RESOURCE_REGISTRY.items()]}
-    entry = RESOURCE_REGISTRY.get(uri)
-    if not entry:
-        raise HTTPException(status_code=404, detail=f"Unknown MCP resource '{uri}'")
-    return await entry["fn"]()
+        return {"resources": mcp_resources.list_static_resources(), "resourceTemplates": mcp_resources.list_resource_templates()}
+    return await _read_resource_with_metrics(uri, role=role, tenant_id=tenant_id)
+
+
+@app.get("/api/v1/mcp-server/prompts")
+def list_prompts_rest(request: Request) -> dict[str, Any]:
+    _verify_mcp_auth(request)
+    return {"prompts": mcp_prompts.list_prompts()}
+
+
+@app.post("/api/v1/mcp-server/prompts/{prompt_name}")
+def get_prompt_rest(prompt_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
+    _verify_mcp_auth(request)
+    return _get_prompt_with_metrics(prompt_name, body)
 
 
 @app.post("/mcp")
 @app.post("/api/v1/mcp-server/rpc")
 async def mcp_jsonrpc(payload: dict[str, Any], request: Request) -> dict[str, Any]:
-    """Streamable HTTP JSON-RPC 2.0 endpoint for external MCP clients (Cursor/Claude Code)."""
-    req_id = payload.get("id")
-    method = str(payload.get("method") or "")
-    params = payload.get("params") or {}
-    _verify_mcp_auth(request, tool_name=str(params.get("name") or "") if method == "tools/call" else None)
-
+    """Streamable HTTP JSON-RPC 2.0 endpoint for internal agents and external MCP clients."""
+    req_id, method, params = payload.get("id"), str(payload.get("method") or ""), payload.get("params") or {}
+    is_tool_call = method == "tools/call"
+    role, tenant_id = _verify_mcp_auth(
+        request,
+        tool_name=str(params.get("name") or "") if is_tool_call else None,
+        arguments=(params.get("arguments") or {}) if is_tool_call else None,
+    )
     if method == "initialize":
-        result: Any = {
-            "protocolVersion": "2024-11-05",
-            "serverInfo": {"name": settings.service_name, "version": "2.0.0"},
-            "capabilities": {"tools": {}, "resources": {}},
-        }
+        result: Any = {"protocolVersion": "2024-11-05", "serverInfo": {"name": settings.service_name, "version": "2.1.0"}, "capabilities": {"tools": {}, "resources": {}, "prompts": {}}}
     elif method == "tools/list":
-        result = {"tools": [{"name": k, "description": v["description"], "inputSchema": v["inputSchema"]} for k, v in TOOL_REGISTRY.items()]}
-    elif method == "tools/call":
-        result = {"content": await _invoke_tool(str(params.get("name") or ""), params.get("arguments") or {})}
+        result = {"tools": mcp_tools.list_tool_definitions()}
+    elif is_tool_call:
+        result = {"content": await _invoke_tool(str(params.get("name") or ""), params.get("arguments") or {}, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)}
     elif method == "resources/list":
-        result = {"resources": [{"uri": k, "description": v["description"]} for k, v in RESOURCE_REGISTRY.items()]}
+        result = {"resources": mcp_resources.list_static_resources()}
+    elif method == "resources/templates/list":
+        result = {"resourceTemplates": mcp_resources.list_resource_templates()}
     elif method == "resources/read":
-        uri = str(params.get("uri") or "")
-        entry = RESOURCE_REGISTRY.get(uri)
-        if not entry:
-            raise HTTPException(status_code=404, detail=f"Unknown MCP resource '{uri}'")
-        result = await entry["fn"]()
+        result = await _read_resource_with_metrics(str(params.get("uri") or ""), role=role, tenant_id=tenant_id)
+    elif method == "prompts/list":
+        result = {"prompts": mcp_prompts.list_prompts()}
+    elif method == "prompts/get":
+        result = _get_prompt_with_metrics(str(params.get("name") or ""), params.get("arguments") or {})
     else:
         raise HTTPException(status_code=400, detail=f"Unsupported MCP method '{method}'")
-
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
