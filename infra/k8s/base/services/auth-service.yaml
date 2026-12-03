@@ -20,6 +20,7 @@ spec:
       initContainers:
         - name: alembic-migrate
           image: ghcr.io/idan2468d/devworkspace-auth_service:latest
+          workingDir: /app
           command: ["alembic", "-c", "services/auth_service/alembic.ini", "upgrade", "head"]
           envFrom:
             - configMapRef:

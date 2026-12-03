@@ -6,6 +6,7 @@ COPY services/audit_service/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY shared ./shared
+COPY evals ./evals
 COPY services/__init__.py ./services/__init__.py
 COPY services/audit_service ./services/audit_service
 

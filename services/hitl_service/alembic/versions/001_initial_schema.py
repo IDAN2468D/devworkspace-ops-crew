@@ -16,25 +16,33 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "pending_actions",
-        sa.Column("action_id", sa.String(length=36), primary_key=True),
-        sa.Column("tenant_id", sa.String(length=64), nullable=False, server_default="default"),
-        sa.Column("agent_name", sa.String(length=80), nullable=False),
-        sa.Column("action_type", sa.String(length=64), nullable=False),
-        sa.Column("risk_level", sa.String(length=16), nullable=False, server_default="MEDIUM"),
-        sa.Column("summary", sa.Text(), nullable=False),
-        sa.Column("payload", sa.JSON(), nullable=False),
-        sa.Column("status", sa.String(length=24), nullable=False, server_default="pending"),
-        sa.Column("decision_note", sa.Text(), nullable=True),
-        sa.Column("execution_result", sa.JSON(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-    )
-    op.create_index("ix_pending_actions_tenant_id", "pending_actions", ["tenant_id"])
-    op.create_index("ix_pending_actions_action_type", "pending_actions", ["action_type"])
-    op.create_index("ix_pending_actions_risk_level", "pending_actions", ["risk_level"])
-    op.create_index("ix_pending_actions_status", "pending_actions", ["status"])
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    if not inspector.has_table("pending_actions"):
+        op.create_table(
+            "pending_actions",
+            sa.Column("action_id", sa.String(length=36), primary_key=True),
+            sa.Column("tenant_id", sa.String(length=64), nullable=False, server_default="default"),
+            sa.Column("agent_name", sa.String(length=80), nullable=False),
+            sa.Column("action_type", sa.String(length=64), nullable=False),
+            sa.Column("risk_level", sa.String(length=16), nullable=False, server_default="MEDIUM"),
+            sa.Column("summary", sa.Text(), nullable=False),
+            sa.Column("payload", sa.JSON(), nullable=False),
+            sa.Column("status", sa.String(length=24), nullable=False, server_default="pending"),
+            sa.Column("decision_note", sa.Text(), nullable=True),
+            sa.Column("execution_result", sa.JSON(), nullable=True),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+        )
+    existing_indexes = {idx["name"] for idx in sa.inspect(bind).get_indexes("pending_actions")}
+    for idx_name, cols in (
+        ("ix_pending_actions_tenant_id", ["tenant_id"]),
+        ("ix_pending_actions_action_type", ["action_type"]),
+        ("ix_pending_actions_risk_level", ["risk_level"]),
+        ("ix_pending_actions_status", ["status"]),
+    ):
+        if idx_name not in existing_indexes:
+            op.create_index(idx_name, "pending_actions", cols)
 
 
 def downgrade() -> None:

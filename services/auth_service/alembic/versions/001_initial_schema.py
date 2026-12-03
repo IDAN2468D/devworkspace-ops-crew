@@ -16,22 +16,28 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "users",
-        sa.Column("user_id", sa.String(length=36), primary_key=True),
-        sa.Column("google_sub", sa.String(length=128), nullable=False),
-        sa.Column("email", sa.String(length=255), nullable=False),
-        sa.Column("name", sa.String(length=255), nullable=False),
-        sa.Column("picture_url", sa.Text(), nullable=True),
-        sa.Column("google_access_token", sa.Text(), nullable=True),
-        sa.Column("google_refresh_token", sa.Text(), nullable=True),
-        sa.Column("google_scopes", sa.Text(), nullable=True),
-        sa.Column("token_expires_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-    )
-    op.create_index("ix_users_google_sub", "users", ["google_sub"], unique=True)
-    op.create_index("ix_users_email", "users", ["email"], unique=True)
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    if not inspector.has_table("users"):
+        op.create_table(
+            "users",
+            sa.Column("user_id", sa.String(length=36), primary_key=True),
+            sa.Column("google_sub", sa.String(length=128), nullable=False),
+            sa.Column("email", sa.String(length=255), nullable=False),
+            sa.Column("name", sa.String(length=255), nullable=False),
+            sa.Column("picture_url", sa.Text(), nullable=True),
+            sa.Column("google_access_token", sa.Text(), nullable=True),
+            sa.Column("google_refresh_token", sa.Text(), nullable=True),
+            sa.Column("google_scopes", sa.Text(), nullable=True),
+            sa.Column("token_expires_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+        )
+    existing_indexes = {idx["name"] for idx in sa.inspect(bind).get_indexes("users")}
+    if "ix_users_google_sub" not in existing_indexes:
+        op.create_index("ix_users_google_sub", "users", ["google_sub"], unique=True)
+    if "ix_users_email" not in existing_indexes:
+        op.create_index("ix_users_email", "users", ["email"], unique=True)
 
 
 def downgrade() -> None:
