@@ -17,6 +17,28 @@ spec:
         app: scheduler-service
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      initContainers:
+        - name: alembic-migrate
+          image: ghcr.io/idan2468d/devworkspace-scheduler_service:latest
+          command: ["alembic", "-c", "services/scheduler_service/alembic.ini", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/scheduler_db"
       containers:
         - name: scheduler-service
           image: ghcr.io/idan2468d/devworkspace-scheduler_service:latest

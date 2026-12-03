@@ -24,6 +24,7 @@ class SyncDecision(BaseModel):
     status: Literal["created", "updated", "unchanged"]
     record: SyncRecord
     should_embed: bool
+    old_hash: str | None = None
 
 
 class IncrementalSyncTracker:
@@ -74,6 +75,7 @@ class IncrementalSyncTracker:
             return SyncDecision(status="unchanged", record=existing, should_embed=False)
 
         if existing is not None:
+            old_hash = existing.sha256_hash
             record = SyncRecord(
                 doc_id=doc_id,
                 sha256_hash=digest,
@@ -82,6 +84,7 @@ class IncrementalSyncTracker:
             )
             status: Literal["created", "updated", "unchanged"] = "updated"
         else:
+            old_hash = None
             record = SyncRecord(
                 doc_id=doc_id,
                 sha256_hash=digest,
@@ -92,7 +95,14 @@ class IncrementalSyncTracker:
 
         self._records[doc_id] = record
         self._save()
-        return SyncDecision(status=status, record=record, should_embed=True)
+        return SyncDecision(status=status, record=record, should_embed=True, old_hash=old_hash)
+
+    def delete_record(self, doc_id: str) -> SyncRecord | None:
+        """Remove a tracked document record and persist tracker state."""
+        removed = self._records.pop(doc_id, None)
+        if removed is not None:
+            self._save()
+        return removed
 
     def get_record(self, doc_id: str) -> SyncRecord | None:
         return self._records.get(doc_id)

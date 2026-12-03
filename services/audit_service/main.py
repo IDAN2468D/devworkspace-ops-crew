@@ -9,8 +9,9 @@ from uuid import uuid4
 from fastapi import Body, FastAPI, Header, HTTPException, Query
 
 from services.audit_service.config import get_audit_settings
+from services.audit_service.counterfactual import CounterfactualCompareRequest
 from services.audit_service.mongo_store import AuditMongoStore, InMemoryAuditStore
-from services.audit_service.replay import export_eval_jsonl, replay_agent_run
+from services.audit_service.replay import compare_trace_replay, export_eval_jsonl, replay_agent_run
 from shared.errors import register_error_handlers
 from shared.events import ALL_TOPICS, TOPIC_OPS_RUN_COMPLETED, KafkaEventBus
 from shared.observability import register_observability
@@ -25,25 +26,19 @@ from shared.schemas import (
 from shared.tracing import init_tracing
 
 logger = logging.getLogger(__name__)
-METRIC_EVENTS_INGESTED = "audit_events_ingested_total"
-METRIC_REPLAYS_TOTAL = "audit_replays_total"
+METRIC_EVENTS_INGESTED, METRIC_REPLAYS_TOTAL = "audit_events_ingested_total", "audit_replays_total"
 
 settings = get_audit_settings()
 store: AuditMongoStore | InMemoryAuditStore = (
     AuditMongoStore(settings.mongo_uri, settings.mongo_db_name) if settings.mongo_enabled else InMemoryAuditStore()
 )
-event_bus = KafkaEventBus(
-    service_name=settings.service_name,
-    bootstrap_servers=settings.kafka_bootstrap_servers,
-    enabled=settings.kafka_enabled,
-)
+event_bus = KafkaEventBus(service_name=settings.service_name, bootstrap_servers=settings.kafka_bootstrap_servers, enabled=settings.kafka_enabled)
 
 
 def _resolve_tenant(header_tenant: str | None, query_tenant: str | None = None) -> str:
-    if header_tenant and header_tenant.strip():
-        return header_tenant.strip()
-    if query_tenant and query_tenant.strip():
-        return query_tenant.strip()
+    for val in (header_tenant, query_tenant):
+        if val and val.strip():
+            return val.strip()
     return "default"
 
 
@@ -139,10 +134,7 @@ async def list_traces(
 
 
 @app.get("/api/v1/audit/traces/{trace_id}")
-async def get_trace(
-    trace_id: str, x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
-    tenant_id: str | None = Query(default=None),
-) -> dict[str, Any]:
+async def get_trace(trace_id: str, x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None)) -> dict[str, Any]:
     resolved = _resolve_tenant(x_tenant_id, tenant_id)
     events, runs = await store.get_trace_timeline(resolved, trace_id)
     if not events and not runs:
@@ -156,33 +148,43 @@ async def get_trace(
 
 
 @app.get("/api/v1/audit/analytics/summary", response_model=AuditAnalyticsSummary)
-async def analytics_summary(
-    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None),
-) -> AuditAnalyticsSummary:
+async def analytics_summary(x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None)) -> AuditAnalyticsSummary:
     return await store.get_analytics_summary(_resolve_tenant(x_tenant_id, tenant_id))
 
 
-@app.post("/api/v1/audit/replay/{run_id}", response_model=ReplayResult)
-async def replay_run(
-    run_id: str, req: ReplayRequest = Body(default_factory=ReplayRequest),
-    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None),
-) -> ReplayResult:
+@app.post("/api/v1/audit/replay/compare")
+@app.post("/audit/replay/compare")
+async def replay_compare(req: CounterfactualCompareRequest = Body(...), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None)) -> dict[str, Any]:
     resolved = _resolve_tenant(x_tenant_id, tenant_id)
-    result = await replay_agent_run(
-        store=store, tenant_id=resolved, run_id=run_id, request=req,
-        ops_agent_service_url=settings.ops_agent_service_url, timeout_seconds=settings.replay_timeout_seconds,
-    )
+    result = await compare_trace_replay(store=store, tenant_id=resolved, request=req, ops_agent_service_url=settings.ops_agent_service_url, timeout_seconds=settings.replay_timeout_seconds)
+    metrics_registry.inc_counter(METRIC_REPLAYS_TOTAL, "Total audit time-travel replays executed.", {"mode": f"compare_{req.mode}", "tenant_id": resolved})
+    return result
+
+
+@app.post("/api/v1/audit/replay/{run_id}", response_model=ReplayResult)
+async def replay_run(run_id: str, req: ReplayRequest = Body(default_factory=ReplayRequest), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None)) -> ReplayResult:
+    resolved = _resolve_tenant(x_tenant_id, tenant_id)
+    result = await replay_agent_run(store=store, tenant_id=resolved, run_id=run_id, request=req, ops_agent_service_url=settings.ops_agent_service_url, timeout_seconds=settings.replay_timeout_seconds)
     metrics_registry.inc_counter(METRIC_REPLAYS_TOTAL, "Total audit time-travel replays executed.", {"mode": req.mode, "tenant_id": resolved})
     return result
 
 
 @app.post("/api/v1/audit/traces/{run_id}/export-eval")
-async def export_run_eval(
-    run_id: str, x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
-    tenant_id: str | None = Query(default=None),
-) -> dict[str, Any]:
+async def export_run_eval(run_id: str, write_to_dataset: bool = Query(default=False), x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None)) -> dict[str, Any]:
     resolved = _resolve_tenant(x_tenant_id, tenant_id)
     run = await store.get_agent_run(resolved, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"Agent run '{run_id}' not found")
-    return export_eval_jsonl(run)
+    return export_eval_jsonl(run, write_to_dataset=write_to_dataset)
+
+
+@app.get("/api/v1/audit/eval-candidates")
+async def list_eval_candidates(x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None), limit: int = Query(default=50, ge=1, le=500)) -> dict[str, Any]:
+    resolved = _resolve_tenant(x_tenant_id, tenant_id)
+    items = await store.list_eval_candidates(resolved, limit=limit)
+    return {"tenant_id": resolved, "total": len(items), "candidates": items}
+
+
+@app.post("/api/v1/audit/eval-candidates/export")
+async def export_eval_candidates(x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"), tenant_id: str | None = Query(default=None)) -> dict[str, Any]:
+    return await store.export_eval_candidates_jsonl(_resolve_tenant(x_tenant_id, tenant_id))

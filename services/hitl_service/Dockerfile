@@ -1,6 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
+ENV PYTHONPATH=/app
 COPY services/hitl_service/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -10,4 +11,4 @@ COPY services/hitl_service ./services/hitl_service
 
 RUN mkdir -p /app/data
 EXPOSE 8002
-CMD ["uvicorn", "services.hitl_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["sh", "-c", "alembic -c services/hitl_service/alembic.ini upgrade head && exec uvicorn services.hitl_service.main:app --host 0.0.0.0 --port 8002"]

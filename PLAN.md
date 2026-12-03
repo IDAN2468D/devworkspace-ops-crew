@@ -107,3 +107,34 @@ cmd /c docker compose config -q
 - [x] הוספת 6 בקשות חדשות בעברית לתיקיית `10 - שרת MCP עצמאי (Custom MCP Server)` ב-Postman (`prompts/list`, `prompts/get`, `resources/templates/list`, `resources/read`, `hitl_manage_action`, `search_dlq_events`).
 - [x] עדכון דשבורד Grafana (`infra/grafana/provisioning/dashboards/ops_crew_overview.json`) עם פאנלים ל-`mcp_tool_latency_seconds` (לפי `caller`), `mcp_resource_reads_total` ו-`mcp_prompt_requests_total`.
 - [x] עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md` והרצת חבילת האימות המלאה (`AGENTS.md`).
+
+---
+
+# PLAN — תוכנית ביצוע שדרוג v2.0 (Phases 1–5)
+
+## Phase 1: ניקוי חוב טכני, מודולריות ומיגרציות Alembic
+- [x] **1.1 ביקורת תיקיית `app/`:** בוצע `git grep` על `services/` (0 הפניות) ו-`tests/` (10 הפניות ב-`conftest.py`, `test_auth.py`, `test_hitl.py`, `test_rag.py`). בהתאם לכלל 4 ב-`AGENTS.md`, `app/` נשמרה לתאימות לאחור של 4 בדיקות המורשת.
+- [x] **1.2 פירוק `services/notification_service/main.py`:** פוצל ל-`routers/{alerts,telegram,slack}.py` ול-`services/{dispatcher,command_router,telegram_client,telegram_commands}.py` עם `main.py` רזה (`102` שורות).
+- [x] **1.3 פירוק `ops_agent_service/tools.py`, `scheduler_service` ו-`hitl_service`:** פיצול `tools/` לדומיינים (`registry`, `github`, `workspace`, `infra`), הפרדת Routers/Services ב-`scheduler_service` והפרדת Routers/Executors ב-`hitl_service`.
+- [x] **1.4 הטמעת Alembic:** אתחול Alembic ומיגרציות (`001_initial_schema`, ו-`002_hitl_v2_fields` ב-`hitl_service`) ב-`auth_service`, `hitl_service` ו-`scheduler_service`, שילוב ב-Dockerfiles וב-`initContainers` של Kubernetes.
+
+## Phase 2: שדרוג ליבת ה-RAG וה-Semantic Cache
+- [x] **2.1 Dynamic Cache Invalidation:** פרסום `rag.documents.updated` מ-`rag_service`, שמירת `cache:doc_deps:{doc_id}` ב-Redis וניקוי אוטומטי ב-`PIPELINE` ב-`ops_agent_service/semantic_cache.py` + מדד `semantic_cache_invalidations_total`.
+- [x] **2.2 Parent-Child Chunking:** יצירת `services/rag_service/chunker.py` (Markdown H1–H3 + Python AST) ושדרוג `store.py` לשליפת Parent מלא לפי Child ללא כפילויות.
+- [x] **2.3 Query Rewriting ו-CRAG:** יצירת `services/search_service/query_rewriter.py`, הוספת ספי `0.72`/`0.40` ו-`fallback_recommended` ב-`reranker.py`, וחיבור CRAG Fallback לכלי MCP ב-`ops_agent_service/agents.py`.
+
+## Phase 3: אבטחת סוכנים, חוסן מודלים ושדרוג HITL v2
+- [x] **3.1 Indirect Prompt Injection & Tool RBAC:** עטיפת קלטים חיצוניים ב-`<untrusted_data>` ב-`webhooks.py`, `guardrails.py` ו-`context_manager.py`; אכיפת `check_tool_rbac` (`shared/rbac.py`) ואימות Pydantic ב-`ops_agent_service/tools/`.
+- [x] **3.2 Circuit Breaker ודחיסת הקשר:** הוספת Circuit Breaker (`3` כשלים/`60s` → `120s` cooldown) וניתוב מורכבות ב-`model_router.py`, ודחיסת פלטי כלים `>2000` טוקנים ב-`context_manager.py`.
+- [x] **3.3 שדרוג `hitl_service`:** רמות סיכון `LOW`–`CRITICAL`, TTL `1800s`, Learned Preferences `auto_approve`, `dry_run_preview` בכרטיסי Telegram/Slack, אילוץ `UNIQUE (tenant_id, idempotency_key)`, ו-`verify_rollback_ready`.
+
+## Phase 4: לולאת Evals סגורה, Counterfactual Replay ו-CI Gate
+- [x] **4.1 Counterfactual Replay:** יצירת `services/audit_service/counterfactual.py` וחשיפת `POST /audit/replay/compare` (ו-`/api/v1/audit/replay/compare`) המחובר ל-`evals/llm_judge.py`.
+- [x] **4.2 ייצוא כשלים לדאטאסט:** סימון אוטומטי (`eval_candidate: true`) ב-`audit_service/mongo_store.py` לריצות שנדחו ב-HITL או נחסמו ב-Guardrails + ייצוא JSONL ישיר ואידמפוטנטי אל `evals/datasets/`.
+- [x] **4.3 CI Quality Gate:** הוספת `--smoke` ו-`--min-pass-rate 0.85` ב-`evals/runner.py` ו-Job `pr-smoke-evals` ב-`.github/workflows/ci.yml`.
+
+## Phase 5: מניעת הצפת התראות, סטרימינג קולי ו-AI Observability
+- [x] **5.1 Notification Debouncing:** מימוש `NotificationDebouncer` מבוסס Redis (`60s` עם `in-memory fallback`) ב-`services/notification_service/{debouncer,channels}.py`.
+- [x] **5.2 סטרימינג קולי ואווטאר:** חיבור `sse_proxy.py` (`SentenceStreamBuffer`, `event: sentence`) אל `voice_reply.py` ו-`simli_avatar.py`.
+- [x] **5.3 End-to-End Tracing ודשבורד AI:** הזרקת/חילוץ `traceparent` ב-`shared/events.py` (Kafka) וב-`ops_agent_service/mcp_client.py` (HTTP + JSON-RPC `meta`), ועדכון `ops_crew_overview.json` ו-`alert_rules.yml` במדדי TTFT p95, Cache `hit_ratio`, Token Cost, DLQ ו-HITL Rejection Rate.
+- [x] **אימות סופי v2.0:** `ruff check .` PASS, `pytest tests/ -v` (**191 passed**), `evals.runner` deterministic (30/30) & smoke (15/15) PASS, `docker compose config -q` PASS, עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-Postman.

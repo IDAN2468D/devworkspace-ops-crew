@@ -47,6 +47,7 @@ jobs:
               "services/mcp_server_service/tools_ops.py",
               "services/mcp_server_service/tools_dev.py",
               "services/audit_service/config.py",
+              "services/audit_service/counterfactual.py",
               "services/audit_service/mongo_store.py",
               "services/audit_service/replay.py",
               "services/audit_service/main.py",
@@ -84,3 +85,32 @@ jobs:
           ELASTICSEARCH_ENABLED: "false"
           MONGO_ENABLED: "false"
         run: python -m evals.runner --mode deterministic --strict
+
+  pr-smoke-evals:
+    name: PR Smoke Evals Quality Gate (MIN_PASS_RATE=0.85)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run PR Smoke Evals (rag_groundedness, tool_selection, guardrails_redteam)
+        env:
+          USE_REAL_MCP: "false"
+          KAFKA_ENABLED: "false"
+          ELASTICSEARCH_ENABLED: "false"
+          MONGO_ENABLED: "false"
+          MIN_PASS_RATE: "0.85"
+        run: python -m evals.runner --mode deterministic --smoke --min-pass-rate "$MIN_PASS_RATE" --strict

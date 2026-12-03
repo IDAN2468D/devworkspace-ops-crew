@@ -957,3 +957,148 @@ def test_telegram_approve_uploads_drive_pdf_and_includes_link_in_email(monkeypat
         )
     )
     assert skipped is None
+
+
+def test_notification_debouncer_aggregates_similar_alerts_within_60s_window():
+    now = [1000.0]
+    debouncer = notif_channels.NotificationDebouncer(
+        window_seconds=60.0,
+        redis_enabled=False,
+        clock=lambda: now[0],
+    )
+    cfg = NotificationSettings()
+    disp = notif_channels.NotificationDispatcher(cfg, debouncer=debouncer)
+
+    # 3 CI failure alerts for the same repo within 60s should all be buffered
+    r1 = asyncio.run(
+        disp.dispatch(
+            text="CI failed on acme/api (run #101): AssertionError in test_auth",
+            event_type="ci.diagnosis.ready",
+            title="CI Failure",
+            channels=["telegram", "slack"],
+            debounce_key="ci:acme/api",
+        )
+    )
+    now[0] = 1020.0
+    r2 = asyncio.run(
+        disp.dispatch(
+            text="CI failed on acme/api (run #102): AssertionError in test_auth",
+            event_type="ci.diagnosis.ready",
+            title="CI Failure",
+            channels=["telegram", "slack"],
+            debounce_key="ci:acme/api",
+        )
+    )
+    now[0] = 1045.0
+    r3 = asyncio.run(
+        disp.dispatch(
+            text="CI failed on acme/api (run #103): Timeout in test_db",
+            event_type="ci.diagnosis.ready",
+            title="CI Failure",
+            channels=["telegram", "slack"],
+            debounce_key="ci:acme/api",
+        )
+    )
+    assert r1 == [] and r2 == [] and r3 == []
+    assert disp.history == []
+    assert debouncer.pending_count("ci:acme/api") == 3
+
+    # Still within 60s window -> flush_debounced sends nothing
+    now[0] = 1059.0
+    assert asyncio.run(disp.flush_debounced()) == []
+
+    # After 60s window elapses -> sends ONE consolidated alert per channel
+    now[0] = 1061.0
+    flushed = asyncio.run(disp.flush_debounced())
+    assert len(flushed) == 2
+    by_ch = {rec.channel: rec for rec in flushed}
+    assert set(by_ch.keys()) == {"telegram", "slack"}
+    assert "3 events in 60s" in by_ch["telegram"].payload["text"]
+    assert "ci:acme/api" in by_ch["telegram"].payload["text"]
+    assert "3 events in 60s" in by_ch["slack"].payload["text"]
+    assert debouncer.pending_count() == 0
+
+
+def test_notification_debouncer_uses_redis_when_available():
+    class FakeRedis:
+        def __init__(self) -> None:
+            self.lists: dict[str, list[str]] = {}
+            self.ttls: dict[str, int] = {}
+
+        def rpush(self, key: str, value: str) -> int:
+            self.lists.setdefault(key, []).append(value)
+            return len(self.lists[key])
+
+        def expire(self, key: str, ttl: int) -> bool:
+            self.ttls[key] = ttl
+            return True
+
+        def lrange(self, key: str, start: int, end: int) -> list[str]:
+            items = self.lists.get(key, [])
+            return items[start:] if end == -1 else items[start : end + 1]
+
+        def delete(self, key: str) -> int:
+            return 1 if self.lists.pop(key, None) is not None else 0
+
+    now = [500.0]
+    fake_redis = FakeRedis()
+    debouncer = notif_channels.NotificationDebouncer(
+        window_seconds=60.0,
+        redis_client=fake_redis,
+        clock=lambda: now[0],
+    )
+    assert debouncer.backend == "redis"
+
+    res1 = debouncer.record(debounce_key="ci:org/web", text="Build #1 failed", event_type="ci.failure")
+    res2 = debouncer.record(debounce_key="ci:org/web", text="Build #2 failed", event_type="ci.failure")
+    assert res1.backend == "redis" and res1.is_first is True and res1.count == 1
+    assert res2.backend == "redis" and res2.is_first is False and res2.count == 2
+    assert fake_redis.ttls["notif:debounce:ci:org/web"] >= 60
+
+    now[0] = 561.0
+    consolidated = debouncer.flush_key("ci:org/web")
+    assert consolidated is not None
+    assert consolidated.count == 2
+    assert "Build #1 failed" in consolidated.text and "Build #2 failed" in consolidated.text
+    assert "notif:debounce:ci:org/web" not in fake_redis.lists
+
+
+def test_hitl_dry_run_preview_renders_in_telegram_and_slack_cards(
+    isolated_notification_client: TestClient,
+):
+    notif_main._notified_hitl_action_ids.clear()
+    asyncio.run(
+        notif_main.event_bus.publish(
+            topic=TOPIC_HITL_ACTION_REQUESTED,
+            event_type="hitl.action.requested",
+            key="act_dry_77",
+            payload={
+                "action_id": "act_dry_77",
+                "agent_name": "GmailTriageAgent",
+                "action_type": "gmail_send",
+                "summary": "Send incident update to stakeholders",
+                "dry_run_preview": {
+                    "to": "cto@company.io",
+                    "subject": "Incident #42 Resolved",
+                    "body_preview": "All services are back to healthy state.",
+                },
+            },
+        )
+    )
+
+    hist_resp = isolated_notification_client.get("/api/v1/notifications/history")
+    assert hist_resp.status_code == 200
+    by_channel = {item["channel"]: item for item in hist_resp.json()["notifications"]}
+    assert set(by_channel.keys()) == {"telegram", "slack"}
+
+    tg_text = by_channel["telegram"]["payload"]["text"]
+    assert "Dry-Run" in tg_text
+    assert "cto@company.io" in tg_text
+    assert "Incident #42 Resolved" in tg_text
+
+    slack_blocks = by_channel["slack"]["payload"]["blocks"]
+    preview_blocks = [b for b in slack_blocks if b.get("block_id") == "dry_run_act_dry_77"]
+    assert len(preview_blocks) == 1
+    assert "Dry-Run Preview" in preview_blocks[0]["text"]["text"]
+    assert "cto@company.io" in preview_blocks[0]["text"]["text"]
+    assert "Incident #42 Resolved" in preview_blocks[0]["text"]["text"]

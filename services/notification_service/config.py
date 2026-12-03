@@ -33,6 +33,10 @@ class NotificationSettings(BaseSettings):
     slack_webhook_url: str = ""
     slack_signing_secret: str = ""
 
+    redis_enabled: bool = False
+    redis_url: str = "redis://redis:6379/0"
+    notification_debounce_window_seconds: int = 60
+
 
 @lru_cache
 def get_notification_settings() -> NotificationSettings:

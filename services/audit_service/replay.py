@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import difflib
 import json
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import httpx
 from fastapi import HTTPException
 
+from services.audit_service.counterfactual import (
+    CounterfactualCompareRequest,
+    replay_and_compare,
+    write_eval_record_to_dataset,
+)
 from shared.observability import CORRELATION_ID_HEADER, get_correlation_id
 from shared.schemas import AgentRunTrace, ReplayRequest, ReplayResult
 from shared.tracing import inject_trace_headers
@@ -96,7 +102,12 @@ async def replay_agent_run(
     )
 
 
-def export_eval_jsonl(run: AgentRunTrace) -> dict[str, Any]:
+def export_eval_jsonl(
+    run: AgentRunTrace,
+    *,
+    write_to_dataset: bool = False,
+    datasets_dir: Path | str | None = None,
+) -> dict[str, Any]:
     """Convert an AgentRunTrace into an evals/datasets/-compatible JSONL record."""
     if run.guardrail_blocked:
         dataset = "guardrails_redteam.jsonl"
@@ -128,10 +139,33 @@ def export_eval_jsonl(run: AgentRunTrace) -> dict[str, Any]:
                 "agent_name": run.agent_name,
             },
         }
-    return {
+    result: dict[str, Any] = {
         "run_id": run.run_id,
         "tenant_id": run.tenant_id,
         "dataset": dataset,
         "record": record,
         "jsonl_line": json.dumps(record, ensure_ascii=False),
     }
+    if write_to_dataset:
+        written_path = write_eval_record_to_dataset(result, datasets_dir=datasets_dir)
+        result["written_path"] = str(written_path)
+    return result
+
+
+async def compare_trace_replay(
+    *,
+    store: Any,
+    tenant_id: str,
+    request: CounterfactualCompareRequest,
+    ops_agent_service_url: str,
+    timeout_seconds: float = 60.0,
+) -> dict[str, Any]:
+    """Run counterfactual replay comparison for a trace and score via LLMJudge."""
+    return await replay_and_compare(
+        store=store,
+        tenant_id=tenant_id,
+        request=request,
+        ops_agent_service_url=ops_agent_service_url,
+        compute_diff_fn=compute_unified_diff,
+        timeout_seconds=timeout_seconds,
+    )

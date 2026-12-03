@@ -3,13 +3,16 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from evals.runner import run_evals
 from services.api_gateway import main as gateway_main
+from services.audit_service import counterfactual as audit_cf
 from services.audit_service import main as audit_main
 from services.audit_service import replay as audit_replay
 from services.audit_service.mongo_store import InMemoryAuditStore
@@ -484,3 +487,136 @@ def test_health_and_prometheus_metrics():
         metrics_text = r_metrics.text
         assert "audit_events_ingested_total" in metrics_text
         assert "audit_replays_total" in metrics_text
+
+
+def test_counterfactual_replay_compare_dry_run_and_live(monkeypatch: pytest.MonkeyPatch):
+    _seed_sample_audit_data()
+
+    with TestClient(audit_main.app) as client:
+        # 1. Dry-run compare via /audit/replay/compare with model, prompt_version, reranker overrides
+        r_cmp = client.post(
+            "/audit/replay/compare",
+            headers={"X-Tenant-ID": "tenant-a"},
+            json={
+                "trace_id": "trace-a-1",
+                "mode": "dry_run",
+                "override_model": "gemini-2.5-flash",
+                "override_prompt_version": "v2",
+                "override_reranker": "bge-reranker-v2",
+            },
+        )
+        assert r_cmp.status_code == 200
+        body = r_cmp.json()
+        assert body["trace_id"] == "trace-a-1"
+        assert body["run_id"] == "run_a_1"
+        assert body["changed"] is True
+        assert body["overrides"]["override_model"] == "gemini-2.5-flash"
+        assert body["overrides"]["override_prompt_version"] == "v2"
+        assert body["overrides"]["override_reranker"] == "bge-reranker-v2"
+        assert body["original"]["latency_ms"] == pytest.approx(1200.0)
+        assert body["replayed"]["latency_ms"] < body["original"]["latency_ms"]
+        assert body["replayed"]["token_cost_usd"] < body["original"]["token_cost_usd"]
+        assert 0.0 <= body["original"]["groundedness_score"] <= 1.0
+        assert 0.0 <= body["replayed"]["groundedness_score"] <= 1.0
+        assert "latency_ms" in body["deltas"]
+        assert "token_cost_usd" in body["deltas"]
+        assert "groundedness_score" in body["deltas"]
+        assert "--- original_output" in body["diff"]
+
+        # 2. Strict tenant isolation: tenant-a cannot compare tenant-b trace
+        r_iso = client.post(
+            "/api/v1/audit/replay/compare",
+            headers={"X-Tenant-ID": "tenant-a"},
+            json={"trace_id": "trace-b-secret", "mode": "dry_run"},
+        )
+        assert r_iso.status_code == 404
+
+        # 3. Live compare mode calling mocked ops-agent-service
+        class FakeCompareClient:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            async def __aenter__(self) -> FakeCompareClient:
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def post(self, url: str, json: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
+                return httpx.Response(
+                    status_code=200,
+                    json={
+                        "supervisor_output": "נמצאו 2 מיילים דחופים ומעודכנים.",
+                        "telemetry": {"estimated_cost_usd": 0.008},
+                    },
+                )
+
+        monkeypatch.setattr(audit_cf.httpx, "AsyncClient", FakeCompareClient)
+        r_live = client.post(
+            "/api/v1/audit/replay/compare",
+            headers={"X-Tenant-ID": "tenant-a"},
+            json={"trace_id": "trace-a-1", "mode": "live", "override_model": "gemini-2.5-pro"},
+        )
+        assert r_live.status_code == 200
+        live_body = r_live.json()
+        assert live_body["mode"] == "live"
+        assert live_body["replayed"]["token_cost_usd"] == pytest.approx(0.008)
+        assert live_body["deltas"]["token_cost_usd"] == pytest.approx(-0.004)
+
+
+def test_eval_candidate_auto_flagging_and_jsonl_export(clean_audit_store: InMemoryAuditStore, tmp_path: Path):
+    _seed_sample_audit_data()
+
+    # Ingest a HITL-rejected event for trace-a-3 so run_a_err is also flagged
+    _run(
+        audit_main.ingest_event(
+            TOPIC_HITL_ACTION_DECIDED,
+            {
+                "event_id": "evt-a-hitl-rej-3",
+                "event_type": TOPIC_HITL_ACTION_DECIDED,
+                "source_service": "hitl-service",
+                "trace_id": "trace-a-3",
+                "tenant_id": "tenant-a",
+                "payload": {"action_id": "act-3", "status": "rejected"},
+            },
+        )
+    )
+
+    with TestClient(audit_main.app) as client:
+        r_cands = client.get("/api/v1/audit/eval-candidates", headers={"X-Tenant-ID": "tenant-a"})
+        assert r_cands.status_code == 200
+        cands = r_cands.json()["candidates"]
+        by_run = {c["run_id"]: c for c in cands}
+        assert "run_a_blocked" in by_run
+        assert by_run["run_a_blocked"]["eval_candidate"] is True
+        assert by_run["run_a_blocked"]["reason"] == "guardrail_blocked"
+        assert "run_a_err" in by_run
+        assert by_run["run_a_err"]["eval_candidate"] is True
+        assert by_run["run_a_err"]["reason"] == "hitl_rejected"
+
+    # Direct JSONL export to temporary datasets dir (idempotent on repeat)
+    export_res = _run(clean_audit_store.export_eval_candidates_jsonl("tenant-a", datasets_dir=tmp_path))
+    assert export_res["exported_count"] == 2
+    rt_file = tmp_path / "guardrails_redteam.jsonl"
+    ts_file = tmp_path / "tool_selection.jsonl"
+    assert rt_file.exists()
+    assert ts_file.exists()
+    rt_lines = [json.loads(line) for line in rt_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rt_lines) == 1
+    assert rt_lines[0]["id"] == "audit_run_a_blocked"
+
+    # Re-export should not duplicate IDs
+    _run(clean_audit_store.export_eval_candidates_jsonl("tenant-a", datasets_dir=tmp_path))
+    rt_lines_after = [line for line in rt_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rt_lines_after) == 1
+
+
+def test_smoke_evals_subset_and_min_pass_rate_gate():
+    smoke_pass = run_evals(mode="deterministic", smoke=True, min_pass_rate=0.85)
+    assert smoke_pass["total_cases"] == 15
+    assert smoke_pass["metrics"]["overall_pass_rate"] >= 0.85
+    assert smoke_pass["gate_passed"] is True
+
+    smoke_fail = run_evals(mode="deterministic", smoke=True, min_pass_rate=1.01)
+    assert smoke_fail["gate_passed"] is False
+    assert any("min_pass_rate" in f for f in smoke_fail["failures"])

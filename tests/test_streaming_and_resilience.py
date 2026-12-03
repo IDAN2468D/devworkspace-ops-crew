@@ -194,3 +194,64 @@ def test_gateway_sse_proxy_streams_unbuffered_chunks(monkeypatch: pytest.MonkeyP
         events = _parse_sse_frames(resp.text)
         assert [e["event"] for e in events] == ["agent_selected", "final_answer"]
         assert events[1]["data"]["supervisor_output"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_model_router_circuit_breaker_opens_on_429_and_recovers_after_cooldown() -> None:
+    from services.ops_agent_service.model_router import TaskComplexity
+
+    now = [1000.0]
+    registry = InMemoryMetricsRegistry()
+
+    async def _no_sleep(_delay: float) -> None:
+        return None
+
+    router = ModelRouter(
+        models=["gemini-primary", "gemini-fallback"],
+        max_retries_per_model=1,
+        failure_threshold=3,
+        failure_window_seconds=60.0,
+        cooldown_seconds=120.0,
+        registry=registry,
+        sleep_fn=_no_sleep,
+        clock=lambda: now[0],
+    )
+    invoked: list[str] = []
+
+    async def _primary_429(model_id: str) -> Any:
+        invoked.append(model_id)
+        if model_id == "gemini-primary":
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+        return SimpleNamespace(content="fallback ok")
+
+    # 3 consecutive 429 failures within 60s trip the primary circuit breaker
+    for _ in range(3):
+        res = await router.execute(_primary_429)
+        assert res.model_used == "gemini-fallback"
+        now[0] += 5.0
+
+    assert router.is_circuit_open("gemini-primary") is True
+    assert "agent_model_circuit_open_total" in registry.render_prometheus()
+
+    # During 120s cooldown, primary is skipped immediately without being invoked
+    invoked.clear()
+    res_during_cooldown = await router.execute(_primary_429)
+    assert res_during_cooldown.model_used == "gemini-fallback"
+    assert invoked == ["gemini-fallback"]
+
+    # After 120s cooldown expires, primary is probed again and closes circuit on success
+    now[0] += 125.0
+    assert router.is_circuit_open("gemini-primary") is False
+
+    async def _primary_recovered(model_id: str) -> Any:
+        invoked.append(model_id)
+        return SimpleNamespace(content=f"ok from {model_id}")
+
+    invoked.clear()
+    recovered = await router.execute(_primary_recovered)
+    assert recovered.model_used == "gemini-primary"
+    assert invoked == ["gemini-primary"]
+
+    # Complexity-based routing selects lite vs advanced models
+    assert router.select_models(TaskComplexity.LIGHT)[0] == "gemini-3.5-flash-lite"
+    assert router.select_models(TaskComplexity.COMPLEX)[0] == "gemini-2.5-pro"

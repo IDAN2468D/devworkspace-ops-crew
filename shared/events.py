@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from shared.schemas import DomainEvent
+from shared.tracing import extract_traceparent, inject_kafka_trace_headers, traceparent_ctx
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ TOPIC_HITL_ACTION_DECIDED = "hitl.action.decided"
 TOPIC_HITL_ACTION_EXPIRED = "hitl.action.expired"
 TOPIC_HITL_ACTION_UNDONE = "hitl.action.undone"
 TOPIC_RAG_DOCUMENT_INGESTED = "rag.document.ingested"
+TOPIC_RAG_DOCUMENTS_UPDATED = "rag.documents.updated"
 TOPIC_AUTH_USER_AUTHENTICATED = "auth.user.authenticated"
 TOPIC_SCHEDULER_JOB_EXECUTED = "scheduler.job.executed"
 TOPIC_WEBHOOK_GITHUB_RECEIVED = "webhook.github.received"
@@ -30,6 +32,7 @@ ALL_TOPICS = [
     TOPIC_HITL_ACTION_EXPIRED,
     TOPIC_HITL_ACTION_UNDONE,
     TOPIC_RAG_DOCUMENT_INGESTED,
+    TOPIC_RAG_DOCUMENTS_UPDATED,
     TOPIC_AUTH_USER_AUTHENTICATED,
     TOPIC_SCHEDULER_JOB_EXECUTED,
     TOPIC_WEBHOOK_GITHUB_RECEIVED,
@@ -61,6 +64,7 @@ class KafkaEventBus:
         self._consumer: Any = None
         self._consumer_task: asyncio.Task[None] | None = None
         self.published_events: list[tuple[str, DomainEvent]] = []
+        self.published_headers: list[tuple[str, list[tuple[str, bytes]]]] = []
         self.dlq_events: list[DomainEvent] = []
         self._local_subscribers: dict[str, list[EventHandler]] = {}
 
@@ -92,13 +96,16 @@ class KafkaEventBus:
         event_type: str,
         payload: dict[str, Any],
         key: str | None = None,
+        headers: list[tuple[str, bytes]] | None = None,
     ) -> DomainEvent:
         event = DomainEvent(
             event_type=event_type,
             source_service=self.service_name,
             payload=payload,
         )
+        kafka_headers = inject_kafka_trace_headers(headers)
         self.published_events.append((topic, event))
+        self.published_headers.append((topic, kafka_headers))
 
         if self._producer is not None:
             try:
@@ -106,12 +113,13 @@ class KafkaEventBus:
                     topic,
                     value=event.model_dump(mode="json"),
                     key=key or event.event_id,
+                    headers=kafka_headers,
                 )
             except Exception as exc:
                 logger.warning("Failed publishing Kafka event to %s: %s", topic, exc)
 
         for handler in self._local_subscribers.get(topic, []):
-            await self._dispatch_with_retry(topic, event, handler)
+            await self._dispatch_with_retry(topic, event, handler, headers=kafka_headers)
 
         return event
 
@@ -120,25 +128,36 @@ class KafkaEventBus:
         topic: str,
         event: DomainEvent,
         handler: EventHandler,
+        headers: list[tuple[str, bytes]] | None = None,
     ) -> None:
         max_attempts = max(1, self.max_retries)
         last_exc: Exception | None = None
-        for attempt in range(1, max_attempts + 1):
-            try:
-                await handler(topic, event)
-                return
-            except Exception as exc:
-                last_exc = exc
-                logger.warning(
-                    "Handler failed on topic=%s event_id=%s (attempt %d/%d): %s",
-                    topic,
-                    event.event_id,
-                    attempt,
-                    max_attempts,
-                    exc,
-                )
-                if attempt < max_attempts and self.retry_backoff_seconds > 0:
-                    await asyncio.sleep(self.retry_backoff_seconds * attempt)
+        incoming_tp = extract_traceparent(headers)
+        if not incoming_tp and isinstance(event.payload, dict):
+            raw_tp = event.payload.get("traceparent")
+            if isinstance(raw_tp, str):
+                incoming_tp = extract_traceparent({"traceparent": raw_tp})
+        token = traceparent_ctx.set(incoming_tp) if incoming_tp else None
+        try:
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    await handler(topic, event)
+                    return
+                except Exception as exc:
+                    last_exc = exc
+                    logger.warning(
+                        "Handler failed on topic=%s event_id=%s (attempt %d/%d): %s",
+                        topic,
+                        event.event_id,
+                        attempt,
+                        max_attempts,
+                        exc,
+                    )
+                    if attempt < max_attempts and self.retry_backoff_seconds > 0:
+                        await asyncio.sleep(self.retry_backoff_seconds * attempt)
+        finally:
+            if token is not None:
+                traceparent_ctx.reset(token)
 
         dlq_event = DomainEvent(
             event_type=TOPIC_DLQ,
@@ -166,6 +185,7 @@ class KafkaEventBus:
                     TOPIC_DLQ,
                     value=dlq_event.model_dump(mode="json"),
                     key=event.event_id,
+                    headers=inject_kafka_trace_headers(headers),
                 )
             except Exception as exc:
                 logger.warning("Failed publishing DLQ event to %s: %s", TOPIC_DLQ, exc)
@@ -210,7 +230,8 @@ class KafkaEventBus:
                 except Exception as exc:
                     logger.exception("Error deserializing Kafka message on %s: %s", msg.topic, exc)
                     continue
-                await self._dispatch_with_retry(msg.topic, event, handler)
+                msg_headers = list(getattr(msg, "headers", None) or [])
+                await self._dispatch_with_retry(msg.topic, event, handler, headers=msg_headers)
         except asyncio.CancelledError:
             pass
 

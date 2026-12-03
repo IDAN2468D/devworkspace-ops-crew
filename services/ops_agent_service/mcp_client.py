@@ -13,7 +13,7 @@ import httpx
 
 from services.ops_agent_service.config import get_ops_settings
 from shared.observability import CORRELATION_ID_HEADER, get_correlation_id
-from shared.tracing import inject_trace_headers
+from shared.tracing import TRACEPARENT_HEADER, inject_trace_headers
 
 MCP_ORIGIN_HEADER = "X-MCP-Origin"
 MCP_CALLER_HEADER = "X-MCP-Caller"
@@ -76,6 +76,7 @@ class UnifiedMCPClient:
         tenant_id: str | None = None,
         correlation_id: str | None = None,
         authorization: str | None = None,
+        traceparent: str | None = None,
     ) -> dict[str, str]:
         headers: dict[str, str] = {
             MCP_CALLER_HEADER: OPS_AGENT_CALLER,
@@ -90,6 +91,8 @@ class UnifiedMCPClient:
         origin = mcp_origin_ctx.get()
         if origin:
             headers[MCP_ORIGIN_HEADER] = origin
+        if traceparent:
+            headers[TRACEPARENT_HEADER] = traceparent
         return inject_trace_headers(headers)
 
     async def rpc(
@@ -100,23 +103,27 @@ class UnifiedMCPClient:
         tenant_id: str | None = None,
         correlation_id: str | None = None,
         authorization: str | None = None,
+        traceparent: str | None = None,
     ) -> Any:
         if method == "tools/call" and (params or {}).get("name") == "invoke_ops_crew":
             if is_mcp_recursion_origin():
                 raise MCPRecursionError(
                     "Recursive call to 'invoke_ops_crew' blocked (X-MCP-Origin: mcp-server-service)"
                 )
-        payload = {
+        headers = self._build_headers(
+            tenant_id=tenant_id,
+            correlation_id=correlation_id,
+            authorization=authorization,
+            traceparent=traceparent,
+        )
+        payload: dict[str, Any] = {
             "jsonrpc": "2.0",
             "id": next(self._id_counter),
             "method": method,
             "params": params or {},
         }
-        headers = self._build_headers(
-            tenant_id=tenant_id,
-            correlation_id=correlation_id,
-            authorization=authorization,
-        )
+        if tp := headers.get(TRACEPARENT_HEADER):
+            payload["meta"] = {TRACEPARENT_HEADER: tp}
         async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
             resp = await client.post(f"{self.base_url}/mcp", json=payload, headers=headers)
             resp.raise_for_status()
@@ -134,6 +141,7 @@ class UnifiedMCPClient:
         tenant_id: str | None = None,
         correlation_id: str | None = None,
         authorization: str | None = None,
+        traceparent: str | None = None,
     ) -> Any:
         result = await self.rpc(
             "tools/call",
@@ -141,6 +149,7 @@ class UnifiedMCPClient:
             tenant_id=tenant_id,
             correlation_id=correlation_id,
             authorization=authorization,
+            traceparent=traceparent,
         )
         if isinstance(result, dict) and "content" in result:
             return result["content"]
@@ -154,6 +163,7 @@ class UnifiedMCPClient:
         tenant_id: str | None = None,
         correlation_id: str | None = None,
         authorization: str | None = None,
+        traceparent: str | None = None,
     ) -> Any:
         coro = self.call_tool(
             name,
@@ -161,6 +171,7 @@ class UnifiedMCPClient:
             tenant_id=tenant_id,
             correlation_id=correlation_id,
             authorization=authorization,
+            traceparent=traceparent,
         )
         try:
             asyncio.get_running_loop()

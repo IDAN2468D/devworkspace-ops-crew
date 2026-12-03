@@ -1,3 +1,5 @@
+import json
+import logging
 from typing import Any
 
 from agno.agent import Agent
@@ -20,12 +22,66 @@ from services.ops_agent_service.tools import (
     request_github_pr_review,
     request_gmail_draft,
     request_gmail_send,
-    search_hybrid_specs,
     search_project_specs_rag,
     search_specs_elasticsearch,
 )
+from services.ops_agent_service.tools import (
+    search_hybrid_specs as _base_search_hybrid_specs,
+)
 
+logger = logging.getLogger(__name__)
 settings = get_ops_settings()
+
+
+def run_crag_fallback(query: str, search_payload: dict[str, Any]) -> dict[str, Any]:
+    """Trigger live MCP/operational tool fallback or clarification when CRAG confidence is low."""
+    fallback_data: dict[str, Any] = {}
+    fallback_tools_used: list[str] = []
+
+    for tool_name, fn in (
+        ("github_open_items", list_open_github_items_mock),
+        ("drive_inbox", list_drive_inbox_mock),
+        ("unread_emails", lambda: fetch_unread_emails_mock(limit=3)),
+    ):
+        try:
+            raw = fn()
+            fallback_data[tool_name] = json.loads(raw) if isinstance(raw, str) else raw
+            fallback_tools_used.append(tool_name)
+        except Exception as exc:
+            logger.warning("CRAG fallback tool %s failed: %s", tool_name, exc)
+
+    return {
+        "crag_fallback_triggered": True,
+        "confidence": "low",
+        "fallback_recommended": True,
+        "fallback_action": "live_mcp_tools" if fallback_tools_used else "request_clarification",
+        "fallback_tools_used": fallback_tools_used,
+        "fallback_data": fallback_data,
+        "clarification_prompt": (
+            f"לא נמצא מידע מבוסס מספיק במסמכי ה-SPEC עבור '{query}'. "
+            "אנא ספק שם שירות, קובץ SPEC או הקשר נוסף, או בדוק את תוצאות הכלים החיים."
+        ),
+        "original_search": search_payload,
+    }
+
+
+def search_hybrid_specs(query: str, project: str | None = None, top_k: int = 5) -> str:
+    """CRAG-aware hybrid search: falls back to live MCP tools or clarification on low confidence."""
+    raw = _base_search_hybrid_specs(query=query, project=project, top_k=top_k)
+    try:
+        parsed = json.loads(raw) if isinstance(raw, str) else raw
+    except Exception:
+        return raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
+
+    if isinstance(parsed, dict) and (
+        parsed.get("confidence") == "low" or parsed.get("fallback_recommended") is True
+    ):
+        fallback_result = run_crag_fallback(query=query, search_payload=parsed)
+        return json.dumps(fallback_result, ensure_ascii=False)
+    return raw if isinstance(raw, str) else json.dumps(parsed, ensure_ascii=False)
+
+
+search_hybrid_specs_crag = search_hybrid_specs
 
 
 def _resolve_agent_model_ids(primary_override: str | None = None) -> tuple[str, list[str]]:
@@ -99,6 +155,7 @@ def build_ops_supervisor(
         tools=drive_tools,
         instructions=[
             "העדף חיפוש היברידי דרך search_hybrid_specs, או השתמש ב-search_project_specs_rag ו-search_specs_elasticsearch.",
+            "כאשר חיפוש מחזיר confidence='low' או fallback_recommended=true, אל תאלתר ואל תמציא מידע — הסתמך על תוצאות ה-Fallback של כלי MCP חיים או בקש הבהרה מהמשתמש.",
             "זהה קבצים בתיקיית Inbox והצע להעבירם דרך request_drive_organize.",
         ],
     )
@@ -140,6 +197,7 @@ def build_ops_supervisor(
         instructions=[
             "שלוף את ה-diff של ה-Pull Request באמצעות get_github_pr_diff.",
             "השווה את השינויים בקוד למסמכי ה-SPEC והארכיטקטורה באמצעות search_hybrid_specs ו-search_project_specs_rag.",
+            "אם חיפוש SPEC מחזיר confidence='low' או fallback_recommended=true, ציין שהמידע חסר והפעל כלי MCP חיים או בקש הבהרה במקום לנחש.",
             "אתר באגים, חריגות ממסמכי SPEC, סיכוני אבטחה או עקיפת HITL.",
             "הצע ביקורת קוד מובנית (APPROVE / REQUEST_CHANGES / COMMENT) באמצעות request_github_pr_review.",
         ],
@@ -210,6 +268,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
             "אם המשתמש מבקש לשלוח מייל או לזמן פגישה לפי שם פרטי בלבד ללא כתובת מייל, בדוק קודם במיילים האחרונים אם קיימת כתובת אמיתית. אם לא נמצאה כתובת — לעולם אל תמציא כתובת פיקטיבית (כמו example.com); בקש מהמשתמש את כתובת המייל לפני הפקדת הפעולה.",
             "בכל פעולת כתיבה (טיוטת מייל, קביעת פגישה ביומן, העברת קובץ או העלאת דוח PDF לדרייב עם request_drive_upload_pdf, פתיחת Issue או ביקורת PR) השתמש בכלי ה-request_* המתאים.",
             "כאשר מציגים קישור למייל ב-Gmail, השתמש תמיד בקישור הדפדפן https://mail.google.com/mail/u/0/#inbox/<message_id> ולעולם אל תציג כתובות API של gmail.googleapis.com.",
+            "כאשר חיפוש היברידי מחזיר confidence='low' או fallback_recommended=true, אל תאלתר ואל תמציא תשובה — השתמש בתוצאות ה-Fallback של כלי MCP חיים או בקש הבהרה מהמשתמש.",
             "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],
         markdown=True,

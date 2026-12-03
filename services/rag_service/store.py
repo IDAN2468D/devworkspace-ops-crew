@@ -3,29 +3,15 @@ from typing import Any
 
 import chromadb
 
+from services.rag_service.chunker import build_parent_child_chunks
 from services.rag_service.config import get_rag_settings
 from shared.schemas import RAGChunk
 
 settings = get_rag_settings()
 
 
-def _chunk_text(text: str, chunk_size: int = 800, overlap: int = 120) -> list[str]:
-    cleaned = text.strip()
-    if not cleaned:
-        return []
-    chunks: list[str] = []
-    start = 0
-    while start < len(cleaned):
-        end = min(start + chunk_size, len(cleaned))
-        chunks.append(cleaned[start:end])
-        if end == len(cleaned):
-            break
-        start = max(0, end - overlap)
-    return chunks
-
-
 class DriveRAGStore:
-    """Persistent ChromaDB vector store for indexing Google Drive SPEC/PRD docs."""
+    """Persistent ChromaDB vector store with Parent-Child chunking for SPEC/PRD & code docs."""
 
     def __init__(
         self,
@@ -39,6 +25,21 @@ class DriveRAGStore:
             name=collection_name or settings.chroma_collection_name,
             metadata={"hnsw:space": "cosine"},
         )
+        self._parent_store: dict[str, str] = {}
+
+    def delete_document(self, doc_id: str) -> int:
+        """Delete all indexed child chunks and parent entries associated with doc_id."""
+        try:
+            existing = self._collection.get(where={"doc_id": doc_id})
+            ids = list(existing.get("ids") or [])
+        except Exception:
+            ids = []
+        if ids:
+            self._collection.delete(ids=ids)
+        stale_parents = [pid for pid in self._parent_store if pid.startswith(f"{doc_id}::parent_")]
+        for pid in stale_parents:
+            self._parent_store.pop(pid, None)
+        return len(ids)
 
     def upsert_document(
         self,
@@ -48,30 +49,46 @@ class DriveRAGStore:
         project: str = "general",
         source_url: str | None = None,
     ) -> int:
-        chunks = _chunk_text(content)
-        if not chunks:
+        child_chunks = build_parent_child_chunks(doc_id=doc_id, title=title, content=content)
+        if not child_chunks:
             return 0
-        ids = [f"{doc_id}::chunk_{idx}" for idx in range(len(chunks))]
-        metadatas: list[dict[str, Any]] = [
-            {
-                "doc_id": doc_id,
-                "title": title,
-                "project": project,
-                "source_url": source_url or "",
-                "chunk_index": idx,
-            }
-            for idx in range(len(chunks))
-        ]
-        self._collection.upsert(ids=ids, documents=chunks, metadatas=metadatas)
-        return len(chunks)
+        self.delete_document(doc_id)
+        ids = [c.chunk_id for c in child_chunks]
+        documents = [c.text for c in child_chunks]
+        metadatas: list[dict[str, Any]] = []
+        for c in child_chunks:
+            self._parent_store[c.parent_id] = c.parent_text
+            metadatas.append(
+                {
+                    "doc_id": doc_id,
+                    "title": title,
+                    "project": project,
+                    "source_url": source_url or "",
+                    "chunk_index": c.chunk_index,
+                    "parent_id": c.parent_id,
+                    "section_title": c.section_title,
+                    "parent_text": c.parent_text,
+                }
+            )
+        self._collection.upsert(ids=ids, documents=documents, metadatas=metadatas)
+        return len(child_chunks)
 
-    def search(self, query: str, top_k: int = 4, project: str | None = None) -> list[RAGChunk]:
-        if self._collection.count() == 0:
+    def search(
+        self,
+        query: str,
+        top_k: int = 4,
+        project: str | None = None,
+        *,
+        return_parent: bool = True,
+    ) -> list[RAGChunk]:
+        count = self._collection.count()
+        if count == 0:
             return []
         where_filter = {"project": project} if project else None
+        fetch_k = min(max(top_k * 3, top_k), count)
         raw = self._collection.query(
             query_texts=[query],
-            n_results=min(top_k, self._collection.count()),
+            n_results=fetch_k,
             where=where_filter,
         )
         ids = raw.get("ids", [[]])[0]
@@ -79,16 +96,28 @@ class DriveRAGStore:
         metas = raw.get("metadatas", [[]])[0]
         distances = raw.get("distances", [[]])[0]
 
-        return [
-            RAGChunk(
-                chunk_id=chunk_id,
-                title=str(meta.get("title", "Untitled")),
-                project=str(meta.get("project", "general")),
-                text=text,
-                distance=round(float(dist), 4) if dist is not None else None,
+        results: list[RAGChunk] = []
+        seen_parents: set[str] = set()
+        for chunk_id, text, meta, dist in zip(ids, docs, metas, distances, strict=False):
+            parent_id = str(meta.get("parent_id") or chunk_id)
+            if return_parent and parent_id in seen_parents:
+                continue
+            seen_parents.add(parent_id)
+            resolved_text = text
+            if return_parent:
+                resolved_text = str(meta.get("parent_text") or self._parent_store.get(parent_id) or text)
+            results.append(
+                RAGChunk(
+                    chunk_id=chunk_id,
+                    title=str(meta.get("title", "Untitled")),
+                    project=str(meta.get("project", "general")),
+                    text=resolved_text,
+                    distance=round(float(dist), 4) if dist is not None else None,
+                )
             )
-            for chunk_id, text, meta, dist in zip(ids, docs, metas, distances, strict=False)
-        ]
+            if len(results) >= top_k:
+                break
+        return results
 
     def seed_sample_specs_if_empty(self) -> list[dict[str, Any]]:
         if self._collection.count() > 0:

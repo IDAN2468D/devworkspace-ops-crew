@@ -4,7 +4,7 @@
   "tags": ["devworkspace", "ops-crew", "llm", "observability", "mcp"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "15s",
   "panels": [
     {
@@ -144,6 +144,62 @@
           "refId": "A",
           "expr": "sum(rate(mcp_prompt_requests_total[5m])) by (prompt_name, status)",
           "legendFormat": "{{prompt_name}} ({{status}})"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "LLM TTFT (Time To First Token) p95 (s)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(rate(llm_ttft_seconds_bucket[5m])) by (le, model, service))",
+          "legendFormat": "{{service}} / {{model}} TTFT p95"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Cumulative Token Cost by Model & Service (USD)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(llm_cost_usd_total[24h])) by (model, service)",
+          "legendFormat": "{{service}} / {{model}} (24h USD)"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Kafka DLQ Queue Size (ops.dlq)",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_dlq_queue_size{topic=\"ops.dlq\"}) or sum(increase(kafka_dlq_messages_total{topic=\"ops.dlq\"}[1h]))",
+          "legendFormat": "DLQ Queue Size"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "gauge",
+      "title": "HITL Rejection Rate",
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(hitl_decisions_total{status=\"rejected\"}[15m])) / clamp_min(sum(rate(hitl_decisions_total[15m])), 1)",
+          "legendFormat": "HITL Rejection Rate"
         }
       ]
     }

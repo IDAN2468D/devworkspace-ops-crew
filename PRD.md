@@ -99,3 +99,20 @@
 - **אבטחה ו-RBAC:** אכיפת `shared/rbac.py` ברמת כל כלי ומשאב (`viewer` מוגבל לכלי קריאה בלבד; `undo` מוגבל ל-`admin` בלבד; מניעת לולאות רקורסיביות באמצעות `X-MCP-Origin: mcp-server-service`).
 - **Observability:** מדידת `mcp_tool_latency_seconds` עם תווית `caller="ops-agent|external"`, `mcp_resource_reads_total{template, status}` ו-`mcp_prompt_requests_total{prompt_name, status}` + פאנלים ייעודיים ב-Grafana (`ops_crew_overview.json`).
 - **תאימות לאחור:** שמירה מלאה על 6 הכלים הקיימים ונקודות הקצה REST (`/api/v1/mcp-server/*`).
+
+---
+
+# PRD — v2.0 Delta (`devworkspace-ops-crew` v2.0)
+
+## מטרת העדכון (v2.0 Delta)
+
+הידוק חוויית המשתמש, אמינות התפעול ואיכות הסוכנים בפרודקשן מעל 10 המיקרוסרוויסים הקיימים — באמצעות שקיפות לפני אישור ב-HITL, מניעת הצפת התראות, סטרימינג קולי/אווטאר מיידי ברמת משפט ושער איכות אוטומטי ב-CI.
+
+## דרישות v2.0 Delta
+
+| מזהה | תחום | דרישה פונקציונלית ו-UX | מדד הצלחה (KPI) |
+| :--- | :--- | :--- | :--- |
+| **FR-2.0.1** | **HITL UX Upgrade (`dry_run_preview` + TTL)** | כל בקשת אישור ב-`hitl-service` כוללת `dry_run_preview` מובנה (נמענים וגוף מייל, בדיקת התנגשות ביומן, או Diff קצר ל-GitHub) המוצג ישירות בכרטיסי Telegram/Slack, לצד פקיעה אוטומטית (`ttl_seconds: 1800` → `EXPIRED`), רמת סיכון `CRITICAL`, מפתח אידמפוטנטיות ייחודי (`idempotency_key`) ואימות מוכנות Rollback (`verify_rollback_ready`). | `0%` ביצוע כפול; `100%` הצגת Dry-Run לפני אישור ופקיעה אוטומטית של בקשות שפג תוקפן. |
+| **FR-2.0.2** | **Alert Debouncing (60s Redis Window)** | איגוד התראות זהות/דומות (כגון כשלי CI חוזרים באותו Repository) בחלון זמן של `60s` באמצעות `Redis` (עם `in-memory fallback`) ושליחת הודעה מאוחדת אחת בערוצי Telegram/Slack. | צמצום התראות כפולות בחלון `60s` להודעה מאוחדת אחת (`100%` איגוד ללא אובדן אירועים). |
+| **FR-2.0.3** | **Sentence-Level Voice & Simli Avatar SSE Streaming** | פירוק זרם ה-SSE של הסוכן ברמת משפט (`event: sentence` ב-`sse_proxy.py` דרך `X-Voice-Stream` / `sentence_stream`) והזרמה מיידית למנוע TTS (`voice_reply.py`) ולאווטאר Simli (`simli_avatar.py`) מיד עם סיום המשפט הראשון, ללא המתנה לסיום התשובה המלאה. | תחילת ניגון אודיו/אווטאר מיד לאחר המשפט הראשון במקום בסיום התגובה המלאה. |
+| **FR-2.0.4** | **CI Evals Quality Gate (`MIN_PASS_RATE = 0.85`)** | הוספת Job קל משקל (`pr-smoke-evals`) ב-`.github/workflows/ci.yml` המריץ בכל PR סט Smoke Evals של 15 תרחישי ליבה (`rag_groundedness`, `tool_selection`, `guardrails_redteam`) וחוסם Merge אם ציון המעבר הכולל יורד מתחת ל-`0.85`. | חסימה אוטומטית של רגרסיות איכות בכל PR בעלות `$0` ובזמן ריצה קצר. |

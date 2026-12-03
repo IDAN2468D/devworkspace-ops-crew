@@ -1,0 +1,30 @@
+$kind: http-request
+description: מריץ Counterfactual Replay ל-trace היסטורי עם פרמטרי השוואה (override_model, override_prompt_version, override_reranker), משווה מול הריצה המקורית דרך LLMJudge ומחזיר דוח Latency, Token Cost ו-Groundedness Score (חשוף גם ישירות ב-POST /audit/replay/compare).
+url: "{{gateway_url}}/api/v1/audit/replay/compare"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "trace_id": "{{trace_id}}",
+      "mode": "dry_run",
+      "override_model": "gemini-2.5-flash",
+      "override_prompt_version": "v2",
+      "override_reranker": "bge-reranker-v2"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('השוואת Counterfactual Replay הצליחה והחזירה דוח מדדים', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data).to.have.property('trace_id');
+          pm.expect(data).to.have.property('original');
+          pm.expect(data).to.have.property('replayed');
+          pm.expect(data).to.have.property('deltas');
+          pm.expect(data.replayed).to.have.property('groundedness_score');
+      });
+    language: text/javascript
+order: 4500

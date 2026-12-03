@@ -31,3 +31,53 @@ groups:
         annotations:
           summary: "Elevated guardrail block rate detected"
           description: "Guardrail blocks exceeded 0.2/sec over the last 5 minutes (current: {{ $value | printf \"%.3f\" }}/s)."
+
+      - alert: HighTTFTP95
+        expr: histogram_quantile(0.95, sum(rate(llm_ttft_seconds_bucket[5m])) by (le, model, service)) > 3.0
+        for: 3m
+        labels:
+          severity: warning
+          component: ops-agent-service
+        annotations:
+          summary: "High LLM TTFT p95 latency detected"
+          description: "LLM Time To First Token p95 exceeded 3.0s (current: {{ $value | printf \"%.2f\" }}s)."
+
+      - alert: LowSemanticCacheHitRatio
+        expr: (sum(rate(semantic_cache_hits_total[15m])) / clamp_min(sum(rate(semantic_cache_hits_total[15m])) + sum(rate(semantic_cache_misses_total[15m])), 1)) < 0.25
+        for: 10m
+        labels:
+          severity: warning
+          component: semantic-cache
+        annotations:
+          summary: "Semantic Cache hit_ratio dropped below 25%"
+          description: "Semantic Cache hit_ratio is {{ $value | printf \"%.2f\" }} over the last 15 minutes."
+
+      - alert: HighTokenCostByModel
+        expr: sum(increase(llm_cost_usd_total[24h])) by (model, service) > 15
+        for: 5m
+        labels:
+          severity: warning
+          component: ops-agent-service
+        annotations:
+          summary: "Cumulative 24h token cost by model/service exceeded $15 USD"
+          description: "Model {{ $labels.model }} on {{ $labels.service }} spent {{ $value | printf \"%.2f\" }} USD in 24h."
+
+      - alert: HighDLQQueueSize
+        expr: (sum(kafka_dlq_queue_size{topic="ops.dlq"}) or sum(increase(kafka_dlq_messages_total{topic="ops.dlq"}[15m]))) > 10
+        for: 2m
+        labels:
+          severity: critical
+          component: kafka-dlq
+        annotations:
+          summary: "Kafka DLQ queue size exceeded threshold"
+          description: "Kafka ops.dlq queue size is {{ $value }} messages."
+
+      - alert: HighHITLRejectionRate
+        expr: (sum(rate(hitl_decisions_total{status="rejected"}[15m])) / clamp_min(sum(rate(hitl_decisions_total[15m])), 1)) > 0.30
+        for: 5m
+        labels:
+          severity: warning
+          component: hitl-service
+        annotations:
+          summary: "HITL rejection rate exceeded 30%"
+          description: "HITL rejection rate is {{ $value | printf \"%.2f\" }} over the last 15 minutes."

@@ -9,7 +9,26 @@ import httpx
 from pydantic import BaseModel, Field
 
 from services.notification_service.config import NotificationSettings
-from services.notification_service.telegram_ui import markdown_to_telegram_html
+from services.notification_service.debouncer import (
+    ConsolidatedAlert,
+    DebounceResult,
+    NotificationDebouncer,
+)
+from services.notification_service.telegram_ui import (
+    format_dry_run_preview,
+    markdown_to_telegram_html,
+)
+
+__all__ = [
+    "ConsolidatedAlert",
+    "DebounceResult",
+    "NotificationDebouncer",
+    "NotificationDispatcher",
+    "NotificationRecord",
+    "TelegramLiveProgress",
+    "build_slack_payload",
+    "build_telegram_payload",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +50,16 @@ def build_telegram_payload(
     text: str,
     action_id: str | None = None,
     include_edit: bool = False,
+    dry_run_preview: str | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Render a Telegram Bot API sendMessage payload with clean HTML & optional HITL inline keyboard."""
+    full_text = text or ""
+    rendered_preview = format_dry_run_preview(dry_run_preview)
+    if rendered_preview and "Dry-Run" not in full_text:
+        full_text = f"{full_text}\n\n🔍 **תצוגה מקדימה (Dry-Run):**\n{rendered_preview}" if full_text else rendered_preview
     payload: dict[str, Any] = {
         "chat_id": chat_id or "dry-run-chat",
-        "text": markdown_to_telegram_html(text) if text else "",
+        "text": markdown_to_telegram_html(full_text) if full_text else "",
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
@@ -113,8 +137,9 @@ def build_slack_payload(
     text: str,
     action_id: str | None = None,
     title: str | None = None,
+    dry_run_preview: str | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Render a Slack Incoming Webhook Block Kit payload with optional HITL action buttons."""
+    """Render a Slack Incoming Webhook Block Kit payload with optional HITL preview & action buttons."""
     blocks: list[dict[str, Any]] = []
     if title:
         blocks.append(
@@ -129,6 +154,18 @@ def build_slack_payload(
             "text": {"type": "mrkdwn", "text": text},
         }
     )
+    rendered_preview = format_dry_run_preview(dry_run_preview)
+    if rendered_preview:
+        blocks.append(
+            {
+                "type": "section",
+                "block_id": f"dry_run_{action_id}" if action_id else "dry_run_preview",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": f"*🔍 Dry-Run Preview*\n{rendered_preview}",
+                },
+            }
+        )
     if action_id:
         blocks.append(
             {
@@ -156,11 +193,21 @@ def build_slack_payload(
 
 
 class NotificationDispatcher:
-    """Async multi-channel dispatcher for Telegram & Slack with dry-run history recording."""
+    """Async multi-channel dispatcher for Telegram & Slack with debouncing and dry-run history."""
 
-    def __init__(self, settings: NotificationSettings) -> None:
+    def __init__(
+        self,
+        settings: NotificationSettings,
+        *,
+        debouncer: NotificationDebouncer | None = None,
+    ) -> None:
         self.settings = settings
         self.history: list[NotificationRecord] = []
+        self.debouncer = debouncer or NotificationDebouncer(
+            window_seconds=getattr(settings, "notification_debounce_window_seconds", 60),
+            redis_url=getattr(settings, "redis_url", ""),
+            redis_enabled=bool(getattr(settings, "redis_enabled", False)),
+        )
 
     @property
     def telegram_configured(self) -> bool:
@@ -182,6 +229,7 @@ class NotificationDispatcher:
 
     def clear_history(self) -> None:
         self.history.clear()
+        self.debouncer.clear()
 
     async def send_telegram(
         self,
@@ -189,12 +237,14 @@ class NotificationDispatcher:
         event_type: str,
         action_id: str | None = None,
         include_edit: bool = False,
+        dry_run_preview: str | dict[str, Any] | None = None,
     ) -> NotificationRecord:
         payload = build_telegram_payload(
             chat_id=self.settings.telegram_chat_id,
             text=text,
             action_id=action_id,
             include_edit=include_edit,
+            dry_run_preview=dry_run_preview,
         )
         if not self.telegram_configured:
             record = NotificationRecord(
@@ -244,8 +294,14 @@ class NotificationDispatcher:
         event_type: str,
         action_id: str | None = None,
         title: str | None = None,
+        dry_run_preview: str | dict[str, Any] | None = None,
     ) -> NotificationRecord:
-        payload = build_slack_payload(text=text, action_id=action_id, title=title)
+        payload = build_slack_payload(
+            text=text,
+            action_id=action_id,
+            title=title,
+            dry_run_preview=dry_run_preview,
+        )
         if not self.slack_configured:
             record = NotificationRecord(
                 channel="slack",
@@ -292,6 +348,73 @@ class NotificationDispatcher:
         title: str | None = None,
         channels: list[str] | None = None,
         include_edit: bool = False,
+        dry_run_preview: str | dict[str, Any] | None = None,
+        debounce_key: str | None = None,
+        debounce_window_seconds: float | None = None,
+    ) -> list[NotificationRecord]:
+        """Dispatch a notification immediately, or buffer into a 60s debounce window when debounce_key is set."""
+        if debounce_key:
+            self.debouncer.record(
+                debounce_key=debounce_key,
+                text=text,
+                event_type=event_type,
+                title=title,
+                action_id=action_id,
+                channels=channels,
+                include_edit=include_edit,
+                dry_run_preview=dry_run_preview,
+                window_seconds=debounce_window_seconds,
+            )
+            return await self.flush_debounced(debounce_key=debounce_key, force=False)
+
+        return await self._dispatch_immediate(
+            text=text,
+            event_type=event_type,
+            action_id=action_id,
+            title=title,
+            channels=channels,
+            include_edit=include_edit,
+            dry_run_preview=dry_run_preview,
+        )
+
+    async def flush_debounced(
+        self,
+        *,
+        debounce_key: str | None = None,
+        force: bool = False,
+    ) -> list[NotificationRecord]:
+        """Flush due (or forced) debounced alert buckets as single consolidated notifications."""
+        if debounce_key is not None:
+            single = self.debouncer.flush_key(debounce_key, force=force)
+            alerts = [single] if single is not None else []
+        else:
+            alerts = self.debouncer.flush_due(force=force)
+
+        records: list[NotificationRecord] = []
+        for alert in alerts:
+            records.extend(
+                await self._dispatch_immediate(
+                    text=alert.text,
+                    event_type=alert.event_type,
+                    action_id=alert.action_id,
+                    title=alert.title,
+                    channels=alert.channels,
+                    include_edit=alert.include_edit,
+                    dry_run_preview=alert.dry_run_preview,
+                )
+            )
+        return records
+
+    async def _dispatch_immediate(
+        self,
+        *,
+        text: str,
+        event_type: str,
+        action_id: str | None = None,
+        title: str | None = None,
+        channels: list[str] | None = None,
+        include_edit: bool = False,
+        dry_run_preview: str | dict[str, Any] | None = None,
     ) -> list[NotificationRecord]:
         """Dispatch a notification to configured channels, or to both channels in dry_run mode."""
         if channels is not None:
@@ -314,6 +437,7 @@ class NotificationDispatcher:
                         event_type=event_type,
                         action_id=action_id,
                         include_edit=include_edit,
+                        dry_run_preview=dry_run_preview,
                     )
                 )
             elif ch == "slack":
@@ -323,6 +447,7 @@ class NotificationDispatcher:
                         event_type=event_type,
                         action_id=action_id,
                         title=title,
+                        dry_run_preview=dry_run_preview,
                     )
                 )
             else:

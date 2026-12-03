@@ -322,3 +322,59 @@ flowchart LR
 - `mcp_resource_reads_total{template, status}` — קריאות למשאבים סטטיים ודינמיים.
 - `mcp_prompt_requests_total{prompt_name, status}` — בקשות לפרומפטים מובנים.
 - פאנלים ייעודיים נוספו לדשבורד `infra/grafana/provisioning/dashboards/ops_crew_overview.json`.
+
+---
+
+# SPEC — שדרוג ארכיטקטוני v2.0 (Phases 1–5 — `devworkspace-ops-crew`)
+
+## 1. פירוק חוב טכני, מודולריות, Alembic וביקורת `app/` (Phase 1)
+
+- **ביקורת תיקיית `app/` המורשת (Phase 1.1):**
+  - בוצע חיפוש מקיף (`git grep`) בכלל `services/` ו-`tests/`: נמצאו **0 הפניות** ב-`services/`, ו-**10 הפניות** ב-`tests/` (`tests/conftest.py` שורות 14–19, `tests/test_auth.py`, `tests/test_hitl.py`, `tests/test_rag.py`) + `Dockerfile` השורשי.
+  - בהתאם לכלל 4 ב-`AGENTS.md`, תיקיית `app/` **נשמרה ללא מחיקה** כדי לשמור על 100% תאימות לאחור של 4 קובצי הבדיקות המורשים, ללא הוספת פיצ'רים חדשים ל-`app/`.
+- **פירוק קבצים מנופחים (Phase 1.2–1.3):**
+  - `services/notification_service/`: `main.py` רזה (`102` שורות) + `routers/{alerts,telegram,slack}.py` + `services/{dispatcher,command_router,telegram_client,telegram_commands}.py`.
+  - `services/ops_agent_service/tools/`: חבילה מודולרית במקום `tools.py` המונוליתי — `{__init__,registry,github,workspace,infra}.py` (כל קובץ <=200 שורות) עם תאימות מלאה לייצואים ול-monkeypatches קיימים.
+  - `services/scheduler_service/`: פיצול ל-`schemas.py`, `routers/jobs.py`, `services/{store,runner}.py` ו-`main.py` רזה.
+  - `services/hitl_service/`: פיצול ל-`schemas.py`, `routers/{actions,lifecycle,helpers}.py` ו-`executors/{gmail,google_workspace,drive_pdf,github,preview}.py`.
+- **מיגרציות PostgreSQL עם Alembic (Phase 1.4):**
+  - הוספת `alembic.ini` ותיקיית `alembic/` (`env.py`, `versions/001_initial_schema.py`, וב-`hitl_service` גם `002_hitl_v2_fields.py`) לשירותים `auth_service`, `hitl_service` ו-`scheduler_service`, כולל הרצת `alembic upgrade head` ב-Dockerfiles וב-`initContainers` במניפסטים של Kubernetes (`infra/k8s/base/services/`).
+
+## 2. Hybrid RAG v2 ו-Event-Driven Semantic Cache Invalidation (Phase 2)
+
+- **ניקוי דינמי של Semantic Cache:**
+  - `services/rag_service/{sync_tracker,main}.py`: מעקב `old_hash` ו-`delete_record()`, ופרסום אירוע `DOCUMENT_UPDATED` ל-Topic החדש `rag.documents.updated` (`TOPIC_RAG_DOCUMENTS_UPDATED` ב-`shared/events.py`) עם `doc_id`, `old_hash`, `new_hash`, `timestamp` ו-`traceparent`.
+  - `services/ops_agent_service/semantic_cache.py`: שמירת `source_ids`/`doc_hashes`, אינדקס הפוך ב-Redis (`cache:doc_deps:{doc_id}`), מחיקה אטומית ב-`PIPELINE` דרך צרכן Kafka אסינכרוני, ומדד `semantic_cache_invalidations_total{reason="doc_updated"}`.
+- **Parent-Child Chunking (`services/rag_service/{chunker,store}.py`):**
+  - פיצול מסמכי Markdown לפי היררכיית `H1`/`H2`/`H3` וקוד Python לפי `AST`; אינדוקס **Child Chunks** (250–400 טוקנים) והחזרת **Parent Chunks** (עד 1,500 טוקנים) ללא כפילויות.
+- **Query Rewriting ו-CRAG (`services/search_service/{query_rewriter,reranker,main}.py`, `ops_agent_service/agents.py`):**
+  - שכתוב שאילתות שיחתיות לפני `RRF` (ניקוי מילות קישור, הרחבת מונחים וחילוץ פילטרים `service_name`/`date_range`).
+  - ספי ביטחון `CRAG_HIGH_THRESHOLD = 0.72` ו-`CRAG_LOW_THRESHOLD = 0.40`; כאשר הציון `< 0.40` מוחזרים `confidence: "low"` ו-`fallback_recommended: true`, ו-`agents.py` מפעיל Fallback לכלי MCP חיים (`search_hybrid_specs` + alias `search_hybrid_specs_crag`).
+
+## 3. אבטחת סוכנים, חוסן מודלים ושער HITL v2 (Phase 3)
+
+- **Indirect Prompt Injection & Tool RBAC (`guardrails.py`, `webhooks.py`, `shared/rbac.py`, `tools/`):**
+  - עטיפת קלטים חיצוניים (Gmail Pub/Sub, GitHub PRs, תוצאות RAG) בתגיות `<untrusted_data source="...">...</untrusted_data>` + כלל מערכת קשיח (`UNTRUSTED_DATA_SYSTEM_RULE`) וזיהוי הזרקות עקיפות (`check_untrusted_data`, `audit_hook`).
+  - אכיפת `check_tool_rbac(role, tool_name, trigger_source, hitl_approved)` ואימות Pydantic קשיח לפני כל קריאת כלי.
+- **Circuit Breaker ודחיסת הקשר (`model_router.py`, `context_manager.py`):**
+  - Circuit Breaker פר-מודל (3 כשלי `429`/`5xx`/`Timeout` בתוך `60s` → מעבר ל-Fallback למשך `120s` + מדד `agent_model_circuit_open_total`) וניתוב לפי מורכבות (`TaskComplexity`).
+  - `compress_tool_output()`: דחיסה חכמה לפלטי כלים מעל 2,000 טוקנים תוך שימור שגיאות, Stack Traces ו-15 השורות האחרונות.
+- **HITL v2 (`hitl_service/`):**
+  - רמות סיכון `LOW`/`MEDIUM`/`HIGH`/`CRITICAL`, `ttl_seconds` ברירת מחדל `1800s`, `auto_approve` ל-`LOW` לפי Learned Preferences, `dry_run_preview` מובנה בכרטיסי Telegram/Slack, אילוץ `UNIQUE (tenant_id, idempotency_key)` ב-DB, ואימות `verify_rollback_ready` לפני פעולות `HIGH`/`CRITICAL`.
+
+## 4. לולאת Evals סגורה, Counterfactual Replay ו-CI Gate (Phase 4)
+
+- **Counterfactual Replay (`services/audit_service/{counterfactual,replay,main}.py`):**
+  - נקודת קצה `POST /audit/replay/compare` (ו-`POST /api/v1/audit/replay/compare`) המקבלת `trace_id`, `override_model`, `override_prompt_version`, `override_reranker`, מריצה מחדש ומחשבת השוואה מול `evals/llm_judge.py` (Latency, Token Cost, Groundedness Score ו-Deltas).
+- **הפיכת כשלים לדאטאסט (`services/audit_service/{mongo_store,main}.py`):**
+  - תיוג אוטומטי (`eval_candidate: true`) לריצות שנדחו ב-HITL או נחסמו ב-Guardrails, וחשיפת `GET /api/v1/audit/eval-candidates` ו-`POST /api/v1/audit/eval-candidates/export` לייצוא JSONL ישיר ואידמפוטנטי אל `evals/datasets/`.
+- **CI Quality Gate (`evals/runner.py`, `.github/workflows/ci.yml`):**
+  - תמיכה ב-`--smoke` (15 מקרי ליבה מ-`rag_groundedness`, `tool_selection`, `guardrails_redteam`) וב-`--min-pass-rate 0.85`, ו-Job ייעודי `pr-smoke-evals` החוסם Merge בירידה מתחת ל-`0.85`.
+
+## 5. Debouncing, סטרימינג קולי ו-AI Observability (Phase 5)
+
+- **Notification Debouncing (`services/notification_service/{debouncer,channels}.py`):** איגוד התראות חוזרות בחלון `60s` ב-Redis (עם `in-memory fallback`).
+- **סטרימינג קולי ואווטאר ברמת משפט (`sse_proxy.py`, `voice_reply.py`, `simli_avatar.py`):** `SentenceStreamBuffer` + `event: sentence` בחיבור ל-`stream_tts_sentences` ו-`SimliAvatarStreamer`.
+- **End-to-End `traceparent` ודשבורד AI (`shared/events.py`, `mcp_client.py`, `infra/grafana/`, `infra/prometheus/`):**
+  - הזרקה וחילוץ של W3C `traceparent` ב-Headers של הודעות Kafka וב-HTTP Headers + שדה `meta.traceparent` ב-JSON-RPC ל-`mcp_server_service`.
+  - פאנלים (11–14) ב-`ops_crew_overview.json` והתראות ב-`alert_rules.yml` (`HighTTFTP95`, `LowSemanticCacheHitRatio`, `HighTokenCostByModel`, `HighDLQQueueSize`, `HighHITLRejectionRate`).

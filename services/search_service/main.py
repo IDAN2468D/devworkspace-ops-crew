@@ -7,6 +7,7 @@ from fastapi import FastAPI, Query
 
 from services.search_service.config import get_search_settings
 from services.search_service.es_client import ElasticsearchIndexer
+from services.search_service.query_rewriter import QueryRewriter
 from services.search_service.reranker import HybridSearchV2Response, PostRRFReranker
 from shared.errors import register_error_handlers
 from shared.events import ALL_TOPICS, TOPIC_RAG_DOCUMENT_INGESTED, KafkaEventBus
@@ -28,6 +29,7 @@ class SpecIndexRequest(RAGIngestRequest):
 
 
 settings = get_search_settings()
+query_rewriter = QueryRewriter()
 reranker = PostRRFReranker(max_candidates=15, default_top_n=5)
 es_indexer = ElasticsearchIndexer(
     base_url=settings.elasticsearch_url,
@@ -182,11 +184,13 @@ async def hybrid_search(
     tenant_id: str = Query(default="default"),
     top_k: int = Query(default=5, ge=1, le=50),
 ) -> HybridSearchV2Response:
-    """Hybrid search merging Elasticsearch lexical and ChromaDB semantic results via RRF + Reranker."""
+    """Hybrid search merging Elasticsearch lexical and ChromaDB semantic results via RRF + CRAG Reranker."""
+    rewritten = query_rewriter.rewrite(q)
+    effective_query = rewritten.rewritten_query or q
     filters = {"project": project} if project else None
     raw_es_hits = await es_indexer.search(
         index=settings.specs_index,
-        query=q,
+        query=effective_query,
         fields=["title", "content", "project"],
         filters=filters,
         size=max(top_k * 3, 30),
@@ -198,7 +202,7 @@ async def hybrid_search(
 
     rag_results: list[dict[str, Any]] = []
     rag_params: dict[str, Any] = {
-        "q": q,
+        "q": effective_query,
         "top_k": min(max(top_k * 2, 4), 15),
         "tenant_id": tenant_id,
     }
@@ -272,11 +276,12 @@ async def hybrid_search(
             }
 
     reranked, citations = reranker.rerank(
-        query=q,
+        query=effective_query,
         candidates=list(merged.values()),
         max_candidates=15,
         top_n=top_k,
     )
+    confidence, fallback_recommended, max_rerank_score = reranker.evaluate_crag(citations)
     hits = [
         HybridSearchHit(
             doc_id=item["doc_id"],
@@ -290,6 +295,11 @@ async def hybrid_search(
     ]
     return HybridSearchV2Response(
         query=q,
+        rewritten_query=effective_query,
+        extracted_filters=rewritten.extracted_filters,
+        confidence=confidence,
+        fallback_recommended=fallback_recommended,
+        max_rerank_score=max_rerank_score,
         total=len(hits),
         backends_used=backends_used,
         hits=hits,

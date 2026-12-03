@@ -1,11 +1,14 @@
 import re
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from shared.schemas import HybridSearchResponse
 
 _TOKEN_RE = re.compile(r"[0-9a-zA-Z\u0590-\u05FF_]{2,}")
+
+CRAG_HIGH_THRESHOLD = 0.72
+CRAG_LOW_THRESHOLD = 0.40
 
 
 def _tokenize(text: str) -> list[str]:
@@ -22,6 +25,11 @@ class Citation(BaseModel):
 
 class HybridSearchV2Response(HybridSearchResponse):
     citations: list[Citation] = Field(default_factory=list)
+    confidence: Literal["high", "medium", "low"] = "high"
+    fallback_recommended: bool = False
+    max_rerank_score: float = 0.0
+    rewritten_query: str | None = None
+    extracted_filters: dict[str, str] = Field(default_factory=dict)
 
 
 class PostRRFReranker:
@@ -60,6 +68,9 @@ class PostRRFReranker:
 
         rrf_score = float(candidate.get("rrf_score", 0.0))
         rrf_norm = (rrf_score / max_rrf) if max_rrf > 0 else 0.0
+        lexical_signal = term_coverage + title_boost + phrase_bonus
+        if query_tokens and lexical_signal == 0.0:
+            rrf_norm *= 0.5
 
         combined = (
             0.45 * rrf_norm
@@ -68,6 +79,20 @@ class PostRRFReranker:
             + 0.10 * phrase_bonus
         )
         return round(min(1.0, max(0.0, combined)), 6)
+
+    @staticmethod
+    def evaluate_crag(
+        citations: list[Citation],
+    ) -> tuple[Literal["high", "medium", "low"], bool, float]:
+        """Classify retrieval confidence using CRAG thresholds and signal fallback when low."""
+        if not citations:
+            return "low", True, 0.0
+        max_score = round(max(float(c.score) for c in citations), 6)
+        if max_score >= CRAG_HIGH_THRESHOLD:
+            return "high", False, max_score
+        if max_score < CRAG_LOW_THRESHOLD:
+            return "low", True, max_score
+        return "medium", False, max_score
 
     def rerank(
         self,
