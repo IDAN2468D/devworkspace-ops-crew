@@ -219,6 +219,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GOOGLE_OAUTH_CREDENTIALS_PATH: /app/secrets/gdrive-oauth.json
       GOOGLE_USER_TOKEN_PATH: /app/secrets/google_user_token.json
+      DBOS_ENABLED: ${DBOS_ENABLED:-false}
+      LEARNED_MEMORY_ENABLED: ${LEARNED_MEMORY_ENABLED:-true}
+      OUTPUT_BUDGET_CHARS: ${OUTPUT_BUDGET_CHARS:-4000}
     ports:
       - "8004:8004"
     volumes:
@@ -398,6 +401,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_ENABLED: "true"
       REDIS_URL: redis://redis:6379/0
+      A2A_ENABLED: ${A2A_ENABLED:-true}
     ports:
       - "8000:8000"
     depends_on:

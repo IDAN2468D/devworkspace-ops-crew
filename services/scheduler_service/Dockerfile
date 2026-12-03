@@ -1,6 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
+ENV PYTHONPATH=/app
 COPY services/scheduler_service/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -8,5 +9,6 @@ COPY shared ./shared
 COPY services/__init__.py ./services/__init__.py
 COPY services/scheduler_service ./services/scheduler_service
 
+RUN mkdir -p /app/data
 EXPOSE 8006
-CMD ["uvicorn", "services.scheduler_service.main:app", "--host", "0.0.0.0", "--port", "8006"]
+CMD ["sh", "-c", "alembic -c services/scheduler_service/alembic.ini upgrade head && exec uvicorn services.scheduler_service.main:app --host 0.0.0.0 --port 8006"]

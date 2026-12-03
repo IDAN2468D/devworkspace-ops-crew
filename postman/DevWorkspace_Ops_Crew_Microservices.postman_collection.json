@@ -526,6 +526,122 @@
           }
         }
       ]
+    },
+    {
+      "name": "12 - סוכנים אוטונומיים ו-A2A (Phase 7)",
+      "description": "נקודות קצה של שלב 7: A2A v1.0.1 Agent Card & Tasks, Alertmanager Webhook, Learned Memory ו-Bi-Temporal Knowledge Graph.",
+      "item": [
+        {
+          "name": "שליפת כרטיס סוכן A2A v1.0.1 (Agent Card)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/.well-known/agent-card.json",
+              "host": ["{{gateway_url}}"],
+              "path": [".well-known", "agent-card.json"]
+            },
+            "description": "חשיפת כרטיס סוכן תקני A2A v1.0.1 כולל Capabilities, Skills ו-JWS."
+          }
+        },
+        {
+          "name": "יצירת משימת A2A חדשה (Create A2A Task)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data && data.task_id) { pm.environment.set('task_id', data.task_id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"בדוק התראות Prometheus אחרונות ותאם Root Cause\",\n  \"tenant_id\": \"default\",\n  \"session_id\": \"postman-a2a\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/a2a/tasks",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "a2a", "tasks"]
+            },
+            "description": "יצירת משימת A2A חדשה ושמירת task_id בסביבה."
+          }
+        },
+        {
+          "name": "בדיקת סטטוס משימת A2A (Get Task Status)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/a2a/tasks/{{task_id}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "a2a", "tasks", "{{task_id}}"]
+            },
+            "description": "בדיקת מצב משימת A2A ומיפוי אוטומטי ל-input-required בעת המתנה ל-HITL."
+          }
+        },
+        {
+          "name": "קליטת התראת Prometheus Alertmanager Webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"firing\",\n  \"receiver\": \"ops-crew\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": { \"alertname\": \"HighErrorRate\", \"service\": \"ops-agent-service\", \"severity\": \"critical\" },\n      \"annotations\": { \"summary\": \"5xx rate spike on ops-agent-service\" }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/webhooks/alertmanager",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "webhooks", "alertmanager"]
+            },
+            "description": "שליחת התראת Alertmanager להזנקת IncidentSREAgent."
+          }
+        },
+        {
+          "name": "שליפת תובנות Learned Memory מאושרות",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/ops/learnings?domain=sre&tenant_id=default",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "ops", "learnings"],
+              "query": [
+                { "key": "domain", "value": "sre" },
+                { "key": "tenant_id", "value": "default" }
+              ]
+            },
+            "description": "שליפת תובנות Learned Memory מאושרות לפי דומיין ו-tenant_id."
+          }
+        },
+        {
+          "name": "תשאול Bi-Temporal Knowledge Graph (Neighbors)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/ops/graph/neighbors?entity=ops-agent-service",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "ops", "graph", "neighbors"],
+              "query": [
+                { "key": "entity", "value": "ops-agent-service" }
+              ]
+            },
+            "description": "שליפת קשרי ישויות דו-זמניים (Service <-> Repo <-> Owner <-> SPEC <-> Incident)."
+          }
+        }
+      ]
     }
   ]
 }

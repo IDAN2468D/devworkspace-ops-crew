@@ -17,6 +17,29 @@ spec:
         app: auth-service
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      initContainers:
+        - name: alembic-migrate
+          image: ghcr.io/idan2468d/devworkspace-auth_service:latest
+          workingDir: /app
+          command: ["alembic", "-c", "services/auth_service/alembic.ini", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/auth_db"
       containers:
         - name: auth-service
           image: ghcr.io/idan2468d/devworkspace-auth_service:latest

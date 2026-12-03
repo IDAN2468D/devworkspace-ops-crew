@@ -1,0 +1,27 @@
+$kind: http-request
+description: קליטת התראת Prometheus Alertmanager והזנקת IncidentSREAgent עם עטיפת untrusted_data.
+url: "{{gateway_url}}/api/v1/webhooks/alertmanager"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "firing",
+      "receiver": "ops-crew",
+      "alerts": [
+        {
+          "status": "firing",
+          "labels": {
+            "alertname": "HighErrorRate",
+            "service": "ops-agent-service",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "5xx rate spike on ops-agent-service"
+          }
+        }
+      ]
+    }
+order: 4000

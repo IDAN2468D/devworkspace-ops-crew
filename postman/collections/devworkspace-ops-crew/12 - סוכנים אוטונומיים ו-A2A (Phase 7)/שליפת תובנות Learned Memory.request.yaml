@@ -1,0 +1,5 @@
+$kind: http-request
+description: שליפת תובנות Agno Learned Memory מאושרות לפי דומיין ו-tenant_id.
+url: "{{gateway_url}}/api/v1/ops/learnings?domain=sre&tenant_id=default"
+method: GET
+order: 5000

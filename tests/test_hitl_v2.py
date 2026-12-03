@@ -226,3 +226,196 @@ def test_github_pr_review_falls_back_to_comment_on_422(monkeypatch: pytest.Monke
     assert result["requested_event"] == "APPROVE"
     assert result["fallback_event"] == "COMMENT"
     assert result["review_id"] == 777
+
+
+def test_critical_risk_and_default_ttl_1800_and_learned_preferences(tmp_path: Path, hitl_client):
+    client, _ = hitl_client
+    cfg = tmp_path / "critical_override.yaml"
+    cfg.write_text(
+        "actions:\n  production_deploy:\n    risk_level: critical\n    allow_auto_approve: true\n",
+        encoding="utf-8",
+    )
+    engine = HITLPolicyEngine(cfg)
+    decision = engine.evaluate("production_deploy", auto_approve=True)
+    assert decision.risk_level == RiskLevel.CRITICAL
+    assert decision.ttl_seconds == 1800
+    assert decision.auto_approve_allowed is False
+    assert decision.block_reason is not None
+
+    # API blocks auto_approve on CRITICAL action
+    crit_resp = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "DeployAgent",
+            "action_type": "production_deploy",
+            "summary": "Deploy prod",
+            "payload": {"env": "prod"},
+            "auto_approve": True,
+        },
+    )
+    assert crit_resp.status_code == 403
+
+    # LOW risk auto-approves via Learned Preferences without explicit auto_approve=True
+    pref_resp = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "GmailAgent",
+            "action_type": "gmail_draft",
+            "summary": "Learned pref draft",
+            "payload": {"to": "pref@example.com", "subject": "Hi", "body": "Auto via pref"},
+            "learned_preferences": {"auto_approve_low_risk": True},
+        },
+    )
+    assert pref_resp.status_code == 200
+    data = pref_resp.json()
+    assert data["status"] == "executed"
+    assert data["ttl_seconds"] == 1800
+    assert data["execution_result"]["rollback_payload"]["reversible"] is True
+    assert data["execution_result"]["rollback_payload"]["compensating_action"] == "delete_draft"
+
+
+def test_dry_run_preview_email_calendar_conflict_and_github_diff(hitl_client):
+    client, _ = hitl_client
+
+    # Email preview
+    email_resp = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "GmailAgent",
+            "action_type": "gmail_send",
+            "summary": "Send status",
+            "payload": {"to": "cto@example.com", "subject": "Release v2", "body": "All checks passed."},
+        },
+    )
+    assert email_resp.status_code == 200
+    email_preview = email_resp.json()["dry_run_preview"]
+    assert email_preview["kind"] == "email"
+    assert email_preview["recipients"] == ["cto@example.com"]
+    assert "All checks passed." in email_preview["body_preview"]
+
+    # Calendar preview with conflict detection
+    cal_resp = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "CalendarAgent",
+            "action_type": "calendar_event_create",
+            "summary": "Arch Sync",
+            "payload": {
+                "summary": "Arch Sync",
+                "start_iso": "2026-12-04T10:00:00Z",
+                "end_iso": "2026-12-04T11:00:00Z",
+                "existing_events": [
+                    {
+                        "summary": "Standup",
+                        "start_iso": "2026-12-04T10:30:00Z",
+                        "end_iso": "2026-12-04T10:45:00Z",
+                    }
+                ],
+            },
+        },
+    )
+    assert cal_resp.status_code == 200
+    cal_preview = cal_resp.json()["dry_run_preview"]
+    assert cal_preview["conflict_check"]["checked"] is True
+    assert cal_preview["conflict_check"]["has_conflict"] is True
+    assert "Standup" in cal_preview["conflict_check"]["conflicts"]
+
+    # GitHub PR review diff preview
+    gh_resp = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "GitHubAgent",
+            "action_type": "github_pr_review",
+            "summary": "Review PR #42",
+            "payload": {"repo": "org/repo", "pr_number": 42, "event": "COMMENT", "diff": "+ added guard"},
+        },
+    )
+    assert gh_resp.status_code == 200
+    assert "+ added guard" in gh_resp.json()["dry_run_preview"]["diff_preview"]
+
+
+def test_idempotency_unique_constraint_and_body_key(hitl_client):
+    from sqlalchemy.exc import IntegrityError
+
+    client, session_local = hitl_client
+    body = {
+        "agent_name": "GmailAgent",
+        "action_type": "gmail_draft",
+        "summary": "Body idem",
+        "payload": {"to": "u@example.com", "subject": "S", "body": "B"},
+        "idempotency_key": "body-idem-999",
+    }
+    r1 = client.post("/api/v1/hitl/actions", json=body)
+    r2 = client.post("/api/v1/hitl/actions", json=body)
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert r1.json()["action_id"] == r2.json()["action_id"]
+
+    # Direct DB insert with duplicate (tenant_id, idempotency_key) must raise IntegrityError
+    with session_local() as session:
+        dup = hitl_db.PendingActionModel(
+            action_id="dup12345",
+            tenant_id="default",
+            agent_name="GmailAgent",
+            action_type="gmail_draft",
+            risk_level="LOW",
+            summary="Dup",
+            payload={},
+            status="pending",
+            idempotency_key="body-idem-999",
+        )
+        session.add(dup)
+        with pytest.raises(IntegrityError):
+            session.commit()
+        session.rollback()
+
+
+def test_verify_rollback_ready_for_high_and_critical_actions(hitl_client, monkeypatch: pytest.MonkeyPatch):
+    from services.hitl_service.rollback import RollbackNotReadyError, verify_rollback_ready
+
+    client, _ = hitl_client
+    monkeypatch.setitem(
+        hitl_main.WRITE_HANDLERS,
+        "production_deploy",
+        lambda payload: {
+            "deployed": True,
+            "version": payload.get("version"),
+            "rollback_payload": {"reversible": True, "compensating_action": "helm_rollback"},
+        },
+    )
+
+    # Unit checks
+    with pytest.raises(RollbackNotReadyError):
+        verify_rollback_ready("gmail_send", RiskLevel.HIGH, {"to": "a@b.com"}, require_reversible=True)
+    with pytest.raises(RollbackNotReadyError):
+        verify_rollback_ready("production_deploy", RiskLevel.CRITICAL, {"version": "2.0.0"})
+
+    # CRITICAL action without rollback_plan is blocked at decide time (412)
+    blocked_id = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "DeployAgent",
+            "action_type": "production_deploy",
+            "summary": "Deploy v2 without rollback plan",
+            "payload": {"version": "2.0.0"},
+        },
+    ).json()["action_id"]
+    blocked_decide = client.post(f"/api/v1/hitl/{blocked_id}/decide", json={"approve": True})
+    assert blocked_decide.status_code == 412
+
+    # CRITICAL action with explicit rollback_plan succeeds and records rollback_readiness
+    ready_id = client.post(
+        "/api/v1/hitl/actions",
+        json={
+            "agent_name": "DeployAgent",
+            "action_type": "production_deploy",
+            "summary": "Deploy v2 with rollback plan",
+            "payload": {"version": "2.0.0", "rollback_plan": "helm rollback api 1"},
+        },
+    ).json()["action_id"]
+    ready_decide = client.post(f"/api/v1/hitl/{ready_id}/decide", json={"approve": True})
+    assert ready_decide.status_code == 200
+    exec_res = ready_decide.json()["execution_result"]
+    assert exec_res["rollback_readiness"]["ready"] is True
+    assert exec_res["rollback_readiness"]["strategy"] == "explicit_rollback_plan"
+    assert exec_res["rollback_payload"]["compensating_action"] == "helm_rollback"
+

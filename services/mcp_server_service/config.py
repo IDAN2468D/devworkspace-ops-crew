@@ -14,6 +14,9 @@ class MCPServerSettings(BaseSettings):
     hitl_service_url: str = "http://hitl-service:8002"
     scheduler_service_url: str = "http://scheduler-service:8006"
     ops_agent_service_url: str = "http://ops-agent-service:8004"
+    prometheus_url: str = "http://prometheus:9090"
+    tempo_url: str = "http://tempo:3200"
+    sre_live_enabled: bool = False
 
     database_url: str = "sqlite:///./data/hitl.db"
     jira_base_url: str = ""

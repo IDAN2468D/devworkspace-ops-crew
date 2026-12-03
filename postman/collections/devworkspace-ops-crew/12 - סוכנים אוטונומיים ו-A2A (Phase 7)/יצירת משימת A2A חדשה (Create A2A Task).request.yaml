@@ -1,0 +1,15 @@
+$kind: http-request
+description: יצירת משימת A2A חדשה והרצה אסינכרונית (תומך ב-SSE Streaming ובמיפוי ל-input-required מול HITL).
+url: "{{gateway_url}}/api/v1/a2a/tasks"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "prompt": "בדוק התראות Prometheus אחרונות ותאם Root Cause",
+      "tenant_id": "default",
+      "session_id": "postman-a2a"
+    }
+order: 2000

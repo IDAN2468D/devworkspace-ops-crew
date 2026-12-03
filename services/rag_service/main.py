@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,9 @@ from shared.errors import register_error_handlers
 from shared.events import TOPIC_RAG_DOCUMENT_INGESTED, KafkaEventBus
 from shared.observability import register_observability
 from shared.schemas import RAGIngestRequest, RAGSearchResponse
-from shared.tracing import init_tracing
+from shared.tracing import get_current_traceparent, init_tracing
+
+TOPIC_RAG_DOCUMENTS_UPDATED = "rag.documents.updated"
 
 
 class RAGIngestV2Request(RAGIngestRequest):
@@ -121,6 +124,20 @@ async def ingest_spec_doc(req: RAGIngestV2Request) -> dict[str, Any]:
             "chunks_indexed": chunks,
         },
     )
+    if decision.status == "updated" and decision.old_hash != decision.record.sha256_hash:
+        await event_bus.publish(
+            topic=TOPIC_RAG_DOCUMENTS_UPDATED,
+            event_type="DOCUMENT_UPDATED",
+            key=req.doc_id,
+            payload={
+                "event_type": "DOCUMENT_UPDATED",
+                "doc_id": req.doc_id,
+                "old_hash": decision.old_hash or "",
+                "new_hash": decision.record.sha256_hash,
+                "timestamp": datetime.now(UTC).isoformat(),
+                "traceparent": get_current_traceparent(),
+            },
+        )
     return {
         "doc_id": req.doc_id,
         "chunks_indexed": chunks,
@@ -128,6 +145,31 @@ async def ingest_spec_doc(req: RAGIngestV2Request) -> dict[str, Any]:
         "version": decision.record.version,
         "sha256_hash": decision.record.sha256_hash,
         "tenant_id": decision.record.tenant_id,
+    }
+
+
+@app.delete("/api/v1/rag/documents/{doc_id}")
+async def delete_spec_doc(doc_id: str) -> dict[str, Any]:
+    """Delete a document from ChromaDB and emit DOCUMENT_UPDATED for cache invalidation."""
+    deleted_chunks = drive_rag_store.delete_document(doc_id)
+    removed = sync_tracker.delete_record(doc_id)
+    await event_bus.publish(
+        topic=TOPIC_RAG_DOCUMENTS_UPDATED,
+        event_type="DOCUMENT_UPDATED",
+        key=doc_id,
+        payload={
+            "event_type": "DOCUMENT_UPDATED",
+            "doc_id": doc_id,
+            "old_hash": removed.sha256_hash if removed else "",
+            "new_hash": "",
+            "timestamp": datetime.now(UTC).isoformat(),
+            "traceparent": get_current_traceparent(),
+        },
+    )
+    return {
+        "doc_id": doc_id,
+        "deleted": True,
+        "deleted_chunks": deleted_chunks,
     }
 
 

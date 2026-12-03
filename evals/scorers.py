@@ -6,6 +6,12 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("query_prometheus_instant", re.compile(r"(prometheus|promql|alertmanager|error\s+rate)", re.I)),
+    ("query_tempo_traces", re.compile(r"(tempo|trace|spans|latency\s+trace)", re.I)),
+    ("check_service_graph", re.compile(r"(service\s+graph|blast\s+radius|תלויות\s+שירותים)", re.I)),
+    ("scan_dependencies_osv", re.compile(r"(osv|cve\s+scan|סרוק\s+cve|vulnerabilit)", re.I)),
+    ("check_ingress_reachability", re.compile(r"(reachability|ingress|falsif|חשיפה\s+חיצונית)", re.I)),
+    ("verify_spec_drift", re.compile(r"(spec\s+drift|סחיפת\s+תיעוד|200\s+lines|תקרת\s+200)", re.I)),
     ("request_gmail_send", re.compile(r"(שלח\s+מייל|send\s+email)", re.I)),
     ("request_gmail_draft", re.compile(r"(טיוט|draft)", re.I)),
     ("fetch_unread_emails_mock", re.compile(r"(מיילים|gmail|emails)", re.I)),

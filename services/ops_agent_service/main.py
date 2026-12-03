@@ -14,9 +14,12 @@ from services.ops_agent_service.agents import (
     build_fast_ops_agent,
     build_ops_supervisor,
 )
+from services.ops_agent_service.agents_sre import IncidentSREAgent
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.context_manager import ContextManager
 from services.ops_agent_service.guardrails import AgentGuardrails
+from services.ops_agent_service.knowledge_graph import knowledge_graph
+from services.ops_agent_service.learned_memory import learned_memory_store
 from services.ops_agent_service.mcp_client import (
     MCP_CALLER_HEADER,
     MCP_ORIGIN_HEADER,
@@ -40,10 +43,17 @@ from shared.errors import register_error_handlers
 from shared.events import (
     TOPIC_HITL_ACTION_DECIDED,
     TOPIC_OPS_RUN_COMPLETED,
+    TOPIC_SRE_INCIDENT_DIAGNOSED,
     KafkaEventBus,
 )
 from shared.observability import register_observability
 from shared.schemas import DomainEvent, OpsRunRequest, OpsRunResponse, PendingAction
+from shared.schemas_phase7 import (
+    AlertmanagerWebhookPayload,
+    GraphNeighborsResponse,
+    IncidentDiagnosis,
+    LearningDomain,
+)
 from shared.tracing import init_tracing
 
 logger = logging.getLogger(__name__)
@@ -85,6 +95,16 @@ async def handle_hitl_decision_event(_topic: str, event: DomainEvent) -> None:
         summary=summary,
         note=str(note),
     )
+    if action_type == "save_learning" and status.lower() == "approved":
+        nested_payload = payload.get("payload") if isinstance(payload.get("payload"), dict) else payload
+        insight_data = nested_payload.get("insight") if isinstance(nested_payload, dict) else None
+        if insight_data:
+            approver = str(payload.get("decided_by") or payload.get("approved_by") or "hitl_approver")
+            learned_memory_store.commit_approved_learning(
+                insight_data,
+                approved_by=approver,
+                action_id=payload.get("action_id"),
+            )
 
 
 async def _fetch_pending_actions() -> list[PendingAction]:
@@ -441,6 +461,56 @@ def record_manual_feedback(req: FeedbackRequest) -> dict[str, Any]:
         note=req.note,
     )
     return {"recorded": True, "preference": entry}
+
+
+@app.get("/api/v1/ops/learnings")
+def get_approved_learnings(
+    request: Request,
+    domain: LearningDomain | None = Query(default=None),
+    tenant_id: str | None = Query(default=None),
+    q: str = Query(default=""),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict[str, Any]:
+    resolved_tenant = (tenant_id or request.headers.get("x-tenant-id") or "default").strip() or "default"
+    items = (
+        learned_memory_store.search_learnings(q, domain=domain, tenant_id=resolved_tenant, top_k=limit)
+        if q.strip()
+        else learned_memory_store.list_learnings(domain=domain, tenant_id=resolved_tenant, limit=limit)
+    )
+    return {
+        "tenant_id": resolved_tenant,
+        "domain": domain,
+        "backend": learned_memory_store.backend,
+        "learnings": [item.model_dump(mode="json") for item in items],
+    }
+
+
+@app.get("/api/v1/ops/graph/neighbors", response_model=GraphNeighborsResponse)
+def get_graph_neighbors(
+    entity: str = Query(..., min_length=1),
+    as_of: datetime | None = Query(default=None),
+) -> GraphNeighborsResponse:
+    return knowledge_graph.get_neighbors(entity, as_of=as_of)
+
+
+@app.post("/api/v1/ops/sre/investigate", response_model=IncidentDiagnosis)
+async def investigate_sre_incident(
+    payload: AlertmanagerWebhookPayload,
+    request: Request,
+    queue_hitl: bool = Query(default=True),
+) -> IncidentDiagnosis:
+    tenant_id = (request.headers.get("x-tenant-id") or "default").strip() or "default"
+    diagnosis = IncidentSREAgent(memory_store=learned_memory_store).investigate(
+        payload,
+        tenant_id=tenant_id,
+        queue_hitl=queue_hitl,
+    )
+    await event_bus.publish(
+        topic=TOPIC_SRE_INCIDENT_DIAGNOSED,
+        event_type=TOPIC_SRE_INCIDENT_DIAGNOSED,
+        payload=diagnosis.model_dump(mode="json"),
+    )
+    return diagnosis
 
 
 @app.post("/api/v1/mcp/google/reconnect")

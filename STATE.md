@@ -1,16 +1,17 @@
 # STATE — מצב פרויקט נוכחי (`devworkspace-ops-crew`)
 
-- **ענף פעיל:** `feat/phase6-mongo-audit-replay`
-- **תאריך עדכון אחרון:** `2026-12-02`
-- **סטטוס כללי:** ✅ כל שלבי הפיתוח (שלב 0 עד שלב 6 + שלב 5.5 Unified MCP Gateway — 10 מיקרוסרוויסים + Unified MCP Gateway + `audit-service` + `MongoDB 7` Audit & Time-Travel Replay) הושלמו (11 תיקיות Postman / 53 בקשות, דשבורד Grafana מעודכן עם פאנלי MCP, כל הקבצים החדשים <=200 שורות).
+- **ענף פעיל:** `feat/phase7-autonomous-ops-platform`
+- **תאריך עדכון אחרון:** `2026-12-03`
+- **סטטוס כללי:** ✅ שלב 7 (**Autonomous Engineering & Ops Platform** — 7.1–7.4) וכלל שלבים 0–6 + v2.0 הושלמו על ענף `feat/phase7-autonomous-ops-platform` (7 סוכנים חדשים, 5 משימות פרואקטיביות, 17 כלי MCP, `A2A v1.0.1`, `DBOS Transact`, `Agno Learned Memory`, `Bi-Temporal Knowledge Graph`, 40 תרחישי Evals דטרמיניסטיים, 12 תיקיות Postman / 60 בקשות).
 
-## מיפוי שימושים בתיקיית `app/` (מונולית מורשת)
+## מיפוי שימושים בתיקיית `app/` (מונולית מורשת — ביקורת Phase 1.1)
 | קובץ תלוי | שימוש ב-`app/` | סטטוס |
 | :--- | :--- | :--- |
+| `services/**` | **0 הפניות** ל-`app.*` (אומת ב-`git grep`) | מנותק לחלוטין מהמונולית |
 | `Dockerfile` (שורש) | `uvicorn app.main:app` | מורשה — ייצור רץ מ-`services/*/Dockerfile` ב-`docker-compose.yml` וב-`infra/k8s/` |
-| `tests/conftest.py` | Fixtures ל-`app.{auth,db,hitl,main,rag,tools}` | נשמר לתאימות לאחור (NFR) עם `USE_REAL_MCP=false` מבודד |
-| `tests/test_api.py`, `tests/test_auth.py`, `tests/test_hitl.py`, `tests/test_rag.py` | בדיקות מונולית קיימות | עוברות 100% ללא שבירה |
-| 17 קובצי בדיקות המיקרוסרוויסים (`tests/test_*.py`) | בדיקות `services/`, `shared/` ו-`evals/` | מקור האמת המרכזי |
+| `tests/conftest.py` (שורות 14–19) | Fixtures ל-`app.{auth,db,hitl,main,rag,tools}` | נשמר לתאימות לאחור (`AGENTS.md` כלל 4) עם `USE_REAL_MCP=false` מבודד |
+| `tests/test_api.py`, `tests/test_auth.py`, `tests/test_hitl.py`, `tests/test_rag.py` | 4 קובצי בדיקות מונולית קיימים (10 שורות import סה"כ ב-`tests/`) | עוברות 100% ללא שבירה — `app/` נשמרת שלמה בכוונה |
+| קובצי בדיקות המיקרוסרוויסים (`tests/test_*.py`) | בדיקות `services/`, `shared/` ו-`evals/` (סה"כ 191 טסטים) | מקור האמת המרכזי |
 
 ## סטטוס שלבים
 - [x] שלב 0: מסמכי ממשל (`AGENTS.md`, `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`) ומיפוי `app/`
@@ -30,3 +31,12 @@
 - [x] שלב 6.4: בדיקות `tests/test_audit_service.py` (8 בדיקות, סה"כ `146 passed`), תיקייה 11 ב-Postman (`11 - ביקורת ושחזור ריצות (Audit & Replay)`), ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `README.md`
 - [x] תיקון Telegram Email & HITL: Fallback אוטומטי ל-`pending` עבור פעולות `HIGH` (כמו `gmail_send`) תחת `TELEGRAM_AUTO_EXECUTE=true` עם שליחת כרטיס `Approve/Reject` בטלגרם, והוספת ערוץ התראות מייל אוטומטי (`services/notification_service/email_channel.py` + פקודת `/email`) לפעולות מהטלגרם.
 - [x] שלב 5.5 (Unified MCP Gateway & Protocol Upgrade): שדרוג `mcp-server-service` ל-Unified MCP Gateway עם MCP Prompts (`prompts/list`, `prompts/get`), Dynamic Resource Templates (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), 5 כלים חדשים (`invoke_ops_crew` עם הגנת רקורסיה `X-MCP-Origin`, `hitl_manage_action` עם `undo` ל-`admin` בלבד, `search_dlq_events`, `index_spec_document`, `run_evals_suite`), חיבור `ops-agent-service` דרך `UnifiedMCPClient` עם Fallback, מדדי Prometheus (`mcp_resource_reads_total`, `mcp_prompt_requests_total`, `caller` label) + פאנלי Grafana ב-`ops_crew_overview.json`, ו-6 בקשות Postman חדשות בתיקייה 10 (סה"כ 53 בקשות).
+- [x] שדרוג v2.0 — Phase 1 (חוב טכני, מודולריות ו-Alembic): ביקורת `app/` (נשמרה לתאימות לאחור של 4 טסטים), פיצול `notification_service`, `ops_agent_service/tools/`, `scheduler_service` ו-`hitl_service`, והטמעת מיגרציות `Alembic` ב-`auth_service`, `hitl_service` (`001`→`002`) ו-`scheduler_service` + `initContainers` ב-Kubernetes.
+- [x] שדרוג v2.0 — Phase 2 (RAG v2 ו-Cache Invalidation): Parent-Child Chunking (`chunker.py`, `store.py`), Query Rewriting (`query_rewriter.py`) + CRAG thresholds (`0.72`/`0.40`) ו-Fallback חי ל-MCP ב-`agents.py`, וניקוי דינמי של Semantic Cache דרך `rag.documents.updated` ו-Redis `PIPELINE` (`cache:doc_deps:{doc_id}`).
+- [x] שדרוג v2.0 — Phase 3 (אבטחת סוכנים, חוסן ו-HITL v2): בידוד `<untrusted_data>` נגד Indirect Prompt Injection (`guardrails.py`, `webhooks.py`, `context_manager.py`), אכיפת `Tool RBAC` + Pydantic (`shared/rbac.py`, `tools/`), Circuit Breaker (`model_router.py`), דחיסת פלטי כלים `>2000` טוקנים (`context_manager.py`), ושדרוג `hitl_service` (`CRITICAL`, `ttl_seconds=1800`, `dry_run_preview`, `idempotency_key` ייחודי, `verify_rollback_ready`).
+- [x] שדרוג v2.0 — Phase 4 (Closed-Loop Evals & Counterfactual Replay): הוספת `POST /audit/replay/compare` (`counterfactual.py`, `replay.py`, `main.py`) מחובר ל-`LLMJudge`, סימון אוטומטי `eval_candidate: true` וייצוא JSONL ישיר ל-`evals/datasets/` (`mongo_store.py`), הוספת `--smoke` ו-`--min-pass-rate 0.85` ב-`evals/runner.py` ו-Job `pr-smoke-evals` ב-`.github/workflows/ci.yml`, ובקשת Postman חדשה בתיקייה 11 (סה"כ 54 בקשות).
+- [x] שדרוג v2.0 — Phase 5 (Debouncing, Voice/Avatar Streaming & AI Observability): איגוד התראות `60s` מבוסס Redis (`debouncer.py`, `channels.py`), סטרימינג משפטים SSE → TTS/Simli (`sse_proxy.py`, `voice_reply.py`, `simli_avatar.py`), הזרקה/חילוץ W3C `traceparent` ב-Kafka (`shared/events.py`) וב-MCP JSON-RPC (`mcp_client.py`), ופאנלים/התראות AI חדשים ב-`ops_crew_overview.json` וב-`alert_rules.yml`.
+- [x] שלב 7.1 (`IncidentSREAgent`, `Output Budgeting`, `Agno Learned Memory`, Alertmanager Webhook, `operator_sweep_15m`): יצירת `shared/schemas_phase7.py`, הוספת 5 נושאי Kafka ל-`shared/events.py`, `output_budget.py`, `learned_memory.py`, `agents_sre.py`, `tools_sre.py`, `operator_jobs.py`, `POST /api/v1/webhooks/alertmanager` ו-`tests/test_phase7_sre_and_memory.py`.
+- [x] שלב 7.2 (`AppSecTriageAgent` + `FalsifierAgent`, `DBOS Transact`, HITL & RBAC): יצירת `tools_security.py`, `agents_security.py`, `durable_runner.py`, `handlers_phase7.py`, עדכון `policies.yaml` ו-`shared/rbac.py`, ו-`tests/test_phase7_security_and_durable.py`.
+- [x] שלב 7.3 (`FinOpsTokenGuardian`, `SpecDriftAndDocsAgent`, `ReleaseCaptain`, `MeetingIntel`, `Bi-Temporal Knowledge Graph`, 5 Proactive Workflows, 17 MCP Tools): יצירת `knowledge_graph.py`, `agents_governance.py`, `operator_handlers.py`, חשיפת `GET /api/v1/ops/graph/neighbors`, רישום 6 כלי MCP חדשים ב-`tools_registry.py`, ו-`tests/test_phase7_finops_drift_graph.py`.
+- [x] שלב 7.4 (`A2A v1.0.1` Gateway, Observability, Postman Folder 12, 40 Evals & Docs): יצירת `services/api_gateway/a2a_router.py` (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` + SSE), פאנלים 15–20 ב-`ops_crew_overview.json`, כללי התראה ב-`alert_rules.yml`, תיקייה `12 - סוכנים אוטונומיים ו-A2A (Phase 7)` ב-Postman, 40 תרחישי Evals דטרמיניסטיים ועדכון כלל מסמכי הממשל וה-`README.md`.

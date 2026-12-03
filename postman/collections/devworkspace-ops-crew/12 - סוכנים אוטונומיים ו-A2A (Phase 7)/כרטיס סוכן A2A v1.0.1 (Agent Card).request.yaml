@@ -1,0 +1,5 @@
+$kind: http-request
+description: חשיפת כרטיס סוכן תקני A2A v1.0.1 כולל Capabilities, Skills, Auth Schemes וחתימת JWS.
+url: "{{gateway_url}}/.well-known/agent-card.json"
+method: GET
+order: 1000

@@ -119,8 +119,8 @@ async function mp3ToPcm16(arrayBuffer) {
   return new Uint8Array(pcm.buffer);
 }
 
-async function speakThroughAvatar(text) {
-  const clean = (text || "").replace(/[*_`#]/g, "").slice(0, 600);
+async function speakThroughAvatar(text, { queueSpeech = false } = {}) {
+  const clean = (text || "").replace(/[*_`#]/g, "").trim().slice(0, 600);
   if (!clean) return;
   if (simliConnected && simliClient) {
     try {
@@ -141,13 +141,21 @@ async function speakThroughAvatar(text) {
     } catch (e) { console.warn("Simli TTS pipe failed:", e); }
   }
   if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "he-IL";
-    u.onstart = () => stage.classList.add("speaking");
-    u.onend = () => stage.classList.remove("speaking");
-    window.speechSynthesis.speak(u);
+    if (!queueSpeech) window.speechSynthesis.cancel();
+    await new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = "he-IL";
+      u.onstart = () => stage.classList.add("speaking");
+      u.onend = () => { stage.classList.remove("speaking"); resolve(); };
+      u.onerror = () => { stage.classList.remove("speaking"); resolve(); };
+      window.speechSynthesis.speak(u);
+    });
   }
+}
+
+let speechQueue = Promise.resolve();
+function enqueueSentence(sentence) {
+  speechQueue = speechQueue.then(() => speakThroughAvatar(sentence, { queueSpeech: true })).catch(() => {});
 }
 
 async function sendPrompt() {
@@ -155,17 +163,62 @@ async function sendPrompt() {
   if (!prompt) return;
   input.value = "";
   sendBtn.disabled = true;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  speechQueue = Promise.resolve();
   logEl.textContent = "🧑 " + prompt + "\n\n⏳ מפעיל את צוות הסוכנים...";
   try {
-    const r = await fetch("/api/v1/ops/run", {
+    const r = await fetch("/api/v1/ops/run/stream?sentence_stream=true", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Voice-Stream": "true" },
       body: JSON.stringify({ prompt, session_id: "simli-mini-app", auto_approve: false, source: "telegram_avatar" })
     });
-    const data = await r.json();
-    const answer = data.supervisor_output || data.detail || "המשימה הושלמה.";
-    logEl.textContent = "🤖 " + answer;
-    await speakThroughAvatar(answer);
+    const contentType = r.headers.get("content-type") || "";
+    if (!r.ok || !r.body || !contentType.includes("text/event-stream")) {
+      const fallback = await fetch("/api/v1/ops/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, session_id: "simli-mini-app", auto_approve: false, source: "telegram_avatar" })
+      });
+      const data = await fallback.json();
+      const answer = data.supervisor_output || data.detail || "המשימה הושלמה.";
+      logEl.textContent = "🤖 " + answer;
+      await speakThroughAvatar(answer);
+      return;
+    }
+
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let sseBuf = "";
+    let streamedSentences = [];
+    let finalAnswer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      sseBuf += decoder.decode(value, { stream: true });
+      while (sseBuf.includes("\n\n")) {
+        const idx = sseBuf.indexOf("\n\n");
+        const rawFrame = sseBuf.slice(0, idx);
+        sseBuf = sseBuf.slice(idx + 2);
+        const dataLine = rawFrame.split("\n").find((l) => l.startsWith("data:"));
+        if (!dataLine) continue;
+        try {
+          const parsed = JSON.parse(dataLine.slice(5).trim());
+          if (parsed.event === "sentence" && parsed.data && parsed.data.sentence) {
+            streamedSentences.push(parsed.data.sentence);
+            logEl.textContent = "🤖 " + streamedSentences.join(" ");
+            enqueueSentence(parsed.data.sentence);
+          } else if (parsed.event === "final_answer" && parsed.data && parsed.data.supervisor_output) {
+            finalAnswer = parsed.data.supervisor_output;
+            logEl.textContent = "🤖 " + finalAnswer;
+          }
+        } catch (_) {}
+      }
+    }
+    if (!streamedSentences.length && finalAnswer) {
+      enqueueSentence(finalAnswer);
+    }
+    await speechQueue;
   } catch (e) {
     logEl.textContent = "⚠️ שגיאה: " + e.message;
   } finally {

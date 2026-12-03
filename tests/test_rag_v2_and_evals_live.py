@@ -1,3 +1,5 @@
+import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -7,11 +9,24 @@ from fastapi.testclient import TestClient
 from evals import runner as evals_runner
 from evals.history_store import EvalHistoryStore
 from evals.llm_judge import LLMJudge
+from services.ops_agent_service import agents as ops_agents
+from services.ops_agent_service.semantic_cache import (
+    TOPIC_RAG_DOCUMENTS_UPDATED,
+    SemanticCache,
+)
 from services.rag_service import main as rag_main
+from services.rag_service.chunker import build_parent_child_chunks, estimate_tokens
 from services.rag_service.store import DriveRAGStore
 from services.rag_service.sync_tracker import IncrementalSyncTracker
 from services.search_service import main as search_main
-from services.search_service.reranker import Citation, PostRRFReranker
+from services.search_service.query_rewriter import QueryRewriter
+from services.search_service.reranker import (
+    CRAG_HIGH_THRESHOLD,
+    CRAG_LOW_THRESHOLD,
+    Citation,
+    PostRRFReranker,
+)
+from shared.observability import InMemoryMetricsRegistry
 
 
 @pytest.fixture()
@@ -195,3 +210,251 @@ def test_history_store_regression_detection_and_runner_live_mode(
     assert evals_runner.main() == 0
     runs = EvalHistoryStore(cli_history).load_runs(mode="live")
     assert len(runs) == 1 and "llm_judge_faithfulness" in runs[0]["metrics"]
+
+
+class _FakeRedisPipeline:
+    def __init__(self, client: "_FakeRedis") -> None:
+        self._client = client
+        self._ops: list[tuple[str, tuple[Any, ...]]] = []
+
+    def setex(self, key: str, ttl: int, value: str) -> "_FakeRedisPipeline":
+        self._ops.append(("setex", (key, ttl, value)))
+        return self
+
+    def sadd(self, key: str, member: str) -> "_FakeRedisPipeline":
+        self._ops.append(("sadd", (key, member)))
+        return self
+
+    def expire(self, key: str, ttl: int) -> "_FakeRedisPipeline":
+        self._ops.append(("expire", (key, ttl)))
+        return self
+
+    def delete(self, key: str) -> "_FakeRedisPipeline":
+        self._ops.append(("delete", (key,)))
+        return self
+
+    def execute(self) -> list[Any]:
+        self._client.pipeline_executions += 1
+        results: list[Any] = []
+        for op, args in self._ops:
+            if op == "setex":
+                self._client.kv[args[0]] = args[2]
+                results.append(True)
+            elif op == "sadd":
+                self._client.sets.setdefault(args[0], set()).add(args[1])
+                results.append(1)
+            elif op == "expire":
+                results.append(True)
+            elif op == "delete":
+                removed = 1 if (self._client.kv.pop(args[0], None) is not None or self._client.sets.pop(args[0], None) is not None) else 0
+                results.append(removed)
+        self._ops.clear()
+        return results
+
+
+class _FakeRedis:
+    def __init__(self) -> None:
+        self.kv: dict[str, str] = {}
+        self.sets: dict[str, set[str]] = {}
+        self.pipeline_executions = 0
+
+    def pipeline(self) -> _FakeRedisPipeline:
+        return _FakeRedisPipeline(self)
+
+    def smembers(self, key: str) -> set[str]:
+        return set(self.sets.get(key, set()))
+
+    def scan_iter(self, match: str = "*") -> list[str]:
+        prefix = match.rstrip("*")
+        return [k for k in list(self.kv.keys()) if k.startswith(prefix)]
+
+    def get(self, key: str) -> str | None:
+        return self.kv.get(key)
+
+
+def test_doc_update_emits_kafka_event_and_invalidates_redis_semantic_cache(
+    isolated_rag_client,
+):
+    client, _, _ = isolated_rag_client
+    registry = InMemoryMetricsRegistry()
+    fake_redis = _FakeRedis()
+    cache = SemanticCache(enabled=False, ttl_seconds=300, registry=registry)
+    cache._redis = fake_redis
+
+    # Attach cache invalidation consumer to rag_service's KafkaEventBus
+    rag_main.event_bus._local_subscribers.clear()
+    asyncio.run(cache.start_invalidation_consumer(rag_main.event_bus))
+
+    try:
+        r1 = client.post(
+            "/api/v1/rag/ingest",
+            json={
+                "doc_id": "SPEC.md",
+                "title": "SPEC.md",
+                "project": "ops-crew",
+                "content": "Initial SPEC v1 describing HITL policy thresholds.",
+            },
+        )
+        assert r1.status_code == 200
+        old_hash = r1.json()["sha256_hash"]
+
+        cache.set(
+            prompt="What are the HITL policy thresholds?",
+            value="HITL thresholds from SPEC v1.",
+            namespace="ops",
+            source_ids=["SPEC.md"],
+            doc_hashes={"SPEC.md": old_hash},
+        )
+        assert "cache:doc_deps:SPEC.md" in fake_redis.sets
+        assert cache.get("What are the HITL policy thresholds?", namespace="ops").hit is True
+
+        # Update document -> emits rag.documents.updated -> Redis PIPELINE invalidation
+        r2 = client.post(
+            "/api/v1/rag/ingest",
+            json={
+                "doc_id": "SPEC.md",
+                "title": "SPEC.md",
+                "project": "ops-crew",
+                "content": "Updated SPEC v2 with dynamic TTL and new HITL thresholds.",
+            },
+        )
+        assert r2.status_code == 200
+        assert r2.json()["status"] == "updated"
+        new_hash = r2.json()["sha256_hash"]
+
+        updated_events = [
+            ev for topic, ev in rag_main.event_bus.published_events
+            if topic == TOPIC_RAG_DOCUMENTS_UPDATED
+        ]
+        assert len(updated_events) == 1
+        ev_payload = updated_events[0].payload
+        assert ev_payload["event_type"] == "DOCUMENT_UPDATED"
+        assert ev_payload["doc_id"] == "SPEC.md"
+        assert ev_payload["old_hash"] == old_hash
+        assert ev_payload["new_hash"] == new_hash
+        assert "timestamp" in ev_payload and "traceparent" in ev_payload
+
+        assert "cache:doc_deps:SPEC.md" not in fake_redis.sets
+        assert fake_redis.pipeline_executions >= 2
+        assert cache.get("What are the HITL policy thresholds?", namespace="ops").hit is False
+
+        prom = registry.render_prometheus()
+        assert "semantic_cache_invalidations_total" in prom
+        assert 'reason="doc_updated"' in prom
+
+        # Delete document -> also emits DOCUMENT_UPDATED and invalidates cache
+        cache.set("SPEC v2 summary?", "Summary v2", namespace="ops", source_ids=["SPEC.md"])
+        r_del = client.delete("/api/v1/rag/documents/SPEC.md")
+        assert r_del.status_code == 200 and r_del.json()["deleted"] is True
+        assert cache.get("SPEC v2 summary?", namespace="ops").hit is False
+    finally:
+        rag_main.event_bus._local_subscribers.clear()
+
+
+def test_parent_child_chunking_markdown_and_python_ast_returns_full_parent(tmp_path: Path):
+    para_a = " ".join(f"alpha_context_{i}" for i in range(260))
+    para_b = " ".join(f"beta_details_{i}" for i in range(260))
+    needle = "UNIQUE_CRAG_CHILD_NEEDLE_98765"
+    markdown_doc = (
+        "# Architecture Overview\n\n"
+        "High level intro to DevWorkspace.\n\n"
+        "## Security Guardrails\n\n"
+        f"{para_a}\n\n"
+        f"{para_b} {needle} end of guardrails section.\n"
+    )
+
+    chunks = build_parent_child_chunks(doc_id="arch_md", title="ARCH.md", content=markdown_doc)
+    sec_chunks = [c for c in chunks if c.section_title == "Security Guardrails"]
+    assert len(sec_chunks) >= 2
+    assert all(estimate_tokens(c.text) <= 400 for c in sec_chunks)
+    assert len({c.parent_id for c in sec_chunks}) == 1
+
+    store = DriveRAGStore(persist_dir=str(tmp_path / "chroma_pc"), collection_name="pc_test")
+    indexed = store.upsert_document(doc_id="arch_md", title="ARCH.md", content=markdown_doc, project="ops")
+    assert indexed == len(chunks)
+
+    hits = store.search(query=needle, top_k=2, project="ops")
+    assert len(hits) >= 1
+    top_text = hits[0].text
+    assert "## Security Guardrails" in top_text
+    assert "alpha_context_0" in top_text
+    assert needle in top_text
+
+    # Python AST chunking check
+    py_code = (
+        "class PolicyEngine:\n"
+        "    def evaluate(self, risk: str) -> bool:\n"
+        "        return risk == 'low'\n\n"
+        "def verify_rollback(action_id: str) -> dict:\n"
+        "    return {'action_id': action_id, 'ready': True}\n"
+    )
+    py_chunks = build_parent_child_chunks(doc_id="policy_py", title="policy.py", content=py_code)
+    section_titles = [c.section_title for c in py_chunks]
+    assert "class PolicyEngine" in section_titles
+    assert "def verify_rollback" in section_titles
+
+
+def test_query_rewriting_crag_thresholds_and_agent_fallback(
+    isolated_search_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    rewriter = QueryRewriter()
+    rw = rewriter.rewrite("Hey please tell me about k8s TLS in rag-service today?")
+    assert "hey" not in rw.rewritten_query.lower()
+    assert "please" not in rw.rewritten_query.lower()
+    assert "kubernetes" in rw.rewritten_query.lower()
+    assert rw.extracted_filters.get("service_name") == "rag-service"
+    assert rw.extracted_filters.get("date_range") == "today"
+
+    reranker = PostRRFReranker()
+    assert reranker.evaluate_crag([Citation(doc_id="d1", title="T", score=CRAG_HIGH_THRESHOLD, snippet="s")])[0] == "high"
+    assert reranker.evaluate_crag([Citation(doc_id="d1", title="T", score=0.55, snippet="s")])[:2] == ("medium", False)
+    assert reranker.evaluate_crag([Citation(doc_id="d1", title="T", score=CRAG_LOW_THRESHOLD - 0.05, snippet="s")])[:2] == ("low", True)
+    assert reranker.evaluate_crag([])[:2] == ("low", True)
+
+    class _EmptyRagClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def get(self, url: str, params: dict[str, Any] | None = None):
+            return type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"results": []}})()
+
+    monkeypatch.setattr(search_main.httpx, "AsyncClient", _EmptyRagClient)
+    low_resp = isolated_search_client.get(
+        "/api/v1/search/hybrid",
+        params={"q": "nonexistent quantum flux capacitor spec"},
+    )
+    assert low_resp.status_code == 200
+    low_body = low_resp.json()
+    assert low_body["confidence"] == "low"
+    assert low_body["fallback_recommended"] is True
+    assert low_body["max_rerank_score"] < CRAG_LOW_THRESHOLD
+
+    # Verify ops_agent_service CRAG fallback triggers live tools & clarification on low confidence
+    monkeypatch.setattr(
+        ops_agents,
+        "_base_search_hybrid_specs",
+        lambda query, project=None, top_k=5: json.dumps(low_body, ensure_ascii=False),
+    )
+    fallback_out = json.loads(ops_agents.search_hybrid_specs("nonexistent quantum flux capacitor"))
+    assert fallback_out["crag_fallback_triggered"] is True
+    assert fallback_out["confidence"] == "low"
+    assert fallback_out["fallback_recommended"] is True
+    assert "github_open_items" in fallback_out["fallback_tools_used"]
+    assert "clarification_prompt" in fallback_out
+
+    # High confidence passes through without triggering fallback
+    high_payload = {"query": "HITL", "confidence": "high", "fallback_recommended": False, "hits": [{"doc_id": "d1"}]}
+    monkeypatch.setattr(
+        ops_agents,
+        "_base_search_hybrid_specs",
+        lambda query, project=None, top_k=5: json.dumps(high_payload, ensure_ascii=False),
+    )
+    high_out = json.loads(ops_agents.search_hybrid_specs("HITL"))
+    assert high_out == high_payload

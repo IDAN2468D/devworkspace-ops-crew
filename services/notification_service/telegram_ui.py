@@ -115,14 +115,47 @@ def format_task_result_card(supervisor_output: str, executed_block: str = "") ->
     return f"✨ **תוצאת המשימה**\n{DIVIDER}\n\n{supervisor_output.strip()}{executed_block}"
 
 
-def format_hitl_card(action_id: str, agent_name: str, action_type: str, summary: str) -> str:
+def format_dry_run_preview(dry_run_preview: str | dict[str, Any] | None) -> str:
+    """Format a HITL dry_run_preview string or dict into readable Markdown lines."""
+    if not dry_run_preview:
+        return ""
+    if isinstance(dry_run_preview, str):
+        cleaned = dry_run_preview.strip()
+        return cleaned[:800] if cleaned else ""
+    if isinstance(dry_run_preview, dict):
+        lines: list[str] = []
+        for key, val in dry_run_preview.items():
+            if val is None or val == "":
+                continue
+            label = str(key).replace("_", " ").strip()
+            rendered = str(val).strip()
+            if "\n" in rendered:
+                lines.append(f"- **{label}:**\n```\n{rendered[:500]}\n```")
+            else:
+                lines.append(f"- **{label}:** `{rendered[:250]}`")
+        return "\n".join(lines)[:900]
+    return str(dry_run_preview)[:800]
+
+
+def format_hitl_card(
+    action_id: str,
+    agent_name: str,
+    action_type: str,
+    summary: str,
+    dry_run_preview: str | dict[str, Any] | None = None,
+) -> str:
+    preview_block = ""
+    rendered_preview = format_dry_run_preview(dry_run_preview)
+    if rendered_preview:
+        preview_block = f"\n\n🔍 **תצוגה מקדימה (Dry-Run):**\n{rendered_preview}"
     return (
         "🛡️ **פעולה ממתינה לאישור (HITL)**\n"
         f"{DIVIDER}\n"
         f"🆔 **מזהה:** `{action_id}`\n"
         f"🤖 **סוכן:** `{agent_name}`\n"
         f"⚙️ **סוג:** `{action_type}`\n\n"
-        f"> {summary}\n\n"
+        f"> {summary}"
+        f"{preview_block}\n\n"
         "💡 השב להודעה כדי לערוך, או בחר פעולה למטה:"
     )
 

@@ -40,6 +40,14 @@ class OpsAgentSettings(BaseSettings):
     redis_enabled: bool = False
     redis_url: str = "redis://redis:6379/0"
 
+    # Phase 7: Autonomous Ops, Output Budgeting & Learned Memory
+    output_budget_chars: int = 4000
+    learned_memory_enabled: bool = True
+    learned_memory_use_chroma: bool = False
+    chroma_host: str = "chromadb"
+    chroma_port: int = 8000
+    dbos_enabled: bool = False
+
 
 @lru_cache
 def get_ops_settings() -> OpsAgentSettings:
