@@ -378,3 +378,28 @@ flowchart LR
 - **End-to-End `traceparent` ודשבורד AI (`shared/events.py`, `mcp_client.py`, `infra/grafana/`, `infra/prometheus/`):**
   - הזרקה וחילוץ של W3C `traceparent` ב-Headers של הודעות Kafka וב-HTTP Headers + שדה `meta.traceparent` ב-JSON-RPC ל-`mcp_server_service`.
   - פאנלים (11–14) ב-`ops_crew_overview.json` והתראות ב-`alert_rules.yml` (`HighTTFTP95`, `LowSemanticCacheHitRatio`, `HighTokenCostByModel`, `HighDLQQueueSize`, `HighHITLRejectionRate`).
+
+---
+
+# SPEC — שלב 7: Autonomous Engineering & Ops Platform (`devworkspace-ops-crew`)
+
+פירוט מלא: [SPEC_PHASE7.md](SPEC_PHASE7.md). כלל מודולי ה-Python החדשים עומדים בתקרת **<=200 שורות קוד** (`AGENTS.md`) עם `In-Memory Fallback` מלא וללא שינויים ב-`app/`.
+
+## 1. חוזים ואירועים (`shared/`)
+- **`shared/schemas_phase7.py`:** מודלי Pydantic v2: `IncidentDiagnosis`, `SecurityFindingVerdict`, `FinOpsAnomalyReport`, `LearnedInsight`, `A2ATaskState`, `BiTemporalEdge`, לצד `A2ATaskCreateRequest`, `A2AAgentCard`, `GraphNeighborsResponse`, `AlertmanagerWebhookPayload`, `SpecDriftReport`, `ReleaseReadinessReport`, `MeetingIntelSummary`.
+- **`shared/events.py`:** הוספת 5 נושאי Kafka ל-`ALL_TOPICS` (18 סה"כ): `sre.incident.diagnosed`, `security.cve.verified`, `finops.anomaly.detected`, `spec.drift.detected`, `a2a.task.updated`.
+- **`shared/rbac.py`:** הרחבת הרשאות ל-6 כלי ה-MCP החדשים (קריאה מותרת גם ל-`viewer`) וחסימת 6 פעולות ה-HITL החדשות מ-Webhooks ללא אישור HITL.
+
+## 2. סוכנים, זיכרון, עמידות ו-Knowledge Graph (`services/ops_agent_service/`)
+- **`output_budget.py`:** תקרת `OUTPUT_BUDGET_CHARS=4000` (שמירת `ERROR`/`WARN` + 20 שורות ראשונות/אחרונות + מטא-דאטה).
+- **`learned_memory.py`:** שכבת `Agno Learned Memory` ב-ChromaDB (`learned_ops_memory`, מבודדת `tenant_id`) עם שער HITL `save_learning`.
+- **`durable_runner.py`:** `DBOS Transact` על PostgreSQL (`dbos` schema) + `InMemoryDurableRunner` לשחזור מקריסה עם `0%` ביצוע כפול.
+- **`knowledge_graph.py`:** `BiTemporalKnowledgeGraph` עם `add_edge`, `expire_edge`, `get_neighbors(entity, as_of)` ו-`GET /api/v1/ops/graph/neighbors`.
+- **`agents_sre.py`, `agents_security.py`, `agents_governance.py`, `agents.py`:** 7 סוכני שלב 7 (`IncidentSREAgent`, `AppSecTriageAgent`, `FalsifierAgent`, `FinOpsTokenGuardianAgent`, `SpecDriftAndDocsAgent`, `ReleaseCaptainAgent`, `MeetingIntelAgent`) + תמיכה ב-Agno 2.5+ `mode="route"` / `mode="tasks"`.
+
+## 3. MCP Gateway (17 כלים), A2A v1.0.1, HITL, Scheduler & Observability
+- **`services/mcp_server_service/{tools_sre,tools_security,tools_registry}.py`:** 6 כלי MCP חדשים (`query_prometheus_instant`, `query_tempo_traces`, `check_service_graph`, `scan_dependencies_osv`, `check_ingress_reachability`, `verify_spec_drift`) — סה"כ **17 כלי MCP**.
+- **`services/api_gateway/{a2a_router,webhooks,main}.py`:** `GET /.well-known/agent-card.json` (חתום JWS), `POST/GET /api/v1/a2a/tasks` (JSON + SSE + מיפוי HITL ל-`input-required`), ו-`POST /api/v1/webhooks/alertmanager`.
+- **`services/hitl_service/{policies.yaml,handlers_phase7.py,handlers.py}`:** 6 פעולות HITL חדשות (`save_learning`, `sre_deployment_rollback`, `security_cve_patch_pr`, `finops_router_policy_update`, `docs_drift_pr`, `release_publish_tag`).
+- **`services/scheduler_service/{operator_jobs,operator_handlers}.py`:** 5 משימות פרואקטיביות (`operator_sweep_15m`, `pre_meeting_dossier`, `weekly_dlq_postmortem`, `daily_cve_sweep`, `post_deploy_canary`).
+- **Observability, Postman & Evals:** פאנלים 15–20 ב-`ops_crew_overview.json`, 6 כללי התראה ב-`alert_rules.yml`, משתני סביבה (`DBOS_ENABLED`, `A2A_ENABLED`, `LEARNED_MEMORY_ENABLED`, `OUTPUT_BUDGET_CHARS`), תיקייה `12 - סוכנים אוטונומיים ו-A2A (Phase 7)` ב-Postman ו-**40 תרחישי Evals** דטרמיניסטיים.

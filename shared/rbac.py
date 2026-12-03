@@ -36,7 +36,17 @@ _VIEWER_ALLOWED_POST_PREFIXES = (
     "/api/v1/search",
     "/api/v1/auth/logout",
 )
-_VIEWER_ALLOWED_MCP_TOOLS = frozenset({"search_workspace_hybrid", "db_readonly_query"})
+_PHASE7_READ_ONLY_MCP_TOOLS = frozenset({
+    "query_prometheus_instant",
+    "query_tempo_traces",
+    "check_service_graph",
+    "scan_dependencies_osv",
+    "check_ingress_reachability",
+    "verify_spec_drift",
+})
+_VIEWER_ALLOWED_MCP_TOOLS = (
+    frozenset({"search_workspace_hybrid", "db_readonly_query"}) | _PHASE7_READ_ONLY_MCP_TOOLS
+)
 _VIEWER_ALLOWED_OPS_TOOLS = frozenset({
     "fetch_unread_emails_mock",
     "list_drive_inbox_mock",
@@ -61,6 +71,12 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "shell_exec",
     "sql_drop",
     "raw_sql_write",
+    "save_learning",
+    "sre_deployment_rollback",
+    "security_cve_patch_pr",
+    "finops_router_policy_update",
+    "docs_drift_pr",
+    "release_publish_tag",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

@@ -15,8 +15,8 @@
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-16%20Pods-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
-[![Tests](https://img.shields.io/badge/Tests-146%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
-[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-30%20Scenarios%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Tests-Phase%207%20Verified-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-ובדיקות-איכות)
+[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-40%20Scenarios%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-ובדיקות-איכות)
 
 [יכולות מרכזיות](#-יכולות-מרכזיות) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-5-הסוכנים-opssupervisor) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [מדריך API](#-נקודות-קצה-מרכזיות-api-gateway--8000) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [חיבור Telegram](#-חיבור-בוט-telegram-אישי-אישור-חי-מ-localhost)
@@ -41,7 +41,8 @@
 | 📊 **ניטור מלא (`Observability` + `OpenTelemetry`)** | `X-Correlation-ID` + `W3C traceparent` (`shared/tracing.py`) בכל 9 המיקרוסרוויסים ל-`Grafana Tempo`, מדדי `/metrics` ל-`Prometheus` + `alert_rules.yml`, דשבורדים מוזנים אוטומטית ב-`Grafana` (`ops_crew_overview.json`), `Kafka UI` ו-`Dead Letter Queue` (`ops.dlq`). |
 | 🚀 **שלב 5 — Enterprise AI Platform** | **SSE Streaming** (`POST /api/v1/ops/run/stream` + Live Telegram Progress), **Semantic Cache** (`Redis`) + **Model Fallback Router**, **HITL v2** (Policy Engine `LOW/MEDIUM/HIGH`, `PATCH` Edit, `Idempotency-Key`, TTL & Undo), **Telegram Multimodal** (`Voice` & `Screenshots`), **CI Self-Healing** (`ci.diagnosis.ready`), **RAG v2** (`SHA-256` Incremental Sync + Post-RRF Reranker & Citations), **Hybrid Evals** (`LLM-as-a-Judge` + Nightly Regression), ו-**Multi-Tenant RBAC** (`admin`/`developer`/`viewer`). |
 | 🕰️ **שלב 6 — Audit & Time-Travel Replay (`MongoDB 7`)** | מיקרוסרוויס #10 (`audit-service :8009`) הצורך פאסיבית את כל אירועי Kafka (`ALL_TOPICS`) אל `MongoDB 7` (`domain_events` + `agent_runs`), חושף ציר זמן מאוחד לפי `trace_id`, דוחות **MongoDB Aggregation** (עלויות, HITL, Guardrails), **Time-Travel Replay** (`dry_run` / `live` + Unified Diff) וייצוא ישיר ל-`evals/datasets/` (`JSONL`), עם אכיפת `RBAC` (`admin`/`developer`) ובידוד `tenant_id`. |
-| 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **11 כלי MCP** (כולל `invoke_ops_crew` עם הגנת רקורסיה `X-MCP-Origin`, `hitl_manage_action`, `search_dlq_events`, `index_spec_document`, `run_evals_suite`), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
+| 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **17 כלי MCP** (כולל 6 כלי SRE ואבטחה משלב 7), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
+| 🤖 **שלב 7 — Autonomous Engineering & Ops Platform** | הרחבה ל-**7 סוכנים אוטונומיים חדשים** (`IncidentSREAgent`, `AppSecTriageAgent`, `FalsifierAgent`, `FinOpsTokenGuardianAgent`, `SpecDriftAndDocsAgent`, `ReleaseCaptainAgent`, `MeetingIntelAgent`), **5 משימות פרואקטיביות 24/7** (`operator_sweep_15m`, `pre_meeting_dossier`, `weekly_dlq_postmortem`, `daily_cve_sweep`, `post_deploy_canary`), **Agno Learned Memory** (מוגן HITL), **Tool Output Budgeting** (`4,000` תווים), מצבי צוות **Agno 2.5+** (`route` / `tasks`), **DBOS Transact** (`0%` כפילות צעדים בשחזור מקריסה), שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` + SSE), **Bi-Temporal Knowledge Graph** ו-**40 תרחישי Evals**. |
 
 ---
 
@@ -385,7 +386,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 ---
 
-## 📮 אוסף Postman (`v3` — 11 תיקיות, 53 בקשות)
+## 📮 אוסף Postman (`v3` — 12 תיקיות, 60 בקשות)
 
 הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id`, `job_id`, `trace_id` ו-`run_id`):
 
@@ -402,6 +403,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 | `09` | **וובהוקים בזמן אמת (`Webhooks`)** | סימולציית GitHub Webhook (`workflow_run` failure) ו-Gmail Pub/Sub Push (Base64) |
 | `10` | **שרת MCP עצמאי (`Custom MCP Server`)** | שליפת כלי MCP, שאילתת Jira, `JSON-RPC 2.0` (`tools/list`, `prompts/list`, `prompts/get`, `resources/templates/list`, `resources/read` דינמי), `hitl_manage_action` ו-`search_dlq_events` |
 | `11` | **ביקורת ושחזור ריצות (`Audit & Replay`)** | שליפת Traces, ציר זמן מלא לפי `trace_id`, דוח אנליטיקת MongoDB, שחזור ריצה (`Replay`) וייצוא `Eval JSONL` |
+| `12` | **סוכנים אוטונומיים ו-A2A (`Phase 7`)** | כרטיס סוכן `A2A v1.0.1` (`/.well-known/agent-card.json`), יצירה/מעקב משימות A2A (`/api/v1/a2a/tasks`), Alertmanager Webhook, `Learned Memory` ו-`Bi-Temporal Knowledge Graph` |
 
 ---
 
@@ -413,7 +415,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 # הרצת כלל 146 הטסטים (21 קבצי טסטים)
 uv run --with-requirements requirements.txt pytest tests/ -v
 
-# הרצת Agents Evaluation Gate (30 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness)
+# הרצת Agents Evaluation Gate (40 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness + Phase 7)
 uv run --with-requirements requirements.txt python -m evals.runner --mode deterministic --strict
 
 # הרצת Hybrid Evals (LLM-as-a-Judge + זיהוי Regression מול Baseline)

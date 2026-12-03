@@ -138,3 +138,33 @@ cmd /c docker compose config -q
 - [x] **5.2 סטרימינג קולי ואווטאר:** חיבור `sse_proxy.py` (`SentenceStreamBuffer`, `event: sentence`) אל `voice_reply.py` ו-`simli_avatar.py`.
 - [x] **5.3 End-to-End Tracing ודשבורד AI:** הזרקת/חילוץ `traceparent` ב-`shared/events.py` (Kafka) וב-`ops_agent_service/mcp_client.py` (HTTP + JSON-RPC `meta`), ועדכון `ops_crew_overview.json` ו-`alert_rules.yml` במדדי TTFT p95, Cache `hit_ratio`, Token Cost, DLQ ו-HITL Rejection Rate.
 - [x] **אימות סופי v2.0:** `ruff check .` PASS, `pytest tests/ -v` (**191 passed**), `evals.runner` deterministic (30/30) & smoke (15/15) PASS, `docker compose config -q` PASS, עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-Postman.
+
+---
+
+# PLAN — תוכנית ביצוע שלב 7: Autonomous Engineering & Ops Platform
+
+ענף עבודה: `feat/phase7-autonomous-ops-platform` (פירוט מלא: [PLAN_PHASE7.md](PLAN_PHASE7.md))
+
+## שלב 7.1: `IncidentSREAgent`, Operator Mode, `Learned Memory` ו-`Output Budgeting`
+- [x] יצירת `shared/schemas_phase7.py` (`<=180` LOC) ועדכון `shared/events.py` ב-5 נושאי Kafka חדשים (`ALL_TOPICS` = 18).
+- [x] יצירת `services/ops_agent_service/{output_budget,learned_memory,agents_sre}.py`, עדכון `agents.py` (`route`/`tasks`) ו-`main.py` (`GET /api/v1/ops/learnings`).
+- [x] יצירת `services/mcp_server_service/tools_sre.py`, `services/scheduler_service/operator_jobs.py` ו-Webhook ל-Alertmanager ב-`services/api_gateway/webhooks.py`.
+- [x] כתיבת בדיקות `tests/test_phase7_sre_and_memory.py` ואימות מלא.
+
+## שלב 7.2: צמד אבטחה (`AppSecTriageAgent` + `FalsifierAgent`), `Durable Execution` ומדיניות HITL
+- [x] יצירת `services/mcp_server_service/tools_security.py` (`scan_dependencies_osv`, `check_ingress_reachability`, `verify_spec_drift`).
+- [x] יצירת `services/ops_agent_service/{agents_security,durable_runner}.py` (`DBOS Transact` + `InMemoryDurableRunner`).
+- [x] עדכון `services/hitl_service/{policies.yaml,handlers_phase7.py,handlers.py}` ו-`shared/rbac.py` עבור 6 פעולות HITL ו-6 כלי MCP חדשים.
+- [x] כתיבת בדיקות `tests/test_phase7_security_and_durable.py` ואימות מלא.
+
+## שלב 7.3: `FinOpsTokenGuardian`, `SpecDriftAndDocsAgent`, `ReleaseCaptain`, `MeetingIntel`, `Knowledge Graph` ו-5 Proactive Workflows
+- [x] יצירת `services/ops_agent_service/{knowledge_graph,agents_governance}.py`, חשיפת `GET /api/v1/ops/graph/neighbors` ורישום כלל 7 סוכני שלב 7 ב-`agents.py`.
+- [x] הרחבת `services/scheduler_service/{operator_jobs,operator_handlers}.py` לכל 5 המשימות הפרואקטיביות (`operator_sweep_15m`, `pre_meeting_dossier`, `weekly_dlq_postmortem`, `daily_cve_sweep`, `post_deploy_canary`).
+- [x] רישום 6 כלי ה-MCP החדשים ב-`services/mcp_server_service/tools_registry.py` (17 כלים סה"כ).
+- [x] כתיבת בדיקות `tests/test_phase7_finops_drift_graph.py` ואימות מלא.
+
+## שלב 7.4: פרוטוקול `A2A v1.0.1`, Observability, Postman, Evals (40) ואימות סופי
+- [x] יצירת `services/api_gateway/a2a_router.py` (`/.well-known/agent-card.json` חתום JWS, `POST/GET /api/v1/a2a/tasks`, SSE ומיפוי HITL ל-`input-required`).
+- [x] עדכון `ops_crew_overview.json` (פאנלים 15–20), `alert_rules.yml`, `configmap.yaml`, `.env.example` ו-`docker-compose.yml`.
+- [x] הוספת תיקייה `12 - סוכנים אוטונומיים ו-A2A (Phase 7)` ל-Postman והרחבת `evals/datasets/` ל-40 תרחישים דטרמיניסטיים.
+- [x] עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `README.md`, כתיבת `tests/test_phase7_a2a_and_release.py` והרצת חבילת האימות המחייבת (`AGENTS.md`).

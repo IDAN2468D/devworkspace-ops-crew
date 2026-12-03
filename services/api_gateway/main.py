@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.datastructures import QueryParams
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from services.api_gateway.a2a_router import create_a2a_router
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
 from services.api_gateway.simli_avatar import create_simli_avatar_router
 from services.api_gateway.sse_proxy import proxy_sse_stream
@@ -40,6 +41,7 @@ class GatewaySettings(BaseSettings):
 
     github_webhook_secret: str = ""
     gmail_webhook_token: str = ""
+    alertmanager_webhook_secret: str = ""
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
     webhook_auto_triage: bool = False
@@ -56,6 +58,7 @@ class GatewaySettings(BaseSettings):
 
     simli_api_key: str = ""
     simli_face_id: str = "tmp9i8bbq7c"
+    a2a_enabled: bool = True
 
 
 @lru_cache
@@ -144,6 +147,7 @@ AUDIT_ALLOWED_ROLES = frozenset({Role.ADMIN, Role.DEVELOPER})
 
 PUBLIC_PREFIXES = (
     "/health",
+    "/.well-known/agent-card.json",
     "/avatar",
     "/api/v1/avatar/simli/token",
     "/api/v1/avatar/tts",
@@ -245,8 +249,9 @@ def _client_rate_limit_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-# Mount webhooks router BEFORE the catch-all /api/v1/{full_path:path} proxy route
+# Mount webhooks & A2A routers BEFORE the catch-all /api/v1/{full_path:path} proxy route
 app.include_router(create_webhooks_router(settings=settings, event_bus=event_bus))
+app.include_router(create_a2a_router(settings=settings, event_bus=event_bus))
 
 
 @app.post("/api/v1/ops/run/stream")

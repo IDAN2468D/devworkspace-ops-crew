@@ -44,3 +44,27 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 900
     allow_auto_approve: false
+  save_learning:
+    risk_level: MEDIUM
+    ttl_seconds: 86400
+    allow_auto_approve: false
+  sre_deployment_rollback:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  security_cve_patch_pr:
+    risk_level: HIGH
+    ttl_seconds: 3600
+    allow_auto_approve: false
+  finops_router_policy_update:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: false
+  docs_drift_pr:
+    risk_level: MEDIUM
+    ttl_seconds: 7200
+    allow_auto_approve: true
+  release_publish_tag:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false

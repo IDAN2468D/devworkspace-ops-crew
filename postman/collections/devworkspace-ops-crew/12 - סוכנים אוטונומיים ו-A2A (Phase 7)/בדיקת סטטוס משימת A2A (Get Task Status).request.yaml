@@ -1,0 +1,5 @@
+$kind: http-request
+description: בדיקת סטטוס משימת A2A ומיפוי אוטומטי ל-input-required בעת המתנה לאישור HITL.
+url: "{{gateway_url}}/api/v1/a2a/tasks/{{task_id}}"
+method: GET
+order: 3000

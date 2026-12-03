@@ -1,0 +1,5 @@
+$kind: http-request
+description: תשאול Bi-Temporal Knowledge Graph (Service <-> Repo <-> Owner <-> SPEC <-> Incident).
+url: "{{gateway_url}}/api/v1/ops/graph/neighbors?entity=ops-agent-service"
+method: GET
+order: 6000

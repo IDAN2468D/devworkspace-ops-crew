@@ -15,6 +15,7 @@ from services.scheduler_service.db import (
     init_scheduler_db,
 )
 from services.scheduler_service.github_pr_watcher import run_github_pr_watch
+from services.scheduler_service.operator_jobs import OPERATOR_JOB_TYPES, dispatch_operator_job
 from services.scheduler_service.schemas import ScheduledJobResponse, ensure_utc, model_to_job
 from services.scheduler_service.services.store import jobs_store
 from shared.auth_utils import DEFAULT_TENANT_ID
@@ -90,6 +91,9 @@ async def _dispatch_job_request(client: httpx.AsyncClient, job: ScheduledJob) ->
 
     if job.job_type == "github_pr_watch":
         return await run_github_pr_watch(client, job.payload, settings)
+
+    if job.job_type in OPERATOR_JOB_TYPES:
+        return await dispatch_operator_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
 
     raise ValueError(f"Unsupported job_type: {job.job_type}")
 

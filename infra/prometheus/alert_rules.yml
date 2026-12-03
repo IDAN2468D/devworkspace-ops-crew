@@ -81,3 +81,63 @@ groups:
         annotations:
           summary: "HITL rejection rate exceeded 30%"
           description: "HITL rejection rate is {{ $value | printf \"%.2f\" }} over the last 15 minutes."
+
+      - alert: SREIncidentsSpike
+        expr: sum(increase(sre_incidents_diagnosed_total[15m])) > 3
+        for: 2m
+        labels:
+          severity: critical
+          component: sre-agent
+        annotations:
+          summary: "Multiple SRE incidents diagnosed in 15m"
+          description: "{{ $value }} SRE incidents diagnosed over the last 15 minutes."
+
+      - alert: AppSecFalsificationBacklog
+        expr: sum(increase(appsec_findings_falsified_total{status="confirmed"}[1h])) > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: appsec-agent
+        annotations:
+          summary: "Confirmed reachable AppSec CVE findings detected"
+          description: "{{ $value }} reachable AppSec finding(s) confirmed by FalsifierAgent in the last hour."
+
+      - alert: FinOpsCostAnomalyDetected
+        expr: max(finops_cost_anomaly_usd) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: finops-agent
+        annotations:
+          summary: "FinOps cost anomaly exceeded $10 USD above baseline"
+          description: "Detected FinOps cost anomaly of ${{ $value | printf \"%.2f\" }} USD."
+
+      - alert: DurableWorkflowRecoverySpike
+        expr: sum(increase(durable_workflow_recoveries_total[30m])) > 2
+        for: 2m
+        labels:
+          severity: warning
+          component: durable-runner
+        annotations:
+          summary: "Frequent DBOS durable workflow recoveries"
+          description: "{{ $value }} workflow recoveries triggered in the last 30 minutes."
+
+      - alert: A2AFailedTasksSpike
+        expr: sum(increase(a2a_tasks_total{status="failed"}[15m])) > 3
+        for: 2m
+        labels:
+          severity: warning
+          component: a2a-gateway
+        annotations:
+          summary: "Elevated A2A task failures"
+          description: "{{ $value }} A2A tasks transitioned to failed in the last 15 minutes."
+
+      - alert: LearnedMemoryNoHits
+        expr: sum(increase(learned_memory_hits_total[24h])) == 0
+        for: 1h
+        labels:
+          severity: info
+          component: learned-memory
+        annotations:
+          summary: "No Learned Memory hits recorded in 24h"
+          description: "Learned Memory recorded 0 hits over the last 24 hours."

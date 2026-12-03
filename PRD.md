@@ -116,3 +116,31 @@
 | **FR-2.0.2** | **Alert Debouncing (60s Redis Window)** | איגוד התראות זהות/דומות (כגון כשלי CI חוזרים באותו Repository) בחלון זמן של `60s` באמצעות `Redis` (עם `in-memory fallback`) ושליחת הודעה מאוחדת אחת בערוצי Telegram/Slack. | צמצום התראות כפולות בחלון `60s` להודעה מאוחדת אחת (`100%` איגוד ללא אובדן אירועים). |
 | **FR-2.0.3** | **Sentence-Level Voice & Simli Avatar SSE Streaming** | פירוק זרם ה-SSE של הסוכן ברמת משפט (`event: sentence` ב-`sse_proxy.py` דרך `X-Voice-Stream` / `sentence_stream`) והזרמה מיידית למנוע TTS (`voice_reply.py`) ולאווטאר Simli (`simli_avatar.py`) מיד עם סיום המשפט הראשון, ללא המתנה לסיום התשובה המלאה. | תחילת ניגון אודיו/אווטאר מיד לאחר המשפט הראשון במקום בסיום התגובה המלאה. |
 | **FR-2.0.4** | **CI Evals Quality Gate (`MIN_PASS_RATE = 0.85`)** | הוספת Job קל משקל (`pr-smoke-evals`) ב-`.github/workflows/ci.yml` המריץ בכל PR סט Smoke Evals של 15 תרחישי ליבה (`rag_groundedness`, `tool_selection`, `guardrails_redteam`) וחוסם Merge אם ציון המעבר הכולל יורד מתחת ל-`0.85`. | חסימה אוטומטית של רגרסיות איכות בכל PR בעלות `$0` ובזמן ריצה קצר. |
+
+---
+
+# PRD — שלב 7: Autonomous Engineering & Ops Platform (`devworkspace-ops-crew`)
+
+- **ענף יעד:** `feat/phase7-autonomous-ops-platform`
+- **פירוט מלא:** ראה גם [PRD_PHASE7.md](PRD_PHASE7.md)
+
+## מטרת העדכון (Phase 7)
+
+הפיכת `DevWorkspace Ops Crew` מפלטפורמה מגיבה (Reactive) ל-**Autonomous Engineering & Ops Platform** הכוללת 7 סוכנים מומחים חדשים, 5 משימות פרואקטיביות 24/7, זיכרון למידה מוגן-HITL (`Agno Learned Memory`), תקצוב פלטי כלים (`Tool Output Budgeting`), מצבי צוות `Agno 2.5+` (`route` / `tasks`), הרצה עמידה לנפילות (`DBOS Transact`), שער פרוטוקול `A2A v1.0.1` וגרף ידע דו-זמני (`Bi-Temporal Knowledge Graph`).
+
+## דרישות פונקציונליות (Phase 7 — FR-7.1 עד FR-7.12)
+
+| מזהה | מודול / סוכן | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-7.1** | **`IncidentSREAgent`** | חקירה אוטונומית של התראות Alertmanager/Prometheus, שאילתות Tempo Traces ו-DLQ, הצלבת Commits והפקת `IncidentDiagnosis` עם Rollback/Issue דרך HITL (`sre_deployment_rollback`, `HIGH`). | P0 |
+| **FR-7.2** | **`AppSecTriageAgent` + `FalsifierAgent`** | סריקת תלויות OSV, דירוג Reachability (`internet_unauth`→`unused_image`), הפרכת False Positives ("Evidence before severity" + "Never fake green"), ופרסום `security.cve.verified` רק במאומתים + PR דרך HITL (`security_cve_patch_pr`, `HIGH`). | P0 |
+| **FR-7.3** | **`FinOpsTokenGuardianAgent`** | ניטור עלויות LLM ו-Cache Hit Rate, זיהוי חריגות >`150%` מהבייסליין (`finops.anomaly.detected`), והצעת `finops_router_policy_update` (`MEDIUM`) דרך HITL. | P1 |
+| **FR-7.4** | **`SpecDriftAndDocsAgent`** | בדיקת סחיפת `SPEC.md`, אוסף Postman ותקרת 200 השורות (`AGENTS.md`), פרסום `spec.drift.detected` והצעת `docs_drift_pr` (`MEDIUM`). | P1 |
+| **FR-7.5** | **`ReleaseCaptainAgent`** | שער שחרור גרסה (Evals + Tests + 0 HITL `HIGH` פתוחים + DLQ נקי), פרסום `release_publish_tag` (`HIGH`) ואימות Post-Deploy Canary. | P1 |
+| **FR-7.6** | **`MeetingIntelAgent`** | חילוץ החלטות ו-Action Items מתמלולי פגישות והפקדת פעולות המשך דרך HITL. | P2 |
+| **FR-7.7** | **5 Proactive Operator Workflows** | `operator_sweep_15m`, `pre_meeting_dossier`, `weekly_dlq_postmortem` (עם ייצוא ל-`evals/datasets/`), `daily_cve_sweep` ו-`post_deploy_canary`. | P0 |
+| **FR-7.8** | **Agno Learned Memory (HITL-Gated)** | שכבת למידה ב-ChromaDB מבודדת `tenant_id`; כל שמירה עוברת דרך `save_learning` (`MEDIUM`) ב-`hitl-service`. | P0 |
+| **FR-7.9** | **Agno 2.5+ (`route`/`tasks`) & Output Budgeting** | ניתוב דינמי למצב `route` או `tasks` + קיצוץ פלטי כלים >`4,000` תווים תוך שמירת שורות `ERROR`/`WARN`. | P0 |
+| **FR-7.10** | **Durable Execution (`DBOS Transact`)** | עטיפת שלבים ב-PostgreSQL (`dbos` schema) + `InMemoryDurableRunner` עם `0%` כפילות צעדים בשחזור מקריסה. | P0 |
+| **FR-7.11** | **A2A Protocol v1.0.1 Gateway** | חשיפת `GET /.well-known/agent-card.json` (חתום JWS), `POST/GET /api/v1/a2a/tasks`, SSE ומיפוי HITL ל-`input-required`. | P1 |
+| **FR-7.12** | **Bi-Temporal Knowledge Graph** | גרף ישויות דו-זמני (`valid_from`/`valid_to`) המקשר `Service ↔ Repo ↔ Owner ↔ SPEC ↔ Incident` ב-`GET /api/v1/ops/graph/neighbors`. | P2 |

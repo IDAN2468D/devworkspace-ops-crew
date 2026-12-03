@@ -1,10 +1,10 @@
 {
   "uid": "ops-crew-overview",
   "title": "DevWorkspace Ops Crew — Overview",
-  "tags": ["devworkspace", "ops-crew", "llm", "observability", "mcp"],
+  "tags": ["devworkspace", "ops-crew", "llm", "observability", "mcp", "phase7", "a2a", "sre"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "refresh": "15s",
   "panels": [
     {
@@ -200,6 +200,90 @@
           "refId": "A",
           "expr": "sum(rate(hitl_decisions_total{status=\"rejected\"}[15m])) / clamp_min(sum(rate(hitl_decisions_total[15m])), 1)",
           "legendFormat": "HITL Rejection Rate"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "SRE Incidents Diagnosed (24h)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(sre_incidents_diagnosed_total[24h]))",
+          "legendFormat": "Diagnosed Incidents"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "AppSec Findings Falsified vs Confirmed",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(appsec_findings_falsified_total[1h])) by (status)",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "FinOps Cost Anomaly (USD)",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(finops_cost_anomaly_usd)",
+          "legendFormat": "Anomaly USD"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Learned Memory Hits (24h)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 40 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(learned_memory_hits_total[24h]))",
+          "legendFormat": "Memory Hits"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Durable Workflow Recoveries (24h)",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 40 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(durable_workflow_recoveries_total[24h]))",
+          "legendFormat": "DBOS Recoveries"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "A2A Tasks by Status",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 40 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(a2a_tasks_total[5m])) by (status)",
+          "legendFormat": "{{status}}"
         }
       ]
     }

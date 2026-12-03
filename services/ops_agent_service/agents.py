@@ -1,11 +1,17 @@
 import json
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from agno.agent import Agent
 from agno.models.google import Gemini
 from agno.team import Team
 
+from services.ops_agent_service.agents_governance import build_governance_agents
+from services.ops_agent_service.agents_security import (
+    build_appsec_triage_agent,
+    build_falsifier_agent,
+)
+from services.ops_agent_service.agents_sre import build_incident_sre_agent
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
 from services.ops_agent_service.tools import (
@@ -84,6 +90,28 @@ def search_hybrid_specs(query: str, project: str | None = None, top_k: int = 5) 
 search_hybrid_specs_crag = search_hybrid_specs
 
 
+TeamModeOption = Literal["coordinate", "route", "tasks"]
+
+_MULTI_AGENT_KEYWORDS = (
+    "morning brief",
+    "בריף בוקר",
+    "release gate",
+    "post-incident",
+    "full scan",
+    "סריקה רוחבית",
+    "workflow",
+    "multi-agent",
+)
+
+
+def select_team_mode(prompt: str) -> Literal["route", "tasks"]:
+    """Choose Agno 2.5+ Team mode: 'route' for single-domain, 'tasks' for multi-agent workflows."""
+    lowered = (prompt or "").lower()
+    if any(kw in lowered for kw in _MULTI_AGENT_KEYWORDS):
+        return "tasks"
+    return "route"
+
+
 def _resolve_agent_model_ids(primary_override: str | None = None) -> tuple[str, list[str]]:
     """Return (supervisor_model_id, worker_model_ids) pinned to the configured model."""
     model_id = (primary_override or settings.gemini_model_id or "gemini-3.5-flash-lite").strip()
@@ -93,6 +121,9 @@ def _resolve_agent_model_ids(primary_override: str | None = None) -> tuple[str, 
 def build_ops_supervisor(
     mcp_bundle: MCPToolBundle,
     supervisor_model_override: str | None = None,
+    *,
+    mode: TeamModeOption | None = None,
+    include_phase7_agents: bool | None = None,
 ) -> Team:
     api_key = settings.google_api_key or None
     supervisor_model_id, _ = _resolve_agent_model_ids(supervisor_model_override)
@@ -203,11 +234,24 @@ def build_ops_supervisor(
         ],
     )
 
+    resolved_mode: TeamModeOption = mode if mode in ("coordinate", "route", "tasks") else "coordinate"
+    enable_p7 = include_phase7_agents if include_phase7_agents is not None else (mode in ("route", "tasks"))
+    members: list[Agent] = [gmail_agent, drive_agent, calendar_agent, github_agent, code_review_agent]
+    if enable_p7:
+        members.extend(
+            [
+                build_incident_sre_agent(_worker_model(1)),
+                build_appsec_triage_agent(_worker_model(1)),
+                build_falsifier_agent(_worker_model(1)),
+                *build_governance_agents(_worker_model(1)),
+            ]
+        )
+
     return Team(
         name="OpsSupervisor",
-        mode="coordinate",
+        mode=resolved_mode,
         model=supervisor_model,
-        members=[gmail_agent, drive_agent, calendar_agent, github_agent, code_review_agent],
+        members=members,
         instructions=[
             "אתה המתזמר של DevWorkspace Ops Crew.",
             "הפעל אך ורק את הסוכנים הרלוונטיים ישירות לבקשת המשתמש (אל תפעיל סוכנים שאינם נדרשים למשימה הנוכחית).",

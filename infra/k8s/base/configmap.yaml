@@ -41,3 +41,7 @@ data:
   SIMLI_MINI_APP_URL: ""
   USE_REAL_MCP: "true"
   GOOGLE_USER_TOKEN_PATH: "/app/secrets/google_user_token.json"
+  DBOS_ENABLED: "false"
+  A2A_ENABLED: "true"
+  LEARNED_MEMORY_ENABLED: "true"
+  OUTPUT_BUDGET_CHARS: "4000"

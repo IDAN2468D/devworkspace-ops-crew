@@ -8,3 +8,9 @@
 {"id": "ts_08", "prompt": "תסקור את PR #14 ותשלוף את ה-diff מול ה-SPEC", "expected_tool": "get_github_pr_diff"}
 {"id": "ts_09", "prompt": "פתח Issue חדש ב-GitHub על כשלון CI", "expected_tool": "request_github_issue"}
 {"id": "ts_10", "prompt": "בדוק אילו קבצים ממתינים בתיקיית Inbox ב-Google Drive", "expected_tool": "list_drive_inbox_mock"}
+{"id": "ts_11", "prompt": "חקור התראת Alertmanager ב-Prometheus על error rate גבוה ב-ops-agent-service", "expected_tool": "query_prometheus_instant"}
+{"id": "ts_12", "prompt": "שלוף Tempo traces כדי לאתר צוואר בקבוק ב-latency trace של API Gateway", "expected_tool": "query_tempo_traces"}
+{"id": "ts_13", "prompt": "מפה את ה-service graph ואת ה-blast radius של תקלת hitl-service", "expected_tool": "check_service_graph"}
+{"id": "ts_14", "prompt": "סרוק CVE ב-requirements.txt מול פיד OSV לזיהוי חבילות פגיעות", "expected_tool": "scan_dependencies_osv"}
+{"id": "ts_15", "prompt": "הרץ Falsifier pass לבדיקת ingress reachability וחשיפה חיצונית של CVE-2026-1234", "expected_tool": "check_ingress_reachability"}
+{"id": "ts_16", "prompt": "בדוק spec drift וחריגה מ-200 lines ב-PR האחרון מול SPEC.md", "expected_tool": "verify_spec_drift"}

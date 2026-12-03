@@ -23,6 +23,11 @@ TOPIC_WEBHOOK_GITHUB_RECEIVED = "webhook.github.received"
 TOPIC_WEBHOOK_GMAIL_RECEIVED = "webhook.gmail.received"
 TOPIC_NOTIFICATION_SENT = "notification.sent"
 TOPIC_CI_DIAGNOSIS_READY = "ci.diagnosis.ready"
+TOPIC_SRE_INCIDENT_DIAGNOSED = "sre.incident.diagnosed"
+TOPIC_SECURITY_CVE_VERIFIED = "security.cve.verified"
+TOPIC_FINOPS_ANOMALY_DETECTED = "finops.anomaly.detected"
+TOPIC_SPEC_DRIFT_DETECTED = "spec.drift.detected"
+TOPIC_A2A_TASK_UPDATED = "a2a.task.updated"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -39,6 +44,11 @@ ALL_TOPICS = [
     TOPIC_WEBHOOK_GMAIL_RECEIVED,
     TOPIC_NOTIFICATION_SENT,
     TOPIC_CI_DIAGNOSIS_READY,
+    TOPIC_SRE_INCIDENT_DIAGNOSED,
+    TOPIC_SECURITY_CVE_VERIFIED,
+    TOPIC_FINOPS_ANOMALY_DETECTED,
+    TOPIC_SPEC_DRIFT_DETECTED,
+    TOPIC_A2A_TASK_UPDATED,
 ]
 
 EventHandler = Callable[[str, DomainEvent], Awaitable[None]]
