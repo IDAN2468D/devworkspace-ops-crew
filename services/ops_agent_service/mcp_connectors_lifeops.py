@@ -80,11 +80,19 @@ class LifeOpsMCPBundle:
         env = dict(os.environ)
         if settings.notion_token:
             env["NOTION_TOKEN"] = settings.notion_token
+        if settings.slack_bot_token:
+            env["SLACK_BOT_TOKEN"] = settings.slack_bot_token
+        if settings.slack_team_id:
+            env["SLACK_TEAM_ID"] = settings.slack_team_id
         notion_cmd = settings.mcp_notion_cmd or (
             "npx -y @notionhq/notion-mcp-server" if settings.notion_token else ""
         )
+        slack_cmd = settings.mcp_slack_cmd or (
+            "npx -y @modelcontextprotocol/server-slack" if settings.slack_bot_token else ""
+        )
         stdio_specs = (
             ("notion", notion_cmd if self.notion is None else "", NOTION_READ_TOOLS),
+            ("slack", slack_cmd if self.slack is None else "", SLACK_READ_TOOLS),
             ("whatsapp", settings.mcp_whatsapp_cmd, WHATSAPP_READ_TOOLS),
             ("firecrawl", settings.mcp_firecrawl_cmd, FIRECRAWL_READ_TOOLS),
             ("youtube", settings.mcp_youtube_cmd, YOUTUBE_READ_TOOLS),

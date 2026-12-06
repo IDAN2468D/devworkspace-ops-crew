@@ -71,6 +71,9 @@ class OpsAgentSettings(BaseSettings):
     mcp_obsidian_cmd: str = ""
     mcp_notion_cmd: str = ""
     notion_token: str = ""
+    mcp_slack_cmd: str = ""
+    slack_bot_token: str = ""
+    slack_team_id: str = ""
 
 
 @lru_cache
