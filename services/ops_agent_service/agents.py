@@ -42,6 +42,7 @@ from services.ops_agent_service.tools.canva import (
     request_canva_create_design,
     request_canva_export_design,
 )
+from services.ops_agent_service.tools.youtube import get_youtube_transcript
 
 logger = logging.getLogger(__name__)
 settings = get_ops_settings()
@@ -334,12 +335,12 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         request_github_pr_review,
         request_canva_create_design,
         request_canva_export_design,
+        get_youtube_transcript,
     ]
     for extra in (
         mcp_bundle.lifeops.notion,
         mcp_bundle.lifeops.slack,
         mcp_bundle.lifeops.todoist,
-        mcp_bundle.lifeops.youtube,
         mcp_bundle.lifestyle.canva,
         mcp_bundle.lifestyle.weather,
         mcp_bundle.lifestyle.spotify,
