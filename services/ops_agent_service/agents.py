@@ -314,10 +314,22 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         request_github_issue,
         request_github_pr_review,
     ]
+    for extra in (
+        mcp_bundle.lifeops.notion,
+        mcp_bundle.lifeops.slack,
+        mcp_bundle.lifeops.todoist,
+        mcp_bundle.lifeops.youtube,
+        mcp_bundle.lifestyle.canva,
+        mcp_bundle.lifestyle.weather,
+        mcp_bundle.lifestyle.spotify,
+        mcp_bundle.lifestyle.airbnb,
+    ):
+        if extra is not None:
+            tools.append(extra)
 
     return Agent(
         name="FastOpsAgent",
-        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub וסקירת קוד",
+        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub, Todoist, Canva, Weather, Notion, Slack, YouTube, Airbnb ו-Spotify",
         model=model,
         tools=tools,
         instructions=[
