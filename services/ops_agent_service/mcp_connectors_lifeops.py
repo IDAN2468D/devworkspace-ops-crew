@@ -60,8 +60,6 @@ class LifeOpsMCPBundle:
             return
         from agno.tools.mcp import MCPTools
 
-        smart_home_url = settings.mcp_google_home_url or settings.mcp_homeassistant_url
-        smart_home_tools = GOOGLE_HOME_READ_TOOLS if settings.mcp_google_home_url else HOMEASSISTANT_READ_TOOLS
         gh_token = settings.google_home_token or (
             load_google_access_token(settings.google_home_token_path) if settings.mcp_google_home_url else None
         )
@@ -72,7 +70,7 @@ class LifeOpsMCPBundle:
             ("todoist", settings.mcp_todoist_url, TODOIST_READ_TOOLS, None),
             ("slack", settings.mcp_slack_url, SLACK_READ_TOOLS, None),
             ("stripe", settings.mcp_stripe_url, STRIPE_READ_TOOLS, None),
-            ("homeassistant", smart_home_url, smart_home_tools, smart_home_headers),
+            ("homeassistant", settings.mcp_google_home_url, GOOGLE_HOME_READ_TOOLS, smart_home_headers),
         )
         for attr, url, allowlist, headers in http_specs:
             if not url:

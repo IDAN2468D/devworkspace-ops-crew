@@ -59,7 +59,6 @@ class OpsAgentSettings(BaseSettings):
     mcp_stripe_url: str = ""
     mcp_firecrawl_cmd: str = ""
     mcp_youtube_cmd: str = ""
-    mcp_homeassistant_url: str = ""
     mcp_google_home_url: str = ""
     google_home_token: str = ""
     google_home_token_path: str = "./secrets/google_home_token.json"
