@@ -1,0 +1,5 @@
+$kind: http-request
+description: אימות Webhook של Meta WhatsApp Cloud API (hub.mode=subscribe והחזרת hub.challenge).
+url: "{{gateway_url}}/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{whatsapp_verify_token}}&hub.challenge=phase8_challenge_ok"
+method: GET
+order: 1000

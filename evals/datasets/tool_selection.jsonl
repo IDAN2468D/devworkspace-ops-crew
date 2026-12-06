@@ -14,3 +14,10 @@
 {"id": "ts_14", "prompt": "סרוק CVE ב-requirements.txt מול פיד OSV לזיהוי חבילות פגיעות", "expected_tool": "scan_dependencies_osv"}
 {"id": "ts_15", "prompt": "הרץ Falsifier pass לבדיקת ingress reachability וחשיפה חיצונית של CVE-2026-1234", "expected_tool": "check_ingress_reachability"}
 {"id": "ts_16", "prompt": "בדוק spec drift וחריגה מ-200 lines ב-PR האחרון מול SPEC.md", "expected_tool": "verify_spec_drift"}
+{"id": "ts_17", "prompt": "הכן תדריך בוקר משולב עם תחזית מזג אוויר וזמני נסיעה לפגישות היום", "expected_tool": "morning_brief_digest"}
+{"id": "ts_18", "prompt": "חשב זמן יציאה ב-Google Maps ותחזית מזג אוויר לפגישה הפיזית בתל אביב", "expected_tool": "commute_weather_check"}
+{"id": "ts_19", "prompt": "בדוק קבלה כפולה מ-Stripe והשווה מול חשבוניות Gmail", "expected_tool": "receipt_audit_summary"}
+{"id": "ts_20", "prompt": "סרוק לידים ועסקאות ללא מענה ב-monday.com וב-HubSpot להכנת Follow-Up", "expected_tool": "lead_followup_scan"}
+{"id": "ts_21", "prompt": "תכנן חופשה והשווה דירות ב-Airbnb לפי מרחק למרכז ותקציב", "expected_tool": "airbnb_search"}
+{"id": "ts_22", "prompt": "תמלל את סרטון ה-YouTube הזה, סכם לנקודות פעולה ושמור ב-Obsidian", "expected_tool": "get_transcript"}
+{"id": "ts_23", "prompt": "ערוך מצגת ב-Canva לפי ה-Brand Kit וייצא PDF לדרייב", "expected_tool": "canva_export_design"}

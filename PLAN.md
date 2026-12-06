@@ -168,3 +168,30 @@ cmd /c docker compose config -q
 - [x] עדכון `ops_crew_overview.json` (פאנלים 15–20), `alert_rules.yml`, `configmap.yaml`, `.env.example` ו-`docker-compose.yml`.
 - [x] הוספת תיקייה `12 - סוכנים אוטונומיים ו-A2A (Phase 7)` ל-Postman והרחבת `evals/datasets/` ל-40 תרחישים דטרמיניסטיים.
 - [x] עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `README.md`, כתיבת `tests/test_phase7_a2a_and_release.py` והרצת חבילת האימות המחייבת (`AGENTS.md`).
+
+---
+
+# PLAN — תוכנית ביצוע שלב 8: Personal, Business & Lifestyle Ops + WhatsApp Cloud API
+
+ענף עבודה: `feat/phase8-personal-business-lifeops` (מדיניות Spec-First, תקרת `<=200` שורות לכל מודול Python חדש, אפס שינויים ב-`app/`, ו-`In-Memory Fallback` מלא).
+
+## שלב 8.1: תשתית Life-Ops, ידע אישי ותדריך בוקר
+- [x] יצירת `shared/schemas_phase8.py` ועדכון `shared/events.py` עם 4 נושאי Kafka חדשים (`lifeops.brief.ready`, `finance.receipt.flagged`, `crm.followup.due`, `commute.alert.ready`).
+- [x] עדכון `ops_agent_service/config.py`, `notification_service/config.py` ו-`.env.example` למשתני 18 שרתי ה-MCP וערוץ `WhatsApp Cloud API`.
+- [x] יצירת `mcp_connectors_lifeops.py`, `agents_personal.py` ו-`scheduler_service/lifeops_jobs.py` + בדיקות `tests/test_phase8_personal_lifeops.py`.
+
+## שלב 8.2: ערוץ WhatsApp Cloud API, כספים, CRM ומחקר שוק
+- [x] יצירת `notification_service/services/whatsapp_client.py` ו-`routers/whatsapp.py` (`GET hub.challenge`, `POST` עם אימות `X-Hub-Signature-256`, כפתורי `HITL v2` ו-Templates מחוץ לחלון 24 שעות) וחשיפת `/api/v1/webhooks/whatsapp` ב-`api_gateway/webhooks.py`.
+- [x] הרחבת `mcp_connectors_lifeops.py`, יצירת `agents_business.py`, `hitl_service/handlers_phase8.py` ועדכון `policies.yaml` (16 מדיניות `LOW`–`CRITICAL`).
+- [x] יצירת `mcp_server_service/tools_lifeops.py` ורישום 4 כלי ה-Gateway (`morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check` — 21 כלים סה"כ) + בדיקות `tests/test_phase8_business_and_hitl.py` ו-`tests/test_phase8_whatsapp_channel.py`.
+
+## שלב 8.3: עיצוב, מכירות וגשר אוטומציות (`Canva`, `HubSpot`, `Airtable`, `Zapier/Make`)
+- [x] יצירת `mcp_connectors_lifestyle.py` ו-`agents_creative_sales.py` (`CreativeAndBrandStudioAgent`, `SalesAndPipelineAgent`, `WorkflowBridgeAgent`) + בדיקות `tests/test_phase8_creative_and_sales.py`.
+
+## שלב 8.4: ניווט, מזג אוויר, חופשות, מוזיקה ובית חכם
+- [x] השלמת `Home Assistant`, `Google Maps`, `Airbnb`, `Weather` ו-`Spotify` MCPs, יצירת `agents_lifestyle.py` (`LocalConciergeAndCommuteAgent`, `VacationAndStayPlannerAgent`, `FocusAndMoodEnvironmentAgent`) והשלמת `SmartHomeRoutineAgent` + בדיקות `tests/test_phase8_lifestyle_and_smarthome.py`.
+
+## שלב 8.5: Evals (55), Postman (תיקייה 13), תיעוד ואימות סופי
+- [x] הרחבת `evals/datasets/` ב-15 תרחישי Evals דטרמיניסטיים חדשים (**55 תרחישים סה"כ**, `100%` מעבר ב-`--strict`).
+- [x] הוספת תיקייה `13 - Life-Ops וערוץ WhatsApp (Phase 8)` לאוסף ה-Postman (`66` בקשות סה"כ, כולל `GET/POST /api/v1/webhooks/whatsapp` וכלי Life-Ops).
+- [x] עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md`, אימות תקרת `<=200` שורות והרצת חבילת האימות המחייבת (`AGENTS.md`).

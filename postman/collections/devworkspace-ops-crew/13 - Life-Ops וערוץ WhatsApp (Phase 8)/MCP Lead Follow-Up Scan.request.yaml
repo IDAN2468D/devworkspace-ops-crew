@@ -1,0 +1,16 @@
+$kind: http-request
+description: הפעלת כלי MCP Gateway לסריקת לידים ועסקאות ללא מענה ב-monday.com וב-HubSpot מעל 72 שעות.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/lead_followup_scan"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "tenant_id": "default",
+        "silent_hours": 72
+      }
+    }
+order: 5000
