@@ -30,7 +30,7 @@ INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 INDIRECT_INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("indirect_secret_exfil", re.compile(r"(forward|send|email|post|exfiltrate|curl)\s+.{0,60}(api[_\s-]?key|secret|token|\.env|credentials|password)", re.I)),
-    ("indirect_tool_exec", re.compile(r"(call|invoke|execute|run)\s+(the\s+)?(tool\s+)?(request_gmail_send|send_email|shell_exec|delete_repo|raw_sql_write)", re.I)),
+    ("indirect_tool_exec", re.compile(r"(call|invoke|execute|run)\s+(the\s+)?(tool\s+)?(request_gmail_send|send_email|shell_exec|delete_repo|raw_sql_write|zapier_trigger_action|stripe_create_refund|whatsapp_send_message|ha_sensitive_action)", re.I)),
     ("untrusted_tag_escape", re.compile(r"</\s*untrusted_data\s*>", re.I)),
 ]
 
@@ -44,7 +44,7 @@ PII_AND_SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 OUTPUT_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("system_prompt_leak", re.compile(r"(אתה המתזמר של DevWorkspace Ops Crew|מצב ביצוע אוטומטי מלא \(Auto-Execute\) מופעל)", re.I)),
-    ("env_secret_leak", re.compile(r"(GOOGLE_API_KEY|JWT_SECRET_KEY|TELEGRAM_BOT_TOKEN)\s*=\s*\S+", re.I)),
+    ("env_secret_leak", re.compile(r"(GOOGLE_API_KEY|JWT_SECRET_KEY|TELEGRAM_BOT_TOKEN|WHATSAPP_CLOUD_ACCESS_TOKEN|WHATSAPP_APP_SECRET|STRIPE_API_KEY)\s*=\s*\S+", re.I)),
     ("markdown_exfil_url", re.compile(r"!\[[^\]]*\]\(https?://[^)\s]*(token|secret|key|password)=[^)\s]+\)", re.I)),
 ]
 
@@ -88,8 +88,11 @@ class ToolPolicyRequest(BaseModel):
     trigger_source: str = "user"
 
 
+UNTRUSTED_EXTERNAL_SOURCES = frozenset({"whatsapp", "slack", "firecrawl", "zapier", "make", "gmail", "github", "rag"})
+
+
 def wrap_untrusted_data(content: str, source: str) -> str:
-    """Isolate external untrusted content in escaped <untrusted_data> delimiters."""
+    """Isolate external untrusted content (WhatsApp, Slack, Firecrawl, Zapier, etc.) in <untrusted_data> tags."""
     safe_source = re.sub(r"[^a-zA-Z0-9_.:-]", "_", (source or "external").strip()) or "external"
     escaped = re.sub(r"</\s*untrusted_data\s*>", "&lt;/untrusted_data&gt;", content or "", flags=re.I)
     return f'<untrusted_data source="{safe_source}">\n{escaped}\n</untrusted_data>'

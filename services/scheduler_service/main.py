@@ -6,6 +6,12 @@ from fastapi import FastAPI
 
 from services.scheduler_service.config import get_scheduler_settings
 from services.scheduler_service.db import init_scheduler_db
+from services.scheduler_service.lifeops_jobs import (
+    LIFEOPS_JOB_TYPES,
+    build_lifeops_jobs,
+    dispatch_lifeops_job,
+    register_lifeops_jobs,
+)
 from services.scheduler_service.routers.jobs import (
     create_job,
     delete_job,
@@ -63,6 +69,7 @@ async def lifespan(_: FastAPI):
     seed_default_jobs_if_empty()
     await event_bus.start_producer()
     if settings.scheduler_auto_start:
+        register_lifeops_jobs()
         _scheduler_task = asyncio.create_task(_scheduler_loop())
     try:
         yield
@@ -91,6 +98,7 @@ app.include_router(jobs_router)
 __all__ = [
     "CreateScheduledJobPayload",
     "JobRunResponse",
+    "LIFEOPS_JOB_TYPES",
     "PersistentJobsStore",
     "ScheduledJobResponse",
     "_ensure_utc",
@@ -100,8 +108,10 @@ __all__ = [
     "_scheduler_loop",
     "app",
     "build_default_jobs",
+    "build_lifeops_jobs",
     "create_job",
     "delete_job",
+    "dispatch_lifeops_job",
     "event_bus",
     "execute_job",
     "health",
@@ -110,6 +120,7 @@ __all__ = [
     "jobs_store",
     "list_job_runs",
     "list_jobs",
+    "register_lifeops_jobs",
     "seed_default_jobs_if_empty",
     "settings",
     "trigger_job",

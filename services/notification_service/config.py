@@ -33,6 +33,14 @@ class NotificationSettings(BaseSettings):
     slack_webhook_url: str = ""
     slack_signing_secret: str = ""
 
+    whatsapp_cloud_enabled: bool = False
+    whatsapp_cloud_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_verify_token: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_allowed_numbers: str = ""
+    whatsapp_default_template_name: str = "ops_morning_brief"
+
     redis_enabled: bool = False
     redis_url: str = "redis://redis:6379/0"
     notification_debounce_window_seconds: int = 60

@@ -44,6 +44,7 @@ spec:
                 values:
                   - api-gateway
                   - ops-agent-service
+                  - notification-service
       ports:
         - protocol: TCP
           port: 6379

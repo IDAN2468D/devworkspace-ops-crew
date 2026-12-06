@@ -1,0 +1,42 @@
+$kind: http-request
+description: סימולציית לחיצת כפתור HITL v2 (Approve) המגיעה מ-Meta WhatsApp Cloud API Webhook עם חתימת X-Hub-Signature-256.
+url: "{{gateway_url}}/api/v1/webhooks/whatsapp"
+method: POST
+headers:
+  Content-Type: application/json
+  X-Hub-Signature-256: "sha256={{whatsapp_hmac_signature}}"
+body:
+  type: json
+  content: |-
+    {
+      "object": "whatsapp_business_account",
+      "entry": [
+        {
+          "id": "waba_phase8",
+          "changes": [
+            {
+              "field": "messages",
+              "value": {
+                "messaging_product": "whatsapp",
+                "messages": [
+                  {
+                    "from": "972501234567",
+                    "id": "wamid.phase8_hitl_001",
+                    "timestamp": "1733300000",
+                    "type": "interactive",
+                    "interactive": {
+                      "type": "button_reply",
+                      "button_reply": {
+                        "id": "hitl_approve:{{action_id}}",
+                        "title": "אשר"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+order: 2000

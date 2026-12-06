@@ -197,7 +197,7 @@ def test_postman_collection_has_folder_12_and_grafana_has_phase7_panels():
     postman_dir = Path("postman/collections/devworkspace-ops-crew")
     assert postman_dir.exists()
     dir_folders = [p.name for p in postman_dir.iterdir() if p.is_dir() and not p.name.startswith(".")]
-    assert len(dir_folders) == 12
+    assert len(dir_folders) >= 12
     assert "12 - סוכנים אוטונומיים ו-A2A (Phase 7)" in dir_folders
 
     postman_path = Path("postman/DevWorkspace_Ops_Crew_Microservices.postman_collection.json")

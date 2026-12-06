@@ -1,8 +1,8 @@
 # STATE — מצב פרויקט נוכחי (`devworkspace-ops-crew`)
 
-- **ענף פעיל:** `feat/phase7-autonomous-ops-platform`
-- **תאריך עדכון אחרון:** `2026-12-03`
-- **סטטוס כללי:** ✅ שלב 7 (**Autonomous Engineering & Ops Platform** — 7.1–7.4) וכלל שלבים 0–6 + v2.0 הושלמו על ענף `feat/phase7-autonomous-ops-platform` (7 סוכנים חדשים, 5 משימות פרואקטיביות, 17 כלי MCP, `A2A v1.0.1`, `DBOS Transact`, `Agno Learned Memory`, `Bi-Temporal Knowledge Graph`, 40 תרחישי Evals דטרמיניסטיים, 12 תיקיות Postman / 60 בקשות).
+- **ענף פעיל:** `feat/phase8-personal-business-lifeops`
+- **תאריך עדכון אחרון:** `2026-12-06`
+- **סטטוס כללי:** ✅ שלב 8 (**Personal, Business & Lifestyle Ops + WhatsApp Cloud API** — 8.1–8.5) וכלל שלבים 0–7 + v2.0 הושלמו על ענף `feat/phase8-personal-business-lifeops` (18 חיבורי MCP חיצוניים Read-Only חדשים, 13 סוכנים חדשים — 27 סה"כ, ערוץ WhatsApp Cloud API דו-כיווני עם כפתורי `HITL v2`, 16 מדיניות HITL חדשות, 4 עבודות Cron פרואקטיביות, 4 כלי MCP Gateway חדשים — 21 סה"כ, 55 תרחישי Evals דטרמיניסטיים, 13 תיקיות Postman / 66 בקשות).
 
 ## מיפוי שימושים בתיקיית `app/` (מונולית מורשת — ביקורת Phase 1.1)
 | קובץ תלוי | שימוש ב-`app/` | סטטוס |
@@ -40,3 +40,5 @@
 - [x] שלב 7.2 (`AppSecTriageAgent` + `FalsifierAgent`, `DBOS Transact`, HITL & RBAC): יצירת `tools_security.py`, `agents_security.py`, `durable_runner.py`, `handlers_phase7.py`, עדכון `policies.yaml` ו-`shared/rbac.py`, ו-`tests/test_phase7_security_and_durable.py`.
 - [x] שלב 7.3 (`FinOpsTokenGuardian`, `SpecDriftAndDocsAgent`, `ReleaseCaptain`, `MeetingIntel`, `Bi-Temporal Knowledge Graph`, 5 Proactive Workflows, 17 MCP Tools): יצירת `knowledge_graph.py`, `agents_governance.py`, `operator_handlers.py`, חשיפת `GET /api/v1/ops/graph/neighbors`, רישום 6 כלי MCP חדשים ב-`tools_registry.py`, ו-`tests/test_phase7_finops_drift_graph.py`.
 - [x] שלב 7.4 (`A2A v1.0.1` Gateway, Observability, Postman Folder 12, 40 Evals & Docs): יצירת `services/api_gateway/a2a_router.py` (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` + SSE), פאנלים 15–20 ב-`ops_crew_overview.json`, כללי התראה ב-`alert_rules.yml`, תיקייה `12 - סוכנים אוטונומיים ו-A2A (Phase 7)` ב-Postman, 40 תרחישי Evals דטרמיניסטיים ועדכון כלל מסמכי הממשל וה-`README.md`.
+- [x] שלב 8.1–8.4 (`Personal, Business & Lifestyle Ops + WhatsApp Cloud API`): יצירת `shared/schemas_phase8.py`, 4 נושאי Kafka חדשים (`ALL_TOPICS` = 22), ערוץ `WhatsApp Cloud API` (`whatsapp_client.py`, `routers/whatsapp.py`, `/api/v1/webhooks/whatsapp`), 18 חיבורי MCP Read-Only (`mcp_connectors_lifeops.py`, `mcp_connectors_lifestyle.py`), 13 סוכנים חדשים (`agents_personal.py`, `agents_business.py`, `agents_creative_sales.py`, `agents_lifestyle.py` — 27 סוכנים סה"כ), 16 מדיניות HITL (`handlers_phase8.py`, `policies.yaml`), 4 עבודות Cron (`lifeops_jobs.py`), ו-4 כלי MCP Gateway (`tools_lifeops.py` — 21 כלי MCP סה"כ).
+- [x] שלב 8.5 (55 Evals, Postman Folder 13 & Governance Docs): הרחבת `evals/datasets/` ל-**55 תרחישי Evals דטרמיניסטיים** (`55/55` — `100%` מעבר ב-`--strict`), הוספת תיקייה `13 - Life-Ops וערוץ WhatsApp (Phase 8)` ל-Postman (`66` בקשות סה"כ) ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md`.

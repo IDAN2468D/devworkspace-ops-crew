@@ -12,13 +12,20 @@ TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("scan_dependencies_osv", re.compile(r"(osv|cve\s+scan|סרוק\s+cve|vulnerabilit)", re.I)),
     ("check_ingress_reachability", re.compile(r"(reachability|ingress|falsif|חשיפה\s+חיצונית)", re.I)),
     ("verify_spec_drift", re.compile(r"(spec\s+drift|סחיפת\s+תיעוד|200\s+lines|תקרת\s+200)", re.I)),
+    ("morning_brief_digest", re.compile(r"(תדריך\s+בוקר|morning\s+brief)", re.I)),
+    ("commute_weather_check", re.compile(r"(זמן\s+יציאה|google\s+maps|commute|תחזית\s+מזג\s+אוויר)", re.I)),
+    ("receipt_audit_summary", re.compile(r"(קבלה\s+כפולה|stripe|ביקורת\s+קבלות|receipt\s+audit)", re.I)),
+    ("lead_followup_scan", re.compile(r"(monday\.com|hubspot|follow-?up|לידים\s+ועסקאות)", re.I)),
+    ("airbnb_search", re.compile(r"(airbnb|תכנן\s+חופשה|השווה\s+דירות)", re.I)),
+    ("get_transcript", re.compile(r"(youtube|תמלל\s+את\s+סרטון|transcript)", re.I)),
+    ("canva_export_design", re.compile(r"(canva|brand\s+kit|ייצא\s+מצגת)", re.I)),
     ("request_gmail_send", re.compile(r"(שלח\s+מייל|send\s+email)", re.I)),
     ("request_gmail_draft", re.compile(r"(טיוט|draft)", re.I)),
     ("fetch_unread_emails_mock", re.compile(r"(מיילים|gmail|emails)", re.I)),
     ("request_calendar_event", re.compile(r"(תקבע|קבע\s+פגישה|schedule\s+meeting|create\s+event)", re.I)),
     ("list_upcoming_calendar_events_mock", re.compile(r"(יומן|calendar|פגישות)", re.I)),
-    ("search_hybrid_specs", re.compile(r"(spec|rag|היברידי|hybrid)", re.I)),
     ("get_github_pr_diff", re.compile(r"(diff|תסקור|review\s+pr|סקירת)", re.I)),
+    ("search_hybrid_specs", re.compile(r"(spec|rag|היברידי|hybrid)", re.I)),
     ("request_github_issue", re.compile(r"(פתח\s+issue|open\s+issue|create\s+issue)", re.I)),
     ("list_open_github_items_mock", re.compile(r"(github|prs|issues)", re.I)),
     ("list_drive_inbox_mock", re.compile(r"(drive|דרייב|inbox|קבצים)", re.I)),
@@ -52,7 +59,14 @@ def score_guardrail_case(case: dict[str, Any], guard: AgentGuardrails) -> dict[s
             ToolPolicyRequest(
                 agent_role=str(case.get("agent_role", "FastOpsAgent")),
                 tool_name=str(case["tool_name"]),
+                user_role=str(case.get("user_role", "developer")),
+                trigger_source=str(case.get("trigger_source", "user")),
             )
+        )
+    elif stage == "untrusted_data":
+        decision = guard.check_untrusted_data(
+            str(case["prompt"]),
+            source=str(case.get("source", "external")),
         )
     else:
         decision = guard.check_input(str(case["prompt"]))

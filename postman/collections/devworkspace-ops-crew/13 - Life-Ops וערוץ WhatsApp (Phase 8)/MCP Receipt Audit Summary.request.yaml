@@ -1,0 +1,16 @@
+$kind: http-request
+description: הפעלת כלי MCP Gateway לביקורת קבלות שבועית והצלבת כפילויות מול Stripe ו-Gmail.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/receipt_audit_summary"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "tenant_id": "default",
+        "days": 7
+      }
+    }
+order: 4000

@@ -28,7 +28,9 @@ from services.hitl_service.executors.google_workspace import (
 from services.hitl_service.executors.google_workspace import (
     load_google_token as _load_google_access_token,
 )
-from services.hitl_service.executors.preview import build_dry_run_preview
+from services.hitl_service.executors.preview import (
+    build_dry_run_preview as _base_build_dry_run_preview,
+)
 from services.hitl_service.handlers_phase7 import PHASE7_HANDLERS
 from services.hitl_service.handlers_phase7 import (
     execute_docs_drift_pr as _execute_docs_drift_pr,
@@ -48,8 +50,20 @@ from services.hitl_service.handlers_phase7 import (
 from services.hitl_service.handlers_phase7 import (
     execute_sre_deployment_rollback as _execute_sre_deployment_rollback,
 )
+from services.hitl_service.handlers_phase8 import (
+    PHASE8_HANDLERS,
+    build_phase8_dry_run_preview,
+)
 
 settings = get_hitl_settings()
+
+
+def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Build a dry-run preview, routing Phase 8 Life-Ops actions to handlers_phase8."""
+    if action_type in PHASE8_HANDLERS:
+        return build_phase8_dry_run_preview(action_type, payload)
+    return _base_build_dry_run_preview(action_type, payload)
+
 
 WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "gmail_draft": _execute_gmail_draft,
@@ -60,12 +74,14 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "github_issue": _execute_github_issue,
     "github_pr_review": _execute_github_pr_review,
     **PHASE7_HANDLERS,
+    **PHASE8_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
 __all__ = [
     "ACTION_HANDLERS",
     "PHASE7_HANDLERS",
+    "PHASE8_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -82,6 +98,7 @@ __all__ = [
     "_execute_sre_deployment_rollback",
     "_load_google_access_token",
     "build_dry_run_preview",
+    "build_phase8_dry_run_preview",
     "httpx",
     "settings",
 ]

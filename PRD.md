@@ -144,3 +144,37 @@
 | **FR-7.10** | **Durable Execution (`DBOS Transact`)** | עטיפת שלבים ב-PostgreSQL (`dbos` schema) + `InMemoryDurableRunner` עם `0%` כפילות צעדים בשחזור מקריסה. | P0 |
 | **FR-7.11** | **A2A Protocol v1.0.1 Gateway** | חשיפת `GET /.well-known/agent-card.json` (חתום JWS), `POST/GET /api/v1/a2a/tasks`, SSE ומיפוי HITL ל-`input-required`. | P1 |
 | **FR-7.12** | **Bi-Temporal Knowledge Graph** | גרף ישויות דו-זמני (`valid_from`/`valid_to`) המקשר `Service ↔ Repo ↔ Owner ↔ SPEC ↔ Incident` ב-`GET /api/v1/ops/graph/neighbors`. | P2 |
+
+---
+
+# PRD — שלב 8: Personal, Business & Lifestyle Ops Expansion (`devworkspace-ops-crew`)
+
+- **ענף יעד:** `feat/phase8-personal-business-lifeops`
+- **תאריך עדכון:** `2026-12-04`
+
+## מטרת העדכון (Phase 8)
+
+הרחבת `DevWorkspace Ops Crew` לצוות **Personal, Business & Lifestyle Ops** מלא — הכולל **18 חיבורי MCP חיצוניים חדשים** (Read-Only Allowlisted), **13 סוכנים ייעודיים חדשים** (**27 סוכנים סה"כ** בצוות `OpsSupervisor` במצב `route`), **ערוץ WhatsApp Cloud API דו-כיווני רשמי** (טקסט, קול, תמונות, כפתורי `HITL v2` ו-Message Templates מחוץ לחלון 24 השעות), **16 מדיניות HITL v2 חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron פרואקטיביות**, **4 כלי MCP Gateway חדשים** (**21 כלים סה"כ**), **55 תרחישי Evals** ו-**13 תיקיות Postman**.
+
+## דרישות פונקציונליות (Phase 8 — FR-8.1 עד FR-8.18)
+
+| מזהה | מודול / סוכן | מסלול | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :--- | :---: |
+| **FR-8.1** | **`ExecutiveChiefOfStaffAgent`** | אישי | מצליב `Gmail`, `Calendar`, `Todoist`, `monday.com`, `Slack`/`WhatsApp` ו-`Weather` להפקת תדריך בוקר/ערב (טקסט/קול), זיהוי התנגשויות ותעדוף (`LOW`). | P0 |
+| **FR-8.2** | **`KnowledgeAndStudyCoachAgent`** | אישי | קולט קישורי `YouTube` (`YouTube Transcript MCP`) או PDF, מסכם לנקודות פעולה, שומר ב-`Notion`/`Obsidian` ומאנדקס ב-`rag-service` (`LOW`). | P0 |
+| **FR-8.3** | **`TravelAndErrandsAgent`** | אישי | מחלץ אישורי טיסות, מלונות ותורים מ-`Gmail`, בונה לו"ז ב-`Calendar`, מצליב מידע ב-`Firecrawl` ומכין רשימות ב-`Todoist` (`LOW`–`MEDIUM`). | P1 |
+| **FR-8.4** | **`FinanceAndInvoicesAgent`** | עסקי/אישי | אוסף קבלות מ-`Gmail` ומתמונות בטלגרם/ווטסאפ (`multimodal.py`), מצליב מול `Stripe MCP`, מאתר כפילויות ומציע החזרים/ביטולים (`CRITICAL`). | P0 |
+| **FR-8.5** | **`CRMAndFollowUpAgent`** | עסקי | סורק `monday.com`, `Gmail` ו-`WhatsApp`/`Slack`, מזהה לידים/לקוחות ללא מענה, מכין טיוטת Follow-Up ומעדכן סטטוס (`MEDIUM`/`HIGH`). | P0 |
+| **FR-8.6** | **`DeepResearchAndMarketAgent`** | עסקי/אישי | חוקר שוק, מתחרים והשוואת מחירים דרך `Firecrawl MCP`, משווה מול `Drive`/`Notion` ומפיק דוח מובנה עם מקורות (`LOW`). | P1 |
+| **FR-8.7** | **`SmartHomeRoutineAgent`** | אישי | מתאם בין `Home Assistant MCP` ל-`Calendar`, טלגרם וווטסאפ: הפרדה קשיחה בין `ha_scene_safe` (`LOW`) ל-`ha_sensitive_action` מנעולים/אזעקה (`HIGH`). | P2 |
+| **FR-8.8** | **`CreativeAndBrandStudioAgent`** | יצירתי/עסקי | מחובר ל-`Canva MCP` ו-`Google Drive`: עריכה וייצוא מצגות/פוסטים לפי Brand Kit ל-`PDF`/`PNG`/`PPTX` (`LOW`–`MEDIUM`). | P1 |
+| **FR-8.9** | **`SalesAndPipelineAgent`** | עסקי | מחובר ל-`HubSpot MCP`, `Airtable MCP` ו-`Gmail`: איתור עסקאות ללא צעד הבא, הכנת תדריכי מכירה ויצירת משימות המשך (`MEDIUM`). | P1 |
+| **FR-8.10** | **`WorkflowBridgeAgent`** | חוצה-אפליקציות | מחובר ל-`Zapier MCP` / `Make MCP`: הפעלת Zaps/Scenarios מאחורי שער `HITL v2` (`zapier_trigger_action`, `HIGH`, `allow_auto_approve: false`). | P1 |
+| **FR-8.11** | **`LocalConciergeAndCommuteAgent`** | לייף-סטייל | מחובר ל-`Google Maps MCP`, `Weather MCP` ו-`Calendar`: חישוב זמני יציאה לפגישות פיזיות, המלצות והתראות מזג אוויר (Read-Only). | P1 |
+| **FR-8.12** | **`VacationAndStayPlannerAgent`** | לייף-סטייל | מחובר ל-`Airbnb MCP`, `Google Maps MCP` ו-`Weather MCP`: השוואת דירות לפי תקציב, מרחק ומזג אוויר ושמירה ב-`Airtable`/`Notion` (`LOW`). | P2 |
+| **FR-8.13** | **`FocusAndMoodEnvironmentAgent`** | לייף-סטייל | מחובר ל-`Spotify MCP`, `Home Assistant MCP` ו-`Calendar`: מצב "Deep Work" בפקודה אחת (`spotify_playback_control`, `LOW`). | P2 |
+| **FR-8.14** | **WhatsApp Cloud API Channel** | תקשורת | ערוץ דו-כיווני ב-`notification-service` וב-`api-gateway`: אימות `hub.challenge` + `X-Hub-Signature-256`, מולטי-מודאל, כפתורי `HITL v2` ו-Templates מחוץ לחלון 24 שעות. | P0 |
+| **FR-8.15** | **Life-Ops Scheduled Workflows** | אוטומציה | 4 עבודות Cron ב-`scheduler_service/lifeops_jobs.py`: תדריך בוקר (`08:00`), ביקורת קבלות שבועית, סריקת Follow-Up דו-שבועית ובדיקת ניווט (`60m` לפני פגישה). | P0 |
+| **FR-8.16** | **Read-Only MCP Allowlists** | אבטחה | כלל 18 שרתי ה-MCP החדשים מוגבלים ל-`include_tools` לקריאה בלבד; כל כתיבה מנותבת ל-`hitl-service`. | P0 |
+| **FR-8.17** | **Untrusted Data Guardrails** | אבטחה | כל פלט מ-`WhatsApp`, `Slack`, `Firecrawl` ו-`Zapier` נעטף ב-`<untrusted_data>` דרך `guardrails.py` ומוגבל ב-`output_budget.py` (`4,000` תווים). | P0 |
+| **FR-8.18** | **Routing & RPM Control** | ביצועים | `OpsSupervisor` פועל במצב `route` כברירת מחדל ומנתב ל-1–2 סוכנים בלבד מתוך 27 הסוכנים ללא הגדלת RPM בבקשות שגרתיות. | P0 |

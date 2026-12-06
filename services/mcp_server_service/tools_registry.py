@@ -7,6 +7,12 @@ from services.mcp_server_service.tools_dev import (
     run_evals_suite,
     run_targeted_tests,
 )
+from services.mcp_server_service.tools_lifeops import (
+    commute_weather_check,
+    lead_followup_scan,
+    morning_brief_digest,
+    receipt_audit_summary,
+)
 from services.mcp_server_service.tools_ops import (
     enqueue_hitl_action,
     hitl_manage_action,
@@ -129,6 +135,26 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "verify_spec_drift": _tool_spec(
         verify_spec_drift, "Verify governed Python modules against 200-line ceiling and SPEC coverage",
         {"repo_root": {"type": "string", "default": "."}, "spec_path": {"type": "string", "default": "SPEC.md"}, "max_lines": {"type": "integer", "default": 200}},
+        [], READ_ONLY_ROLES,
+    ),
+    "morning_brief_digest": _tool_spec(
+        morning_brief_digest, "Generate unified Phase 8 morning brief digest with weather, commute, and voice summary",
+        {"include_weather": {"type": "boolean", "default": True}, "include_commute": {"type": "boolean", "default": True}, "voice_reply": {"type": "boolean", "default": True}, "use_mock": {"type": "boolean", "default": True}},
+        [], READ_ONLY_ROLES,
+    ),
+    "receipt_audit_summary": _tool_spec(
+        receipt_audit_summary, "Audit recent receipts against Stripe charges and flag suspected duplicates for HITL",
+        {"days": {"type": "integer", "default": 7}, "only_flagged": {"type": "boolean", "default": False}, "use_mock": {"type": "boolean", "default": True}},
+        [], DEV_ADMIN_ROLES,
+    ),
+    "lead_followup_scan": _tool_spec(
+        lead_followup_scan, "Scan monday.com, HubSpot, and Airtable leads silent longer than threshold hours",
+        {"min_silent_hours": {"type": "integer", "default": 72}, "source_system": {"type": "string"}, "use_mock": {"type": "boolean", "default": True}},
+        [], DEV_ADMIN_ROLES,
+    ),
+    "commute_weather_check": _tool_spec(
+        commute_weather_check, "Check physical meeting commute ETA and weather outlook with In-Memory fallback",
+        {"destination": {"type": "string", "default": "Azrieli Tower, Tel Aviv"}, "lead_minutes": {"type": "integer", "default": 60}, "use_mock": {"type": "boolean", "default": True}},
         [], READ_ONLY_ROLES,
     ),
 }
