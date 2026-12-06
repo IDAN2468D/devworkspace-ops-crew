@@ -68,3 +68,68 @@ actions:
     risk_level: HIGH
     ttl_seconds: 1800
     allow_auto_approve: false
+  # Phase 8: Personal, Business & Lifestyle Ops write actions
+  notion_page_create:
+    risk_level: LOW
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  obsidian_note_create:
+    risk_level: LOW
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  todoist_task_create:
+    risk_level: LOW
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  airtable_record_create:
+    risk_level: LOW
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  canva_export_design:
+    risk_level: LOW
+    ttl_seconds: 1800
+    allow_auto_approve: true
+  spotify_playback_control:
+    risk_level: LOW
+    ttl_seconds: 600
+    allow_auto_approve: true
+  ha_scene_safe:
+    risk_level: LOW
+    ttl_seconds: 900
+    allow_auto_approve: true
+  monday_item_update:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  hubspot_task_create:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: true
+  canva_design_edit:
+    risk_level: MEDIUM
+    ttl_seconds: 1800
+    allow_auto_approve: true
+  slack_post_message:
+    risk_level: MEDIUM
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  whatsapp_send_message:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  ha_sensitive_action:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  zapier_trigger_action:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  stripe_create_refund:
+    risk_level: CRITICAL
+    ttl_seconds: 900
+    allow_auto_approve: false
+  stripe_cancel_subscription:
+    risk_level: CRITICAL
+    ttl_seconds: 900
+    allow_auto_approve: false
