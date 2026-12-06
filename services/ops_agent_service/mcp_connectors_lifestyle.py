@@ -16,7 +16,7 @@ from services.ops_agent_service.output_budget import budget_tool_output
 logger = logging.getLogger(__name__)
 
 # Strict Read-Only allowlists (agents CANNOT bypass HITL via MCP write tools)
-CANVA_READ_TOOLS = ["search_designs", "get_design", "list_brand_kits"]
+CANVA_READ_TOOLS = ["search-designs", "read-design", "list-brand-kits", "list-folder-items", "search-folders"]
 HUBSPOT_READ_TOOLS = ["get_user_details", "search_crm_objects", "get_crm_object"]
 ZAPIER_READ_TOOLS = ["list_actions", "search_actions", "get_run_history"]
 AIRTABLE_READ_TOOLS = ["list_bases", "list_tables", "describe_table", "list_records", "search_records"]
@@ -78,6 +78,7 @@ class LifestyleMCPBundle:
                 logger.warning("%s MCP unavailable (%s); using offline fallback", attr, exc)
 
         stdio_specs = (
+            ("canva", settings.mcp_canva_cmd if self.canva is None else "", CANVA_READ_TOOLS),
             ("airtable", settings.mcp_airtable_cmd, AIRTABLE_READ_TOOLS),
             ("gmaps", settings.mcp_gmaps_cmd, GMAPS_READ_TOOLS),
             ("airbnb", settings.mcp_airbnb_cmd, AIRBNB_READ_TOOLS),

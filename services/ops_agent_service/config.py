@@ -65,6 +65,7 @@ class OpsAgentSettings(BaseSettings):
 
     # Phase 8: 9 Extended Creative, Sales & Lifestyle Read-Only MCP Servers (empty/disabled by default)
     mcp_canva_url: str = ""
+    mcp_canva_cmd: str = ""
     mcp_hubspot_url: str = ""
     mcp_zapier_url: str = ""
     mcp_airtable_cmd: str = ""
