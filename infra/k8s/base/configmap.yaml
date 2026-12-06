@@ -45,10 +45,7 @@ data:
   A2A_ENABLED: "true"
   LEARNED_MEMORY_ENABLED: "true"
   OUTPUT_BUDGET_CHARS: "4000"
-  # Phase 8: WhatsApp Cloud API & 18 Read-Only Life-Ops/Lifestyle MCPs
-  WHATSAPP_CLOUD_ENABLED: "false"
-  WHATSAPP_ALLOWED_NUMBERS: ""
-  WHATSAPP_DEFAULT_TEMPLATE_NAME: "lifeops_morning_brief"
+  # Phase 8: 18 Read-Only Life-Ops/Lifestyle MCPs
   MCP_NOTION_URL: ""
   MCP_NOTION_CMD: ""
   MCP_MONDAY_URL: ""
