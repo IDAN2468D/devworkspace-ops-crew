@@ -36,7 +36,7 @@ def request_canva_create_design(brief: str, design_format: str = "") -> str:
         payload["format"] = args.design_format.strip()
     fmt_label = f" ({args.design_format.strip()})" if args.design_format.strip() else ""
     summary = f"יצירת עיצוב חדש ב-Canva{fmt_label}: {args.brief[:120]}"
-    return _enqueue_hitl("canva_create_design", summary, payload)
+    return _enqueue_hitl("CreativeAndBrandStudioAgent", "canva_create_design", summary, payload)
 
 
 def request_canva_export_design(design_id: str, export_format: str = "pdf") -> str:
@@ -49,7 +49,7 @@ def request_canva_export_design(design_id: str, export_format: str = "pdf") -> s
     )
     payload = {"design_id": args.design_id, "format": args.export_format}
     summary = f"ייצוא עיצוב Canva ({args.design_id}) לפורמט {args.export_format.upper()}"
-    return _enqueue_hitl("canva_export_design", summary, payload)
+    return _enqueue_hitl("CreativeAndBrandStudioAgent", "canva_export_design", summary, payload)
 
 
 def _extract_mcp_json(result: Any) -> dict[str, Any]:
