@@ -97,7 +97,7 @@ def test_phase8_kafka_topics_and_config_defaults():
     cfg = OpsAgentSettings(_env_file=None)
     for field_name in (
         "mcp_notion_url", "mcp_monday_url", "mcp_todoist_url", "mcp_slack_url", "mcp_whatsapp_cmd",
-        "mcp_stripe_url", "mcp_firecrawl_cmd", "mcp_youtube_cmd", "mcp_homeassistant_url",
+        "mcp_stripe_url", "mcp_firecrawl_cmd", "mcp_youtube_cmd", "mcp_google_home_url",
         "mcp_canva_url", "mcp_hubspot_url", "mcp_zapier_url", "mcp_airtable_cmd", "mcp_gmaps_cmd",
         "mcp_airbnb_cmd", "mcp_weather_cmd", "mcp_spotify_cmd", "mcp_obsidian_cmd",
     ):
