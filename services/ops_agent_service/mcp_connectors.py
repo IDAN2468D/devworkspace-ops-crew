@@ -7,8 +7,16 @@ from typing import Any
 
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_client import UnifiedMCPClient
+from services.ops_agent_service.mcp_connectors_lifeops import LifeOpsMCPBundle
+from services.ops_agent_service.mcp_connectors_lifestyle import LifestyleMCPBundle
 
-__all__ = ["MCPToolBundle", "UnifiedMCPClient", "build_mcp_bundle"]
+__all__ = [
+    "LifeOpsMCPBundle",
+    "LifestyleMCPBundle",
+    "MCPToolBundle",
+    "UnifiedMCPClient",
+    "build_mcp_bundle",
+]
 
 logger = logging.getLogger(__name__)
 settings = get_ops_settings()
@@ -30,6 +38,8 @@ class MCPToolBundle:
     github: Any = None
     jira: Any = None
     postgres: Any = None
+    lifeops: LifeOpsMCPBundle = field(default_factory=LifeOpsMCPBundle)
+    lifestyle: LifestyleMCPBundle = field(default_factory=LifestyleMCPBundle)
     custom_mcp_url: str = ""
     unified_client: UnifiedMCPClient | None = None
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack, repr=False)
@@ -106,6 +116,8 @@ class MCPToolBundle:
                 )
             except Exception as exc:
                 logger.warning("PostgreSQL MCP server unavailable (%s); using mcp-server-service fallback", exc)
+        await self.lifeops.connect(self._stack, settings)
+        await self.lifestyle.connect(self._stack, settings)
 
     async def close(self) -> None:
         await self._stack.aclose()

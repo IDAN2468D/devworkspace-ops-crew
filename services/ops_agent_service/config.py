@@ -48,6 +48,28 @@ class OpsAgentSettings(BaseSettings):
     chroma_port: int = 8000
     dbos_enabled: bool = False
 
+    # Phase 8: 9 Core Life-Ops Read-Only MCP Servers (empty/disabled by default)
+    mcp_notion_url: str = ""
+    mcp_monday_url: str = ""
+    mcp_todoist_url: str = ""
+    mcp_slack_url: str = ""
+    mcp_whatsapp_cmd: str = ""
+    mcp_stripe_url: str = ""
+    mcp_firecrawl_cmd: str = ""
+    mcp_youtube_cmd: str = ""
+    mcp_homeassistant_url: str = ""
+
+    # Phase 8: 9 Extended Creative, Sales & Lifestyle Read-Only MCP Servers (empty/disabled by default)
+    mcp_canva_url: str = ""
+    mcp_hubspot_url: str = ""
+    mcp_zapier_url: str = ""
+    mcp_airtable_cmd: str = ""
+    mcp_gmaps_cmd: str = ""
+    mcp_airbnb_cmd: str = ""
+    mcp_weather_cmd: str = ""
+    mcp_spotify_cmd: str = ""
+    mcp_obsidian_cmd: str = ""
+
 
 @lru_cache
 def get_ops_settings() -> OpsAgentSettings:

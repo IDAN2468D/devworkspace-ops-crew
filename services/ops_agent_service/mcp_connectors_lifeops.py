@@ -1,0 +1,159 @@
+"""Phase 8 Core Life-Ops Read-Only MCP connectors (9 servers) with offline fallback."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from contextlib import AsyncExitStack
+from dataclasses import dataclass
+from typing import Any
+
+from services.ops_agent_service.config import OpsAgentSettings
+from services.ops_agent_service.guardrails import wrap_untrusted_data
+from services.ops_agent_service.output_budget import budget_tool_output
+
+logger = logging.getLogger(__name__)
+
+# Strict Read-Only allowlists (agents CANNOT bypass HITL via MCP write tools)
+NOTION_READ_TOOLS = ["search", "fetch_page", "query_database"]
+MONDAY_READ_TOOLS = ["get_boards", "get_board_items", "get_item_updates"]
+TODOIST_READ_TOOLS = ["find_tasks_by_date", "get_projects", "get_task"]
+SLACK_READ_TOOLS = ["search_messages", "list_channels", "read_thread", "read_canvas"]
+WHATSAPP_READ_TOOLS = ["search_messages", "list_chats", "get_messages", "search_contacts"]
+STRIPE_READ_TOOLS = ["stripe_api_read"]
+FIRECRAWL_READ_TOOLS = ["firecrawl_search", "firecrawl_scrape", "firecrawl_map"]
+YOUTUBE_READ_TOOLS = ["get_transcript"]
+HOMEASSISTANT_READ_TOOLS = ["get_state", "list_entities", "search_entities", "get_automation_traces"]
+
+LIFEOPS_ALLOWLISTS: dict[str, list[str]] = {
+    "notion": NOTION_READ_TOOLS,
+    "monday": MONDAY_READ_TOOLS,
+    "todoist": TODOIST_READ_TOOLS,
+    "slack": SLACK_READ_TOOLS,
+    "whatsapp": WHATSAPP_READ_TOOLS,
+    "stripe": STRIPE_READ_TOOLS,
+    "firecrawl": FIRECRAWL_READ_TOOLS,
+    "youtube": YOUTUBE_READ_TOOLS,
+    "homeassistant": HOMEASSISTANT_READ_TOOLS,
+}
+
+
+@dataclass
+class LifeOpsMCPBundle:
+    """Holds the 9 Core Life-Ops Read-Only MCP clients (None -> in-memory offline fallback)."""
+
+    notion: Any = None
+    monday: Any = None
+    todoist: Any = None
+    slack: Any = None
+    whatsapp: Any = None
+    stripe: Any = None
+    firecrawl: Any = None
+    youtube: Any = None
+    homeassistant: Any = None
+
+    async def connect(self, stack: AsyncExitStack, settings: OpsAgentSettings) -> None:
+        if not settings.use_real_mcp:
+            return
+        from agno.tools.mcp import MCPTools
+
+        http_specs = (
+            ("notion", settings.mcp_notion_url, NOTION_READ_TOOLS),
+            ("monday", settings.mcp_monday_url, MONDAY_READ_TOOLS),
+            ("todoist", settings.mcp_todoist_url, TODOIST_READ_TOOLS),
+            ("slack", settings.mcp_slack_url, SLACK_READ_TOOLS),
+            ("stripe", settings.mcp_stripe_url, STRIPE_READ_TOOLS),
+            ("homeassistant", settings.mcp_homeassistant_url, HOMEASSISTANT_READ_TOOLS),
+        )
+        for attr, url, allowlist in http_specs:
+            if not url:
+                continue
+            try:
+                client = await stack.enter_async_context(
+                    MCPTools(url=url, transport="streamable-http", include_tools=allowlist)
+                )
+                setattr(self, attr, client)
+            except Exception as exc:
+                logger.warning("%s MCP unavailable (%s); using offline fallback", attr, exc)
+
+        stdio_specs = (
+            ("whatsapp", settings.mcp_whatsapp_cmd, WHATSAPP_READ_TOOLS),
+            ("firecrawl", settings.mcp_firecrawl_cmd, FIRECRAWL_READ_TOOLS),
+            ("youtube", settings.mcp_youtube_cmd, YOUTUBE_READ_TOOLS),
+        )
+        env = dict(os.environ)
+        for attr, cmd, allowlist in stdio_specs:
+            if not cmd:
+                continue
+            try:
+                client = await stack.enter_async_context(
+                    MCPTools(command=cmd, env=env, include_tools=allowlist)
+                )
+                setattr(self, attr, client)
+            except Exception as exc:
+                logger.warning("%s MCP unavailable (%s); using offline fallback", attr, exc)
+
+    def active_servers(self) -> list[str]:
+        return [name for name in LIFEOPS_ALLOWLISTS if getattr(self, name) is not None]
+
+
+# --- Deterministic In-Memory / Offline Read-Only Fallbacks ---
+
+
+def read_todoist_tasks_mock(date_filter: str = "today") -> str:
+    tasks = [
+        {"id": "td_101", "content": "Review Phase 8 architecture spec", "priority": 4},
+        {"id": "td_102", "content": "Confirm dentist appointment", "priority": 2},
+    ]
+    return json.dumps({"mode": "in_memory_fallback", "date": date_filter, "tasks": tasks}, ensure_ascii=False)
+
+
+def read_notion_pages_mock(query: str = "") -> str:
+    return json.dumps({"mode": "in_memory_fallback", "query": query, "pages": [{"id": "nt_01", "title": "Personal Knowledge Base"}]}, ensure_ascii=False)
+
+
+def read_monday_boards_mock(board_name: str = "CRM Pipeline") -> str:
+    items = [
+        {"id": "mon_1", "name": "Acme Corp", "status": "Waiting Reply", "days_silent": 5, "channel": "whatsapp"},
+        {"id": "mon_2", "name": "Globex Ltd", "status": "Proposal Sent", "days_silent": 4, "channel": "gmail"},
+    ]
+    return json.dumps({"mode": "in_memory_fallback", "board": board_name, "items": items}, ensure_ascii=False)
+
+
+def read_slack_messages_mock(query: str = "", channel: str = "general") -> str:
+    raw = json.dumps({"mode": "in_memory_fallback", "channel": channel, "query": query, "messages": [{"user": "ops-lead", "text": "Reminder: Q4 budget review at 14:00"}]}, ensure_ascii=False)
+    return wrap_untrusted_data(raw, source="slack")
+
+
+def read_whatsapp_messages_mock(query: str = "", limit: int = 5) -> str:
+    raw = json.dumps({"mode": "in_memory_fallback", "query": query, "limit": limit, "messages": [{"from": "Client-A", "text": "Can we finalize the quote today?"}]}, ensure_ascii=False)
+    return wrap_untrusted_data(raw, source="whatsapp")
+
+
+def read_stripe_charges_mock(limit: int = 10) -> str:
+    charges = [
+        {"id": "ch_dup_001", "vendor": "CloudHost Pro", "amount": 199.0, "currency": "ILS", "date": "2026-12-01"},
+        {"id": "ch_dup_002", "vendor": "CloudHost Pro", "amount": 199.0, "currency": "ILS", "date": "2026-12-01"},
+    ]
+    return json.dumps({"mode": "in_memory_fallback", "limit": limit, "charges": charges}, ensure_ascii=False)
+
+
+@budget_tool_output()
+def firecrawl_scrape_mock(url_or_query: str) -> str:
+    raw = json.dumps({"mode": "in_memory_fallback", "target": url_or_query, "summary": f"Market research snapshot for {url_or_query}", "sources": [{"title": "Market Brief", "url": "https://example.org/brief"}]}, ensure_ascii=False)
+    return wrap_untrusted_data(raw, source="firecrawl")
+
+
+@budget_tool_output()
+def youtube_transcript_mock(video_url: str, raw_transcript: str | None = None) -> str:
+    return raw_transcript or f"[00:00] Summary transcript for {video_url}.\n[01:15] Key action: document takeaways in Notion."
+
+
+def homeassistant_states_mock(domain: str = "all") -> str:
+    entities = [
+        {"entity_id": "light.office", "state": "on"},
+        {"entity_id": "climate.office_ac", "state": "cool", "temperature": 23},
+        {"entity_id": "lock.front_door", "state": "locked"},
+    ]
+    return json.dumps({"mode": "in_memory_fallback", "domain": domain, "entities": entities}, ensure_ascii=False)

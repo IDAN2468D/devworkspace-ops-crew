@@ -28,6 +28,10 @@ TOPIC_SECURITY_CVE_VERIFIED = "security.cve.verified"
 TOPIC_FINOPS_ANOMALY_DETECTED = "finops.anomaly.detected"
 TOPIC_SPEC_DRIFT_DETECTED = "spec.drift.detected"
 TOPIC_A2A_TASK_UPDATED = "a2a.task.updated"
+TOPIC_LIFEOPS_BRIEF_READY = "lifeops.brief.ready"
+TOPIC_FINANCE_RECEIPT_FLAGGED = "finance.receipt.flagged"
+TOPIC_CRM_FOLLOWUP_DUE = "crm.followup.due"
+TOPIC_COMMUTE_ALERT_READY = "commute.alert.ready"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -49,6 +53,10 @@ ALL_TOPICS = [
     TOPIC_FINOPS_ANOMALY_DETECTED,
     TOPIC_SPEC_DRIFT_DETECTED,
     TOPIC_A2A_TASK_UPDATED,
+    TOPIC_LIFEOPS_BRIEF_READY,
+    TOPIC_FINANCE_RECEIPT_FLAGGED,
+    TOPIC_CRM_FOLLOWUP_DUE,
+    TOPIC_COMMUTE_ALERT_READY,
 ]
 
 EventHandler = Callable[[str, DomainEvent], Awaitable[None]]
