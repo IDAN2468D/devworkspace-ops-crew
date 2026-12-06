@@ -86,6 +86,8 @@ class LifestyleMCPBundle:
             ("obsidian", settings.mcp_obsidian_cmd, OBSIDIAN_READ_TOOLS),
         )
         env = dict(os.environ)
+        if settings.google_maps_api_key:
+            env["GOOGLE_MAPS_API_KEY"] = settings.google_maps_api_key
         for attr, cmd, allowlist in stdio_specs:
             if not cmd:
                 continue
