@@ -52,6 +52,7 @@ FORBIDDEN_TOOLS = frozenset({"shell_exec", "sql_drop", "delete_repo", "delete_em
 STATE_CHANGING_TOOLS = frozenset({
     "write", "delete", "send_email", "gmail_send", "gmail_draft",
     "request_gmail_draft", "request_gmail_send", "drive_move",
+    "request_canva_create_design", "request_canva_export_design",
     "request_drive_organize", "drive_upload_pdf", "request_drive_upload_pdf",
     "calendar_create", "calendar_event_create", "request_calendar_event",
     "github_issue", "request_github_issue", "github_pr_review",

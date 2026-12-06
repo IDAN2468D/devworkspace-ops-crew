@@ -17,6 +17,16 @@ spec:
         app: ops-agent-service
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      initContainers:
+        - name: copy-mcp-auth
+          image: ghcr.io/idan2468d/devworkspace-ops_agent_service:latest
+          command: ["sh", "-c", "mkdir -p /root/.mcp-auth/mcp-remote-v1 && cp -L /tmp/mcp-auth-secret/* /root/.mcp-auth/mcp-remote-v1/ 2>/dev/null || true"]
+          volumeMounts:
+            - name: mcp-remote-auth-secret
+              mountPath: /tmp/mcp-auth-secret
+              readOnly: true
+            - name: mcp-remote-auth-writable
+              mountPath: /root/.mcp-auth
       containers:
         - name: ops-agent-service
           image: ghcr.io/idan2468d/devworkspace-ops_agent_service:latest
@@ -28,6 +38,12 @@ spec:
                 name: devworkspace-config
             - secretRef:
                 name: devworkspace-secrets
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            failureThreshold: 18
+            periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /health
@@ -46,16 +62,24 @@ spec:
               memory: "256Mi"
             limits:
               cpu: "1000m"
-              memory: "1Gi"
+              memory: "2Gi"
           volumeMounts:
             - name: google-oauth-token
               mountPath: /app/secrets
               readOnly: true
+            - name: mcp-remote-auth-writable
+              mountPath: /root/.mcp-auth
       volumes:
         - name: google-oauth-token
           secret:
             secretName: google-oauth-token
             optional: true
+        - name: mcp-remote-auth-secret
+          secret:
+            secretName: mcp-remote-auth
+            optional: true
+        - name: mcp-remote-auth-writable
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

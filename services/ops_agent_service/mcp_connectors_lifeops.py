@@ -101,7 +101,7 @@ class LifeOpsMCPBundle:
             "npx -y @modelcontextprotocol/server-slack" if settings.slack_bot_token else ""
         )
         todoist_cmd = settings.mcp_todoist_cmd or (
-            "npx -y -p @todoist/mcp todoist-mcp" if settings.todoist_api_token else ""
+            "npx -y @todoist/mcp" if settings.todoist_api_token else ""
         )
         stdio_specs = (
             ("notion", notion_cmd if self.notion is None else "", NOTION_READ_TOOLS),

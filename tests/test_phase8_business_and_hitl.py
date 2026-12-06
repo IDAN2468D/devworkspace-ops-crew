@@ -46,6 +46,7 @@ EXPECTED_PHASE8_POLICIES: dict[str, tuple[RiskLevel, int, bool]] = {
     "todoist_task_create": (RiskLevel.LOW, 3600, True),
     "airtable_record_create": (RiskLevel.LOW, 3600, True),
     "canva_export_design": (RiskLevel.LOW, 1800, True),
+    "canva_create_design": (RiskLevel.HIGH, 1800, False),
     "spotify_playback_control": (RiskLevel.LOW, 600, True),
     "ha_scene_safe": (RiskLevel.LOW, 900, True),
     "monday_item_update": (RiskLevel.MEDIUM, 3600, True),
@@ -65,6 +66,7 @@ SAMPLE_PAYLOADS: dict[str, dict[str, Any]] = {
     "todoist_task_create": {"content": "Pack passport", "project_id": "travel", "due_string": "tomorrow"},
     "airtable_record_create": {"table": "VacationStays", "fields": {"name": "Tel Aviv Loft"}},
     "canva_export_design": {"design_id": "dsn_01", "format": "pdf"},
+    "canva_create_design": {"brief": "Modern Hebrew tech event flyer", "format": "Flyer (Portrait A4)"},
     "spotify_playback_control": {"command": "play", "playlist_uri": "spotify:playlist:deep_work"},
     "ha_scene_safe": {"entity_id": "scene.deep_work_lights", "action": "turn_on"},
     "monday_item_update": {"item_id": "item_99", "status": "Follow-Up Sent", "previous_status": "Waiting"},
@@ -81,7 +83,7 @@ SAMPLE_PAYLOADS: dict[str, dict[str, Any]] = {
 
 def test_phase8_hitl_policies_all_16_rules_and_high_critical_blocks() -> None:
     engine = HITLPolicyEngine()
-    assert len(EXPECTED_PHASE8_POLICIES) == 16
+    assert len(EXPECTED_PHASE8_POLICIES) == 17
 
     for action_type, (expected_risk, expected_ttl, expected_auto) in EXPECTED_PHASE8_POLICIES.items():
         rule = engine.get_rule(action_type)
@@ -104,7 +106,7 @@ def test_phase8_hitl_policies_all_16_rules_and_high_critical_blocks() -> None:
 
 def test_phase8_dry_run_previews_and_handler_executions() -> None:
     EXECUTED_PHASE8_ACTIONS.clear()
-    assert len(PHASE8_HANDLERS) == 16
+    assert len(PHASE8_HANDLERS) == 17
 
     for action_type, payload in SAMPLE_PAYLOADS.items():
         assert action_type in WRITE_HANDLERS
@@ -120,7 +122,7 @@ def test_phase8_dry_run_previews_and_handler_executions() -> None:
         assert result["execution_ref"].startswith("p8_")
         assert "rollback_payload" in result
 
-    assert len(EXECUTED_PHASE8_ACTIONS) == 16
+    assert len(EXECUTED_PHASE8_ACTIONS) == 17
 
 
 def test_hitl_api_blocks_auto_approve_for_phase8_high_and_critical(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

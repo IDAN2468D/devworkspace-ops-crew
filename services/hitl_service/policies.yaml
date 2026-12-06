@@ -89,6 +89,10 @@ actions:
     risk_level: LOW
     ttl_seconds: 1800
     allow_auto_approve: true
+  canva_create_design:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false
   spotify_playback_control:
     risk_level: LOW
     ttl_seconds: 600
