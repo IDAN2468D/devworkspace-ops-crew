@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from shared.events import (
     TOPIC_SRE_INCIDENT_DIAGNOSED,
@@ -434,5 +434,44 @@ def create_webhooks_router(settings: Any, event_bus: KafkaEventBus) -> APIRouter
         if auto_triage_error is not None:
             response["auto_triage_error"] = auto_triage_error
         return response
+
+    async def _proxy_whatsapp_webhook(request: Request) -> Response:
+        upstream_url = (
+            f"{settings.notification_service_url.rstrip('/')}"
+            "/api/v1/notifications/whatsapp/webhook"
+        )
+        forwarded_headers = {
+            k: v
+            for k, v in request.headers.items()
+            if k.lower() not in {"host", "content-length"}
+        }
+        body = await request.body()
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                upstream_resp = await client.request(
+                    method=request.method,
+                    url=upstream_url,
+                    params=request.query_params,
+                    headers=forwarded_headers,
+                    content=body,
+                )
+        except httpx.RequestError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Notification service unavailable for WhatsApp webhook: {exc}",
+            ) from exc
+        return Response(
+            content=upstream_resp.content,
+            status_code=upstream_resp.status_code,
+            media_type=upstream_resp.headers.get("content-type"),
+        )
+
+    @router.get("/whatsapp")
+    async def whatsapp_webhook_get(request: Request) -> Response:
+        return await _proxy_whatsapp_webhook(request)
+
+    @router.post("/whatsapp")
+    async def whatsapp_webhook_post(request: Request) -> Response:
+        return await _proxy_whatsapp_webhook(request)
 
     return router
