@@ -2,12 +2,12 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 27 סוכני Agno 2.5+ + Unified MCP Gateway עם 21 כלים + 18 חיבורי MCP חיצוניים Read-Only + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Guardrails, Learned Memory, Bi-Temporal Knowledge Graph, Kubernetes, אוואטר Simli, בוט Telegram קולי חי וערוץ WhatsApp Cloud API
+### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 27 סוכני Agno 2.5+ + Unified MCP Gateway עם 21 כלים + 18 חיבורי MCP חיצוניים Read-Only + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Guardrails, Learned Memory, Bi-Temporal Knowledge Graph, Kubernetes, אוואטר Simli, בוט Telegram קולי חי וערוץ Slack
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-10%20Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Agno Multi-Agent](https://img.shields.io/badge/Agno%202.5%2B-27%20AI%20Agents%20%2B%2021%20MCP%20Tools-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
-[![WhatsApp Cloud API](https://img.shields.io/badge/WhatsApp%20Cloud%20API-HITL%20v2%20%2B%2018%20MCPs-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](#-שלב-8--personal-business--lifestyle-ops--whatsapp-cloud-api)
+[![Phase 8 Life-Ops](https://img.shields.io/badge/Phase%208%20Life--Ops-27%20Agents%20%2B%2018%20MCPs-25D366?style=for-the-badge)](#-שלב-8--personal-business--lifestyle-ops)
 [![A2A v1.0.1 + DBOS](https://img.shields.io/badge/A2A%20v1.0.1%20%2B%20DBOS-Durable%200%25%20Dupes-7C3AED?style=for-the-badge)](#-שלב-7--פלטפורמת-autonomous-engineering--ops)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%20%2B%20DLQ-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 [![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
@@ -17,7 +17,7 @@
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-devworkspace--ops--crew-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
-[![Tests](https://img.shields.io/badge/Pytest-247%2F247%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Pytest-240%2F240%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Evals Gate](https://img.shields.io/badge/Agents%20Evals-55%2F55%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Runtime & K8s Audit](https://img.shields.io/badge/Runtime%20%26%20K8s%20Audit-22%2F22%20Passing-10B981?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
@@ -50,9 +50,9 @@
 
 ---
 
-## 🌍 שלב 8 — Personal, Business & Lifestyle Ops + WhatsApp Cloud API
+## 🌍 שלב 8 — Personal, Business & Lifestyle Ops
 
-שלב 8 מרחיב את `DevWorkspace Ops Crew` לצוות **Personal, Business & Lifestyle Ops** מלא עם **27 סוכנים** בצוות `OpsSupervisor` (מצב `route` חסכוני ב-RPM), **18 חיבורי MCP חיצוניים ב-Read-Only Allowlist**, ו**ערוץ WhatsApp Cloud API רשמי** במקביל לטלגרם.
+שלב 8 מרחיב את `DevWorkspace Ops Crew` לצוות **Personal, Business & Lifestyle Ops** מלא עם **27 סוכנים** בצוות `OpsSupervisor` (מצב `route` חסכוני ב-RPM) ו-**18 חיבורי MCP חיצוניים ב-Read-Only Allowlist** (עם שליטה מלאה מ-**Telegram** ו-**Slack**).
 
 ### 🤖 13 הסוכנים החדשים של שלב 8 (`agents_personal`, `agents_business`, `agents_creative_sales`, `agents_lifestyle`)
 

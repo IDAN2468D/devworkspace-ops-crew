@@ -19,7 +19,6 @@ from services.notification_service.routers.telegram import (
     stop_telegram_polling,
 )
 from services.notification_service.routers.telegram import router as telegram_router
-from services.notification_service.routers.whatsapp import router as whatsapp_router
 from services.notification_service.services.command_router import (
     _process_telegram_message,
     parse_telegram_schedule_args,
@@ -101,4 +100,3 @@ init_tracing(app, settings.service_name)
 app.include_router(alerts_router)
 app.include_router(telegram_router)
 app.include_router(slack_router)
-app.include_router(whatsapp_router)
