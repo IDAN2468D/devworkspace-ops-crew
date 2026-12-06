@@ -47,7 +47,7 @@ patches:
         value: IfNotPresent
   - target:
       kind: Deployment
-      name: "(auth-service|hitl-service|scheduler-service)"
+      name: "(auth-service|hitl-service|scheduler-service|ops-agent-service)"
     patch: |-
       - op: add
         path: /spec/template/spec/initContainers/0/imagePullPolicy

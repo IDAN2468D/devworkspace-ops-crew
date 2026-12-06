@@ -280,6 +280,21 @@ def build_ops_supervisor(
     )
 
 
+def _sanitize_gemini_schema(node: Any) -> None:
+    """Recursively coerce non-string JSON Schema enum values to strings for google-genai."""
+    if isinstance(node, dict):
+        if "enum" in node and isinstance(node["enum"], list):
+            if any(not isinstance(v, str) for v in node["enum"]):
+                node["enum"] = [str(v) for v in node["enum"]]
+                if node.get("type") in ("integer", "number", "boolean"):
+                    node["type"] = "string"
+        for value in node.values():
+            _sanitize_gemini_schema(value)
+    elif isinstance(node, list):
+        for item in node:
+            _sanitize_gemini_schema(item)
+
+
 def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
     """Build a single unified low-RPM OpsAgent holding all workspace tools directly.
 
@@ -325,6 +340,8 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         mcp_bundle.lifestyle.airbnb,
     ):
         if extra is not None:
+            for fn in getattr(extra, "functions", {}).values():
+                _sanitize_gemini_schema(getattr(fn, "parameters", None))
             tools.append(extra)
 
     return Agent(
