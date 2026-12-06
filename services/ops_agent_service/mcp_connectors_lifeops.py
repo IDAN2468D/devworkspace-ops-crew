@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 # Strict Read-Only allowlists (agents CANNOT bypass HITL via MCP write tools)
 NOTION_READ_TOOLS = ["search", "fetch_page", "query_database"]
 MONDAY_READ_TOOLS = ["get_boards", "get_board_items", "get_item_updates"]
-TODOIST_READ_TOOLS = ["find_tasks_by_date", "get_projects", "get_task"]
+TODOIST_READ_TOOLS = ["find-tasks-by-date", "find-tasks", "find-projects", "get-overview", "user-info"]
 SLACK_READ_TOOLS = ["search_messages", "list_channels", "read_thread", "read_canvas"]
 WHATSAPP_READ_TOOLS = ["search_messages", "list_chats", "get_messages", "search_contacts"]
 STRIPE_READ_TOOLS = ["stripe_api_read"]
@@ -92,6 +92,7 @@ class LifeOpsMCPBundle:
         if settings.slack_team_id:
             env["SLACK_TEAM_ID"] = settings.slack_team_id
         if settings.todoist_api_token:
+            env["TODOIST_API_KEY"] = settings.todoist_api_token
             env["TODOIST_API_TOKEN"] = settings.todoist_api_token
         notion_cmd = settings.mcp_notion_cmd or (
             "npx -y @notionhq/notion-mcp-server" if settings.notion_token else ""
@@ -100,12 +101,12 @@ class LifeOpsMCPBundle:
             "npx -y @modelcontextprotocol/server-slack" if settings.slack_bot_token else ""
         )
         todoist_cmd = settings.mcp_todoist_cmd or (
-            "npx -y @abhiz123/todoist-mcp-server" if settings.todoist_api_token else ""
+            "npx -y -p @todoist/mcp todoist-mcp" if settings.todoist_api_token else ""
         )
         stdio_specs = (
             ("notion", notion_cmd if self.notion is None else "", NOTION_READ_TOOLS),
             ("slack", slack_cmd if self.slack is None else "", SLACK_READ_TOOLS),
-            ("todoist", todoist_cmd if self.todoist is None else "", ["todoist_get_tasks"]),
+            ("todoist", todoist_cmd if self.todoist is None else "", TODOIST_READ_TOOLS),
             ("whatsapp", settings.mcp_whatsapp_cmd, WHATSAPP_READ_TOOLS),
             ("firecrawl", settings.mcp_firecrawl_cmd, FIRECRAWL_READ_TOOLS),
             ("youtube", settings.mcp_youtube_cmd, YOUTUBE_READ_TOOLS),
