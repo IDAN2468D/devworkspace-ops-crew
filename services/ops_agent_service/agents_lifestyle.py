@@ -127,9 +127,12 @@ def build_lifestyle_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]
         ),
         Agent(
             name="FocusAndMoodEnvironmentAgent",
-            role="סביבת ריכוז (Deep Work): משלב Spotify MCP ותאורת Home Assistant בטוחה (LOW HITL)",
+            role="סביבת ריכוז (Deep Work): מעדיף YouTube לפלייליסטים חינמיים (או Spotify MCP אם התבקש) ותאורת Home Assistant בטוחה (LOW HITL)",
             model=model,
             tools=[ls.spotify or read_spotify_playlists_mock, lo.homeassistant or homeassistant_states_mock],
-            instructions=["הפעל פלייליסט ריכוז ותאורה דרך spotify_playback_control ו-ha_scene_safe בלבד."],
+            instructions=[
+                "בכל בקשת פלייליסט או שיר, החזר כברירת מחדל קישורי YouTube חינמיים (והשתמש ב-Spotify רק אם המשתמש ביקש Spotify במפורש).",
+                "הפעל פלייליסט ריכוז ותאורה דרך spotify_playback_control ו-ha_scene_safe בלבד.",
+            ],
         ),
     ]

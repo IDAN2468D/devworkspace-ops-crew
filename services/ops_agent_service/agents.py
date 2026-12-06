@@ -328,6 +328,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
             "בכל פעולת כתיבה (טיוטת מייל, קביעת פגישה ביומן, העברת קובץ או העלאת דוח PDF לדרייב עם request_drive_upload_pdf, פתיחת Issue או ביקורת PR) השתמש בכלי ה-request_* המתאים.",
             "כאשר מציגים קישור למייל ב-Gmail, השתמש תמיד בקישור הדפדפן https://mail.google.com/mail/u/0/#inbox/<message_id> ולעולם אל תציג כתובות API של gmail.googleapis.com.",
             "כאשר חיפוש היברידי מחזיר confidence='low' או fallback_recommended=true, אל תאלתר ואל תמציא תשובה — השתמש בתוצאות ה-Fallback של כלי MCP חיים או בקש הבהרה מהמשתמש.",
+            "בכל בקשת פלייליסט, שיר או מוזיקה, החזר תמיד קישורי YouTube חינמיים כברירת מחדל (והשתמש ב-Spotify רק אם המשתמש ביקש Spotify במפורש).",
             "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],
         markdown=True,
