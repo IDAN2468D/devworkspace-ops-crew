@@ -69,6 +69,8 @@ class OpsAgentSettings(BaseSettings):
     mcp_weather_cmd: str = ""
     mcp_spotify_cmd: str = ""
     mcp_obsidian_cmd: str = ""
+    mcp_notion_cmd: str = ""
+    notion_token: str = ""
 
 
 @lru_cache
