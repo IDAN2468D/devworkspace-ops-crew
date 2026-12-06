@@ -403,3 +403,37 @@ flowchart LR
 - **`services/hitl_service/{policies.yaml,handlers_phase7.py,handlers.py}`:** 6 פעולות HITL חדשות (`save_learning`, `sre_deployment_rollback`, `security_cve_patch_pr`, `finops_router_policy_update`, `docs_drift_pr`, `release_publish_tag`).
 - **`services/scheduler_service/{operator_jobs,operator_handlers}.py`:** 5 משימות פרואקטיביות (`operator_sweep_15m`, `pre_meeting_dossier`, `weekly_dlq_postmortem`, `daily_cve_sweep`, `post_deploy_canary`).
 - **Observability, Postman & Evals:** פאנלים 15–20 ב-`ops_crew_overview.json`, 6 כללי התראה ב-`alert_rules.yml`, משתני סביבה (`DBOS_ENABLED`, `A2A_ENABLED`, `LEARNED_MEMORY_ENABLED`, `OUTPUT_BUDGET_CHARS`), תיקייה `12 - סוכנים אוטונומיים ו-A2A (Phase 7)` ב-Postman ו-**40 תרחישי Evals** דטרמיניסטיים.
+
+---
+
+# SPEC — שלב 8: Personal, Business & Lifestyle Ops + WhatsApp Cloud API (`devworkspace-ops-crew`)
+
+כלל מודולי ה-Python החדשים עומדים בתקרת **<=200 שורות קוד** (`AGENTS.md`) עם `In-Memory Fallback` מלא וללא שינויים בתיקיית `app/` המורשת.
+
+## 1. חוזים ואירועים (`shared/`)
+- **`shared/schemas_phase8.py`:** מודלי Pydantic v2: `MorningBriefSection`, `MorningBriefReport`, `ReceiptAuditRecord`, `LeadFollowUpItem`, `ResearchDossier`, `StayOptionComparison`, `SmartHomeActionProposal` ומודלי Webhook של WhatsApp Cloud API.
+- **`shared/events.py`:** הוספת 4 נושאי Kafka חדשים ל-`ALL_TOPICS` (22 סה"כ): `lifeops.brief.ready`, `finance.receipt.flagged`, `crm.followup.due`, `commute.alert.ready`.
+
+## 2. ערוץ WhatsApp Cloud API (`notification_service` + `api_gateway`)
+- **`services/notification_service/services/whatsapp_client.py`:** שליחת טקסט, אודיו, Interactive Buttons (`hitl_approve:<action_id>`, `hitl_reject:<action_id>`) ו-Message Templates ב-Meta Graph API, עם מעקב חלון 24 שעות ב-Redis (`wa:last_inbound:{phone}`, `TTL=86400`) ו-`In-Memory Mock` לבדיקות.
+- **`services/notification_service/routers/whatsapp.py` + `services/api_gateway/webhooks.py`:** חשיפת `GET/POST /api/v1/webhooks/whatsapp` עם אימות `hub.challenge`, אימות חתימת `HMAC-SHA256` (`X-Hub-Signature-256`), Allowlist מספרי טלפון (`WHATSAPP_ALLOWED_NUMBERS`), העברת קול/תמונות ל-`multimodal.py` ולחיצות כפתורי `HITL v2` ל-`hitl-service`.
+
+## 3. 18 חיבורי MCP (Read-Only Allowlists) ו-13 סוכנים חדשים (`ops_agent_service`)
+- **`mcp_connectors_lifeops.py` (9 ליבה):** `Notion`, `monday.com`, `Todoist`, `Slack`, `WhatsApp`, `Stripe`, `Firecrawl`, `YouTube Transcript`, `Home Assistant` — כולם ב-`include_tools` לקריאה בלבד.
+- **`mcp_connectors_lifestyle.py` (9 הרחבה):** `Canva`, `HubSpot`, `Zapier / Make`, `Airtable`, `Google Maps`, `Airbnb`, `Weather`, `Spotify`, `Obsidian` — כולם ב-`include_tools` לקריאה בלבד.
+- **13 סוכנים ב-4 מודולים (סה"כ 27 סוכנים בצוות `OpsSupervisor` במצב `route`):**
+  - `agents_personal.py`: `ExecutiveChiefOfStaffAgent`, `KnowledgeAndStudyCoachAgent`, `TravelAndErrandsAgent`, `SmartHomeRoutineAgent`.
+  - `agents_business.py`: `FinanceAndInvoicesAgent`, `CRMAndFollowUpAgent`, `DeepResearchAndMarketAgent`.
+  - `agents_creative_sales.py`: `CreativeAndBrandStudioAgent`, `SalesAndPipelineAgent`, `WorkflowBridgeAgent`.
+  - `agents_lifestyle.py`: `LocalConciergeAndCommuteAgent`, `VacationAndStayPlannerAgent`, `FocusAndMoodEnvironmentAgent`.
+- **אבטחה ותקצוב:** בידוד `<untrusted_data>` דרך `guardrails.py` לכל פלט מ-`WhatsApp`, `Slack`, `Firecrawl` ו-`Zapier`, והגבלת תמלולי YouTube ודפי Firecrawl/Airbnb דרך `output_budget.py` (`4,000` תווים).
+
+## 4. מדיניות HITL (16 פעולות), Scheduler (4 Cron), MCP Gateway (21 כלים), Postman (13) ו-Evals (55)
+- **`services/hitl_service/{policies.yaml,handlers_phase8.py,handlers.py}`:** 16 מדיניות כתיבה חדשות:
+  - `LOW` (`allow_auto_approve: true`): `notion_page_create`, `obsidian_note_create`, `todoist_task_create`, `airtable_record_create`, `canva_export_design`, `spotify_playback_control`, `ha_scene_safe`.
+  - `MEDIUM`: `monday_item_update`, `hubspot_task_create`, `canva_design_edit`, ו-`slack_post_message` (`allow_auto_approve: false`).
+  - `HIGH` (`allow_auto_approve: false`): `whatsapp_send_message`, `ha_sensitive_action`, `zapier_trigger_action`.
+  - `CRITICAL` (`allow_auto_approve: false`): `stripe_create_refund`, `stripe_cancel_subscription`.
+- **`services/scheduler_service/lifeops_jobs.py`:** 4 עבודות Cron פרואקטיביות (תדריך בוקר `08:00`, ביקורת קבלות שבועית, סריקת Follow-Up דו-שבועית ובדיקת ניווט `60m` לפני פגישה פיזית).
+- **`services/mcp_server_service/{tools_lifeops.py,tools_registry.py}`:** 4 כלי Gateway חדשים (`morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check`) — סה"כ **21 כלי MCP** תחת RBAC.
+- **Evals & Postman:** הרחבת `evals/datasets/` ל-**55 תרחישי Evals דטרמיניסטיים** (`100%` מעבר ב-`--strict`) והוספת תיקייה `13 - Life-Ops וערוץ WhatsApp (Phase 8)` לאוסף ה-Postman (`66` בקשות).

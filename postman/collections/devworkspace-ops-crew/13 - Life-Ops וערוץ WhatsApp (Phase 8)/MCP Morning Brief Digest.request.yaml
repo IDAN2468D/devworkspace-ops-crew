@@ -1,0 +1,17 @@
+$kind: http-request
+description: הפעלת כלי MCP Gateway להפקת תדריך בוקר משולב (Gmail, Calendar, Todoist, monday, Weather ו-Google Maps).
+url: "{{gateway_url}}/api/v1/mcp-server/tools/morning_brief_digest"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "tenant_id": "default",
+        "include_weather": true,
+        "include_commute": true
+      }
+    }
+order: 3000

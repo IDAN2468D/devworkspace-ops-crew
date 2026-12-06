@@ -642,6 +642,128 @@
           }
         }
       ]
+    },
+    {
+      "name": "13 - Life-Ops וערוץ WhatsApp (Phase 8)",
+      "description": "נקודות קצה של שלב 8: אימות וקליטת Meta WhatsApp Cloud API Webhook (כולל סימולציית כפתור HITL v2) ו-4 כלי Life-Ops ב-MCP Gateway.",
+      "item": [
+        {
+          "name": "WhatsApp Webhook Verify (GET)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{whatsapp_verify_token}}&hub.challenge=phase8_challenge_ok",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "webhooks", "whatsapp"],
+              "query": [
+                { "key": "hub.mode", "value": "subscribe" },
+                { "key": "hub.verify_token", "value": "{{whatsapp_verify_token}}" },
+                { "key": "hub.challenge", "value": "phase8_challenge_ok" }
+              ]
+            },
+            "description": "אימות Webhook של Meta WhatsApp Cloud API והחזרת hub.challenge."
+          }
+        },
+        {
+          "name": "WhatsApp HITL Button Approve (POST)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Hub-Signature-256", "value": "sha256={{whatsapp_hmac_signature}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"whatsapp_business_account\",\n  \"entry\": [\n    {\n      \"id\": \"waba_phase8\",\n      \"changes\": [\n        {\n          \"field\": \"messages\",\n          \"value\": {\n            \"messaging_product\": \"whatsapp\",\n            \"messages\": [\n              {\n                \"from\": \"972501234567\",\n                \"id\": \"wamid.phase8_hitl_001\",\n                \"timestamp\": \"1733300000\",\n                \"type\": \"interactive\",\n                \"interactive\": {\n                  \"type\": \"button_reply\",\n                  \"button_reply\": {\n                    \"id\": \"hitl_approve:{{action_id}}\",\n                    \"title\": \"אשר\"\n                  }\n                }\n              }\n            ]\n          }\n        }\n      ]\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/webhooks/whatsapp",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "webhooks", "whatsapp"]
+            },
+            "description": "סימולציית לחיצת כפתור HITL v2 (Approve) המגיעה מ-Meta WhatsApp Cloud API Webhook עם חתימת HMAC-SHA256."
+          }
+        },
+        {
+          "name": "MCP Morning Brief Digest",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"tenant_id\": \"default\",\n    \"include_weather\": true,\n    \"include_commute\": true\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/morning_brief_digest",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "mcp-server", "tools", "morning_brief_digest"]
+            },
+            "description": "הפעלת כלי MCP Gateway להפקת תדריך בוקר משולב מזג אוויר וזמני נסיעה."
+          }
+        },
+        {
+          "name": "MCP Receipt Audit Summary",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"tenant_id\": \"default\",\n    \"days\": 7\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/receipt_audit_summary",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "mcp-server", "tools", "receipt_audit_summary"]
+            },
+            "description": "הפעלת כלי MCP Gateway לביקורת קבלות שבועית והצלבת כפילויות מול Stripe ו-Gmail."
+          }
+        },
+        {
+          "name": "MCP Lead Follow-Up Scan",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"tenant_id\": \"default\",\n    \"silent_hours\": 72\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/lead_followup_scan",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "mcp-server", "tools", "lead_followup_scan"]
+            },
+            "description": "הפעלת כלי MCP Gateway לסריקת לידים ועסקאות ללא מענה ב-monday.com וב-HubSpot."
+          }
+        },
+        {
+          "name": "MCP Commute Weather Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"origin\": \"Tel Aviv\",\n    \"destination\": \"Herzliya\",\n    \"meeting_title\": \"Client Sync\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/commute_weather_check",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "mcp-server", "tools", "commute_weather_check"]
+            },
+            "description": "הפעלת כלי MCP Gateway לבדיקת זמן יציאה ב-Google Maps ותחזית מזג אוויר לפגישה פיזית."
+          }
+        }
+      ]
     }
   ]
 }

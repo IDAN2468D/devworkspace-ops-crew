@@ -1,0 +1,17 @@
+$kind: http-request
+description: הפעלת כלי MCP Gateway לבדיקת זמן יציאה, תנועה ב-Google Maps ותחזית מזג אוויר לפגישה פיזית.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/commute_weather_check"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "origin": "Tel Aviv",
+        "destination": "Herzliya",
+        "meeting_title": "Client Sync"
+      }
+    }
+order: 6000
