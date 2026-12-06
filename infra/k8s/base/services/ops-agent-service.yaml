@@ -28,6 +28,12 @@ spec:
                 name: devworkspace-config
             - secretRef:
                 name: devworkspace-secrets
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8004
+            failureThreshold: 18
+            periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /health
