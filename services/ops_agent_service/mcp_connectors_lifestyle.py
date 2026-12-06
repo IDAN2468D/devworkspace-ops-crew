@@ -22,8 +22,11 @@ ZAPIER_READ_TOOLS = ["list_actions", "search_actions", "get_run_history"]
 AIRTABLE_READ_TOOLS = ["list_bases", "list_tables", "describe_table", "list_records", "search_records"]
 GMAPS_READ_TOOLS = ["maps_directions", "maps_distance_matrix", "maps_search_places", "maps_place_details"]
 AIRBNB_READ_TOOLS = ["airbnb_search", "airbnb_listing_details"]
-WEATHER_READ_TOOLS = ["get_forecast", "get_current_weather", "get_alerts", "get_air_quality"]
-SPOTIFY_READ_TOOLS = ["get_current_track", "search_tracks", "get_playlists", "get_recently_played"]
+WEATHER_READ_TOOLS = ["weather_forecast", "geocoding", "air_quality", "flood_forecast"]
+SPOTIFY_READ_TOOLS = [
+    "spotify_get_playback_state", "spotify_search", "spotify_get_playlists",
+    "spotify_get_recently_played", "spotify_get_playlist", "spotify_get_devices",
+]
 OBSIDIAN_READ_TOOLS = ["search_notes", "read_note", "list_notes"]
 
 LIFESTYLE_ALLOWLISTS: dict[str, list[str]] = {
