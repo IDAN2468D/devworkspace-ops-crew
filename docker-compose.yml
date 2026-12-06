@@ -309,6 +309,10 @@ services:
       TELEGRAM_AUTO_EXECUTE: ${TELEGRAM_AUTO_EXECUTE:-false}
       TELEGRAM_EMAIL_NOTIFICATIONS_ENABLED: ${TELEGRAM_EMAIL_NOTIFICATIONS_ENABLED:-true}
       TELEGRAM_NOTIFICATION_EMAIL: ${TELEGRAM_NOTIFICATION_EMAIL:-}
+      WHATSAPP_CLOUD_ENABLED: ${WHATSAPP_CLOUD_ENABLED:-false}
+      WHATSAPP_DEFAULT_TEMPLATE_NAME: ${WHATSAPP_DEFAULT_TEMPLATE_NAME:-lifeops_morning_brief}
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
@@ -317,6 +321,8 @@ services:
       - ./secrets:/app/secrets:ro
     depends_on:
       kafka:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       hitl-service:
         condition: service_started
