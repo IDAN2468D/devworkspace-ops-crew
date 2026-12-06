@@ -57,10 +57,17 @@ spec:
             - name: google-oauth-token
               mountPath: /app/secrets
               readOnly: true
+            - name: mcp-remote-auth
+              mountPath: /root/.mcp-auth/mcp-remote-v1
+              readOnly: true
       volumes:
         - name: google-oauth-token
           secret:
             secretName: google-oauth-token
+            optional: true
+        - name: mcp-remote-auth
+          secret:
+            secretName: mcp-remote-auth
             optional: true
 ---
 apiVersion: v1
