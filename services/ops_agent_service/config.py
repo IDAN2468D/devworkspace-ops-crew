@@ -48,38 +48,23 @@ class OpsAgentSettings(BaseSettings):
     chroma_port: int = 8000
     dbos_enabled: bool = False
 
-    # Phase 8: 9 Core Life-Ops Read-Only MCP Servers (empty/disabled by default)
+    # Phase 8: 8 Active Life-Ops & Lifestyle MCP Servers (empty/disabled by default)
     mcp_notion_url: str = ""
-    mcp_monday_url: str = ""
+    mcp_notion_cmd: str = ""
+    notion_token: str = ""
     mcp_todoist_url: str = ""
     mcp_todoist_cmd: str = ""
     todoist_api_token: str = ""
     mcp_slack_url: str = ""
-    mcp_whatsapp_cmd: str = ""
-    mcp_stripe_url: str = ""
-    mcp_firecrawl_cmd: str = ""
-    mcp_youtube_cmd: str = ""
-    mcp_google_home_url: str = ""
-    google_home_token: str = ""
-    google_home_token_path: str = "./secrets/google_home_token.json"
-
-    # Phase 8: 9 Extended Creative, Sales & Lifestyle Read-Only MCP Servers (empty/disabled by default)
-    mcp_canva_url: str = ""
-    mcp_canva_cmd: str = ""
-    mcp_hubspot_url: str = ""
-    mcp_zapier_url: str = ""
-    mcp_airtable_cmd: str = ""
-    mcp_gmaps_cmd: str = ""
-    google_maps_api_key: str = ""
-    mcp_airbnb_cmd: str = ""
-    mcp_weather_cmd: str = ""
-    mcp_spotify_cmd: str = ""
-    mcp_obsidian_cmd: str = ""
-    mcp_notion_cmd: str = ""
-    notion_token: str = ""
     mcp_slack_cmd: str = ""
     slack_bot_token: str = ""
     slack_team_id: str = ""
+    mcp_youtube_cmd: str = ""
+    mcp_canva_url: str = ""
+    mcp_canva_cmd: str = ""
+    mcp_airbnb_cmd: str = ""
+    mcp_weather_cmd: str = ""
+    mcp_spotify_cmd: str = ""
 
 
 @lru_cache

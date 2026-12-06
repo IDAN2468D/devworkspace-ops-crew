@@ -2,12 +2,12 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 27 סוכני Agno 2.5+ + Unified MCP Gateway עם 21 כלים + 18 חיבורי MCP חיצוניים Read-Only + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Guardrails, Learned Memory, Bi-Temporal Knowledge Graph, Kubernetes, אוואטר Simli, בוט Telegram קולי חי וערוץ Slack
+### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 27 סוכני Agno 2.5+ + Unified MCP Gateway עם 21 כלים + 8 חיבורי MCP חיצוניים פעילים של Phase 8 + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Guardrails, Learned Memory, Bi-Temporal Knowledge Graph, Kubernetes, אוואטר Simli, בוט Telegram קולי חי וערוץ Slack
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-10%20Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Agno Multi-Agent](https://img.shields.io/badge/Agno%202.5%2B-27%20AI%20Agents%20%2B%2021%20MCP%20Tools-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
-[![Phase 8 Life-Ops](https://img.shields.io/badge/Phase%208%20Life--Ops-27%20Agents%20%2B%2018%20MCPs-25D366?style=for-the-badge)](#-שלב-8--personal-business--lifestyle-ops)
+[![Phase 8 Life-Ops](https://img.shields.io/badge/Phase%208%20Life--Ops-27%20Agents%20%2B%208%20Active%20MCPs-25D366?style=for-the-badge)](#-שלב-8--personal-business--lifestyle-ops)
 [![A2A v1.0.1 + DBOS](https://img.shields.io/badge/A2A%20v1.0.1%20%2B%20DBOS-Durable%200%25%20Dupes-7C3AED?style=for-the-badge)](#-שלב-7--פלטפורמת-autonomous-engineering--ops)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%20%2B%20DLQ-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 [![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
@@ -46,30 +46,27 @@
 | 🕰️ **שלב 6 — Audit & Time-Travel Replay (`MongoDB 7`)** | מיקרוסרוויס #10 (`audit-service :8009`) הצורך פאסיבית את כל אירועי Kafka (`ALL_TOPICS`) אל `MongoDB 7` (`domain_events` + `agent_runs`), חושף ציר זמן מאוחד לפי `trace_id`, דוחות **MongoDB Aggregation** (עלויות, HITL, Guardrails), **Time-Travel Replay** (`dry_run` / `live` + Unified Diff) וייצוא ישיר ל-`evals/datasets/` (`JSONL`), עם אכיפת `RBAC` (`admin`/`developer`) ובידוד `tenant_id`. |
 | 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **`17` כלי MCP** (כולל 6 כלי SRE ואבטחה משלב 7), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
 | 🤖 **שלב 7 — Autonomous Engineering & Ops Platform** | **7 סוכנים אוטונומיים חדשים**, **5 זרימות עבודה פרואקטיביות 24/7**, **Tool Output Budgeting** (`4,000` תווים), **HITL-Gated Agno Learned Memory**, **DBOS Transact Durable Execution** (`0%` כפילות צעדים), שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` SSE & `input-required`), **Bi-Temporal Knowledge Graph** ו-**6 מדיניות HITL חדשות**. |
-| 🌍 **שלב 8 — Personal, Business & Lifestyle Ops + WhatsApp** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, **18 חיבורי MCP חיצוניים Read-Only** (`Notion`, `monday.com`, `Todoist`, `Slack`, `WhatsApp`, `Stripe`, `Firecrawl`, `YouTube`, `Home Assistant`, `Canva`, `HubSpot`, `Zapier/Make`, `Airtable`, `Google Maps`, `Airbnb`, `Weather`, `Spotify`, `Obsidian`), **ערוץ WhatsApp Cloud API דו-כיווני** (כפתורי `HITL v2`, מולטי-מודאל ו-Message Templates מחוץ ל-24 שעות), **16 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron**, **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`55/55` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
+| 🌍 **שלב 8 — Personal, Business & Lifestyle Ops** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, **8 חיבורי MCP חיצוניים פעילים ומאומתים** (`Notion`, `Slack`, `Todoist`, `YouTube`, `Canva` כולל יצירה וייצוא חי עם כפתור `HITL Approve/Reject` בטלגרם, `Airbnb`, `Weather` Open-Meteo, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`55/55` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
 
 ---
 
 ## 🌍 שלב 8 — Personal, Business & Lifestyle Ops
 
-שלב 8 מרחיב את `DevWorkspace Ops Crew` לצוות **Personal, Business & Lifestyle Ops** מלא עם **27 סוכנים** בצוות `OpsSupervisor` (מצב `route` חסכוני ב-RPM) ו-**18 חיבורי MCP חיצוניים ב-Read-Only Allowlist** (עם שליטה מלאה מ-**Telegram** ו-**Slack**).
+שלב 8 מרחיב את `DevWorkspace Ops Crew` לצוות **Personal, Business & Lifestyle Ops** מלא עם **27 סוכנים** בצוות `OpsSupervisor` (מצב `route` חסכוני ב-RPM) ו-**8 חיבורי MCP חיצוניים פעילים ומאומתים** (`Notion`, `Slack`, `Todoist`, `YouTube`, `Canva`, `Airbnb`, `Weather`, `Spotify`) — זמינים ישירות גם ב-`FastOpsAgent` בטלגרם, עם שליטה מלאה מ-**Telegram** ו-**Slack**.
 
-### 🤖 13 הסוכנים החדשים של שלב 8 (`agents_personal`, `agents_business`, `agents_creative_sales`, `agents_lifestyle`)
+### 🔌 8 שרתי ה-MCP הפעילים של שלב 8 (לצד 6 שירותי הליבה)
 
-| מסלול | סוכנים | חיבורי MCP (Read-Only) | מדיניות HITL לכתיבה |
+| קטגוריה | שירותים פעילים | אופן חיבור | יכולות עיקריות בטלגרם |
 | :--- | :--- | :--- | :--- |
-| **אישי (`agents_personal.py`)** | `ExecutiveChiefOfStaffAgent`, `KnowledgeAndStudyCoachAgent`, `TravelAndErrandsAgent`, `SmartHomeRoutineAgent` | `Notion`, `Todoist`, `YouTube Transcript`, `Obsidian`, `Home Assistant`, `Weather` | `LOW` (`notion_page_create`, `obsidian_note_create`, `todoist_task_create`, `ha_scene_safe`) / `HIGH` (`ha_sensitive_action` מנעולים ואזעקה) |
-| **עסקי (`agents_business.py`)** | `FinanceAndInvoicesAgent`, `CRMAndFollowUpAgent`, `DeepResearchAndMarketAgent` | `Stripe`, `monday.com`, `Slack`, `WhatsApp`, `Firecrawl` | `MEDIUM` (`monday_item_update`, `slack_post_message`), `HIGH` (`whatsapp_send_message`), `CRITICAL` (`stripe_create_refund`, `stripe_cancel_subscription`) |
-| **יצירה, מכירות וגשר (`agents_creative_sales.py`)** | `CreativeAndBrandStudioAgent`, `SalesAndPipelineAgent`, `WorkflowBridgeAgent` | `Canva`, `HubSpot`, `Airtable`, `Zapier / Make` | `LOW` (`canva_export_design`, `airtable_record_create`), `MEDIUM` (`canva_design_edit`, `hubspot_task_create`), `HIGH` (`zapier_trigger_action`) |
-| **לייף-סטייל (`agents_lifestyle.py`)** | `LocalConciergeAndCommuteAgent`, `VacationAndStayPlannerAgent`, `FocusAndMoodEnvironmentAgent` | `Google Maps`, `Airbnb`, `Weather`, `Spotify` | Read-Only / `LOW` (`spotify_playback_control`, `airtable_record_create`) |
+| **Core Life-Ops (4)** | `Notion`, `Slack`, `Todoist`, `YouTube` | `stdio` (`@notionhq/notion-mcp-server`, `@modelcontextprotocol/server-slack`, `@todoist/mcp`, `mcp-server-youtube-transcript`) | חיפוש דפי Notion, הודעות Slack, ניהול וקריאת משימות Todoist, ותמלול/פלייליסטים חינמיים ב-YouTube |
+| **Creative & Lifestyle (4)** | `Canva`, `Airbnb`, `Weather`, `Spotify` | `stdio` (`mcp-remote` ל-`https://mcp.canva.com/mcp`, `@openbnb/mcp-server-airbnb`, `open-meteo-mcp-server`, `@darrenjaws/spotify-mcp`) | חיפוש וקריאת עיצובים + **יצירה וייצוא עיצובים ב-Canva דרך כפתור אישור `HITL` בטלגרם**, חיפוש לינה, תחזית מזג אוויר חיה ו-Spotify |
 
-### 💬 ערוץ WhatsApp Cloud API, 4 עבודות Cron ו-4 כלי MCP Gateway
+### ⚙️ 4 עבודות Cron, 4 כלי MCP Gateway ו-17 מדיניות HITL
 
-- **WhatsApp Cloud API (`GET/POST /api/v1/webhooks/whatsapp`):** אימות `hub.challenge` וחתימת `X-Hub-Signature-256` (`HMAC-SHA256`), Allowlist מספרי טלפון, העברת קול/תמונות ל-`multimodal.py`, כפתורי `HITL v2` (`hitl_approve:<id>` / `hitl_reject:<id>`) ומעבר אוטומטי ל-Message Templates מחוץ לחלון 24 השעות (Redis `wa:last_inbound:{phone}`).
-- **4 עבודות Cron (`services/scheduler_service/lifeops_jobs.py`):** תדריך בוקר יומי (`08:00`, כולל מזג אוויר ותנועה), ביקורת קבלות שבועית (ראשון `09:00`), סריקת Follow-Up ללידים ועסקאות `HubSpot`/`monday.com` (פעמיים בשבוע), ובדיקת פגישות פיזיות וניווט (`60m` לפני פגישה).
+- **4 עבודות Cron (`services/scheduler_service/lifeops_jobs.py` + `runner.py`):** תדריך בוקר יומי (`08:00`), ביקורת קבלות שבועית (ראשון `09:00`), סריקת Follow-Up ללידים (פעמיים בשבוע), ובדיקת פגישות פיזיות ונסיעה (`commute_meeting_check` כל `15m`).
 - **4 כלי MCP Gateway חדשים (`services/mcp_server_service/tools_lifeops.py` — 21 כלים סה"כ):** `morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check`.
-- **16 מדיניות HITL חדשות (`services/hitl_service/policies.yaml` + `handlers_phase8.py`):** חסימת `allow_auto_approve: false` על כל פעולות `HIGH`/`CRITICAL` (`whatsapp_send_message`, `ha_sensitive_action`, `zapier_trigger_action`, `stripe_create_refund`, `stripe_cancel_subscription`) ו-`slack_post_message`, ובידוד `<untrusted_data>` לכל פלט מ-`WhatsApp`, `Slack`, `Firecrawl` ו-`Zapier`.
-- **חיבורי MCP חינמיים ב-`stdio` + `fastmcp` + ברירת מחדל `YouTube`:** תמיכה ישירה בטוקנים חינמיים `NOTION_TOKEN` (`@notionhq/notion-mcp-server`) ו-`SLACK_BOT_TOKEN` + `SLACK_TEAM_ID` (`@modelcontextprotocol/server-slack`) לצד `YouTube` כברירת מחדל לבקשות פלייליסטים ומוזיקה (ללא תלות ב-Spotify Premium), עם `fastmcp>=4.0.0,<5` ותמיכה מלאה ב-`docker-compose.yml` וב-`infra/k8s/` (כולל `NetworkPolicy` של `notification-service` ל-`Redis`).
+- **17 מדיניות HITL חדשות (`services/hitl_service/policies.yaml` + `handlers_phase8.py`):** כולל **`canva_create_design`** (`HIGH`, `allow_auto_approve: false`) ו-**`canva_export_design`** עם ביצוע חי מול Canva MCP דרך `POST /api/v1/ops/canva/execute` ו-`timeout=120s` ב-`notification-service`.
+- **מוכנות מלאה ל-Kubernetes (`infra/k8s/`):** `startupProbe` (`180s`) ו-`limits.memory: 2Gi` ב-`ops-agent-service`, ו-`initContainer` (`copy-mcp-auth`) להעתקת `mcp-remote-auth` ל-`emptyDir` הניתן לכתיבה עבור Canva MCP.
 
 ---
 
@@ -519,12 +516,12 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 | שער איכות (`Verification Gate`) | תוצאה מאומתת |
 | :--- | :---: |
-| **`Pytest` Unit & Integration Suite** | **`220/220` Passing** |
+| **`Pytest` Unit & Integration Suite** | **`240/240` Passing** |
 | **`Agents Evals` Deterministic Gate** (`--strict`) | **`55/55` Passing (`100%`)** |
 | **Live Runtime & Kubernetes (`devworkspace-ops-crew`) Health Audit** | **`22/22` Passing** |
 | **`Ruff` Lint & Format Check** | **`0` Errors** |
 | **Postman Collection v3 (`13` Folders)** | **`66` Requests** |
-| **Unified MCP Gateway Tools / Phase 8 Expansion** | **`21` MCP Tools • `18` External Read-Only MCPs • `27` Agents • `16` Phase 8 HITL Policies** |
+| **Unified MCP Gateway Tools / Phase 8 Expansion** | **`21` MCP Tools • `8` Active Phase 8 MCPs • `27` Agents • `17` Phase 8 HITL Policies** |
 
 ```bash
 # הרצת כלל 220 הטסטים

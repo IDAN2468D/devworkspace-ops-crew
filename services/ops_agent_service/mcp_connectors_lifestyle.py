@@ -63,8 +63,6 @@ class LifestyleMCPBundle:
 
         http_specs = (
             ("canva", settings.mcp_canva_url, CANVA_READ_TOOLS),
-            ("hubspot", settings.mcp_hubspot_url, HUBSPOT_READ_TOOLS),
-            ("zapier", settings.mcp_zapier_url, ZAPIER_READ_TOOLS),
         )
         for attr, url, allowlist in http_specs:
             if not url:
@@ -79,16 +77,11 @@ class LifestyleMCPBundle:
 
         stdio_specs = (
             ("canva", settings.mcp_canva_cmd if self.canva is None else "", CANVA_READ_TOOLS),
-            ("airtable", settings.mcp_airtable_cmd, AIRTABLE_READ_TOOLS),
-            ("gmaps", settings.mcp_gmaps_cmd, GMAPS_READ_TOOLS),
             ("airbnb", settings.mcp_airbnb_cmd, AIRBNB_READ_TOOLS),
             ("weather", settings.mcp_weather_cmd, WEATHER_READ_TOOLS),
             ("spotify", settings.mcp_spotify_cmd, SPOTIFY_READ_TOOLS),
-            ("obsidian", settings.mcp_obsidian_cmd, OBSIDIAN_READ_TOOLS),
         )
         env = dict(os.environ)
-        if settings.google_maps_api_key:
-            env["GOOGLE_MAPS_API_KEY"] = settings.google_maps_api_key
         for attr, cmd, allowlist in stdio_specs:
             if not cmd:
                 continue
