@@ -12,7 +12,6 @@ from typing import Any
 from services.ops_agent_service.config import OpsAgentSettings
 from services.ops_agent_service.guardrails import wrap_untrusted_data
 from services.ops_agent_service.output_budget import budget_tool_output
-from shared.google_auth import load_google_access_token
 
 logger = logging.getLogger(__name__)
 
@@ -60,25 +59,17 @@ class LifeOpsMCPBundle:
             return
         from agno.tools.mcp import MCPTools
 
-        gh_token = settings.google_home_token or (
-            load_google_access_token(settings.google_home_token_path) if settings.mcp_google_home_url else None
-        )
-        smart_home_headers = {"Authorization": f"Bearer {gh_token}"} if gh_token else None
         http_specs = (
-            ("notion", settings.mcp_notion_url, NOTION_READ_TOOLS, None),
-            ("monday", settings.mcp_monday_url, MONDAY_READ_TOOLS, None),
-            ("todoist", settings.mcp_todoist_url, TODOIST_READ_TOOLS, None),
-            ("slack", settings.mcp_slack_url, SLACK_READ_TOOLS, None),
-            ("stripe", settings.mcp_stripe_url, STRIPE_READ_TOOLS, None),
-            ("homeassistant", settings.mcp_google_home_url, GOOGLE_HOME_READ_TOOLS, smart_home_headers),
+            ("notion", settings.mcp_notion_url, NOTION_READ_TOOLS),
+            ("todoist", settings.mcp_todoist_url, TODOIST_READ_TOOLS),
+            ("slack", settings.mcp_slack_url, SLACK_READ_TOOLS),
         )
-        for attr, url, allowlist, headers in http_specs:
+        for attr, url, allowlist in http_specs:
             if not url:
                 continue
-            transport = "sse" if url.rstrip("/").endswith("/sse") else "streamable-http"
             try:
                 client = await stack.enter_async_context(
-                    MCPTools(url=url, transport=transport, headers=headers, include_tools=allowlist)
+                    MCPTools(url=url, transport="streamable-http", include_tools=allowlist)
                 )
                 setattr(self, attr, client)
             except Exception as exc:
@@ -107,8 +98,6 @@ class LifeOpsMCPBundle:
             ("notion", notion_cmd if self.notion is None else "", NOTION_READ_TOOLS),
             ("slack", slack_cmd if self.slack is None else "", SLACK_READ_TOOLS),
             ("todoist", todoist_cmd if self.todoist is None else "", TODOIST_READ_TOOLS),
-            ("whatsapp", settings.mcp_whatsapp_cmd, WHATSAPP_READ_TOOLS),
-            ("firecrawl", settings.mcp_firecrawl_cmd, FIRECRAWL_READ_TOOLS),
             ("youtube", settings.mcp_youtube_cmd, YOUTUBE_READ_TOOLS),
         )
         for attr, cmd, allowlist in stdio_specs:

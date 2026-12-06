@@ -2,7 +2,7 @@
 
 - **ענף פעיל:** `feat/phase8-personal-business-lifeops`
 - **תאריך עדכון אחרון:** `2026-12-06`
-- **סטטוס כללי:** ✅ שלב 8 (**Personal, Business & Lifestyle Ops + WhatsApp Cloud API** — 8.1–8.5) וכלל שלבים 0–7 + v2.0 הושלמו על ענף `feat/phase8-personal-business-lifeops` (18 חיבורי MCP חיצוניים Read-Only חדשים, 13 סוכנים חדשים — 27 סה"כ, ערוץ WhatsApp Cloud API דו-כיווני עם כפתורי `HITL v2`, 16 מדיניות HITL חדשות, 4 עבודות Cron פרואקטיביות, 4 כלי MCP Gateway חדשים — 21 סה"כ, 55 תרחישי Evals דטרמיניסטיים, 13 תיקיות Postman / 66 בקשות).
+- **סטטוס כללי:** ✅ שלב 8 (**Personal, Business & Lifestyle Ops** — 8.1–8.5) וכלל שלבים 0–7 + v2.0 הושלמו על ענף `feat/phase8-personal-business-lifeops` (8 חיבורי MCP חיצוניים פעילים ומאומתים: `Notion`, `Slack`, `Todoist`, `YouTube`, `Canva` כולל יצירה וייצוא חי עם HITL בטלגרם, `Airbnb`, `Weather`, `Spotify`; 13 סוכנים חדשים — 27 סה"כ; 17 מדיניות HITL חדשות; 4 עבודות Cron מחוברות ב-`runner.py`; 4 כלי MCP Gateway חדשים — 21 סה"כ; 55 תרחישי Evals דטרמיניסטיים; 240 טסטים עוברים; Kubernetes מאומת).
 
 ## מיפוי שימושים בתיקיית `app/` (מונולית מורשת — ביקורת Phase 1.1)
 | קובץ תלוי | שימוש ב-`app/` | סטטוס |

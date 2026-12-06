@@ -74,7 +74,7 @@ async def _forward_decision_to_hitl(
 ) -> dict[str, Any]:
     url = f"{settings.hitl_service_url.rstrip('/')}/api/v1/hitl/{action_id}/decide"
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=120.0) as client:
             resp = await client.post(url, json={"approve": approve, "note": note})
     except httpx.HTTPError as exc:
         logger.warning("Failed to contact HITL service for action '%s': %s", action_id, exc)
@@ -102,7 +102,7 @@ async def _forward_edit_to_hitl(
     """Forward a Telegram Reply-to-Edit or /edit update to PATCH /api/v1/hitl/{action_id}."""
     url = f"{settings.hitl_service_url.rstrip('/')}/api/v1/hitl/{action_id}"
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=120.0) as client:
             resp = await client.patch(url, json=patch_payload)
     except httpx.HTTPError as exc:
         logger.warning("Failed to patch HITL action '%s': %s", action_id, exc)
