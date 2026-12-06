@@ -289,7 +289,7 @@ async def test_mcp_registry_phase7_tools_callable_and_rbac_enforced():
         "check_ingress_reachability",
         "verify_spec_drift",
     )
-    assert len(TOOL_REGISTRY) == 17
+    assert len(TOOL_REGISTRY) == 21
     for name in phase7_tools:
         entry = get_tool_entry(name)
         assert entry is not None
