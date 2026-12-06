@@ -62,7 +62,7 @@ spec:
               memory: "256Mi"
             limits:
               cpu: "1000m"
-              memory: "1Gi"
+              memory: "2Gi"
           volumeMounts:
             - name: google-oauth-token
               mountPath: /app/secrets
