@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
+
+import httpx
 
 EXECUTED_PHASE8_ACTIONS: list[dict[str, Any]] = []
 
@@ -58,9 +61,35 @@ def execute_airtable_record_create(payload: dict[str, Any]) -> dict[str, Any]:
     return _record_exec("airtable_record_create", table, {"created": True, "table": table, "fields": dict(payload.get("fields") or {})}, compensating_action="delete_airtable_record", rollback_meta={"table": table})
 
 
+def _call_live_canva_mcp(operation: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    if os.getenv("USE_REAL_MCP", "false").lower() != "true":
+        return None
+    ops_url = os.getenv("OPS_AGENT_SERVICE_URL", "http://ops-agent-service:8004").rstrip("/")
+    try:
+        resp = httpx.post(f"{ops_url}/api/v1/ops/canva/execute", json={"operation": operation, "payload": payload}, timeout=90.0)
+        if resp.status_code == 200:
+            return dict(resp.json())
+    except Exception:
+        return None
+    return None
+
+
 def execute_canva_export_design(payload: dict[str, Any]) -> dict[str, Any]:
     design_id, fmt = str(payload.get("design_id") or "design_mock"), str(payload.get("format") or "pdf").lower()
-    return _record_exec("canva_export_design", design_id, {"exported": True, "design_id": design_id, "format": fmt}, reversible=False, rollback_meta={"reason": "Export artifact is read-only"})
+    live = _call_live_canva_mcp("export", {"design_id": design_id, "format": fmt})
+    details: dict[str, Any] = {"exported": True, "design_id": design_id, "format": fmt}
+    if live:
+        details["live"] = live
+    return _record_exec("canva_export_design", design_id, details, reversible=False, rollback_meta={"reason": "Export artifact is read-only"})
+
+
+def execute_canva_create_design(payload: dict[str, Any]) -> dict[str, Any]:
+    brief = str(payload.get("brief") or "New Canva design")
+    live = _call_live_canva_mcp("create", dict(payload))
+    details: dict[str, Any] = {"created": True, "brief": brief[:200], "format": payload.get("format")}
+    if live:
+        details["live"] = live
+    return _record_exec("canva_create_design", brief[:60], details, reversible=False, rollback_meta={"reason": "Created Canva design can be deleted in Canva"})
 
 
 def execute_spotify_playback_control(payload: dict[str, Any]) -> dict[str, Any]:
@@ -141,6 +170,7 @@ PHASE8_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "todoist_task_create": execute_todoist_task_create,
     "airtable_record_create": execute_airtable_record_create,
     "canva_export_design": execute_canva_export_design,
+    "canva_create_design": execute_canva_create_design,
     "spotify_playback_control": execute_spotify_playback_control,
     "ha_scene_safe": execute_ha_scene_safe,
     "monday_item_update": execute_monday_item_update,

@@ -513,6 +513,17 @@ async def investigate_sre_incident(
     return diagnosis
 
 
+@app.post("/api/v1/ops/canva/execute")
+async def execute_canva_hitl_action(body: dict[str, Any]) -> dict[str, Any]:
+    from services.ops_agent_service.tools.canva import execute_canva_write_live
+
+    op = str(body.get("operation") or "").strip().lower()
+    payload = dict(body.get("payload") or {})
+    if op not in ("create", "export"):
+        raise HTTPException(status_code=400, detail=f"Unsupported Canva operation: {op}")
+    return await execute_canva_write_live(op, payload)
+
+
 @app.post("/api/v1/mcp/google/reconnect")
 async def reconnect_google_mcp() -> dict[str, Any]:
     old_bundle = state.get("mcp_bundle")

@@ -38,6 +38,10 @@ from services.ops_agent_service.tools import (
 from services.ops_agent_service.tools import (
     search_hybrid_specs as _base_search_hybrid_specs,
 )
+from services.ops_agent_service.tools.canva import (
+    request_canva_create_design,
+    request_canva_export_design,
+)
 
 logger = logging.getLogger(__name__)
 settings = get_ops_settings()
@@ -328,6 +332,8 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         get_github_pr_diff,
         request_github_issue,
         request_github_pr_review,
+        request_canva_create_design,
+        request_canva_export_design,
     ]
     for extra in (
         mcp_bundle.lifeops.notion,
@@ -358,6 +364,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
             "כאשר מציגים קישור למייל ב-Gmail, השתמש תמיד בקישור הדפדפן https://mail.google.com/mail/u/0/#inbox/<message_id> ולעולם אל תציג כתובות API של gmail.googleapis.com.",
             "כאשר חיפוש היברידי מחזיר confidence='low' או fallback_recommended=true, אל תאלתר ואל תמציא תשובה — השתמש בתוצאות ה-Fallback של כלי MCP חיים או בקש הבהרה מהמשתמש.",
             "בכל בקשת פלייליסט, שיר או מוזיקה, החזר תמיד קישורי YouTube חינמיים כברירת מחדל (והשתמש ב-Spotify רק אם המשתמש ביקש Spotify במפורש).",
+            "כאשר המשתמש מבקש ליצור עיצוב חדש ב-Canva או לייצא עיצוב קיים ל-PDF/PNG/JPG/PPTX, השתמש תמיד ב-request_canva_create_design או request_canva_export_design כדי לשלוח כרטיס אישור (HITL Approve/Reject) לטלגרם.",
             "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],
         markdown=True,
