@@ -94,7 +94,7 @@ def test_phase8_kafka_topics_and_config_defaults():
     }
     assert p8_topics.issubset(set(ALL_TOPICS))
 
-    cfg = OpsAgentSettings()
+    cfg = OpsAgentSettings(_env_file=None)
     for field_name in (
         "mcp_notion_url", "mcp_monday_url", "mcp_todoist_url", "mcp_slack_url", "mcp_whatsapp_cmd",
         "mcp_stripe_url", "mcp_firecrawl_cmd", "mcp_youtube_cmd", "mcp_homeassistant_url",

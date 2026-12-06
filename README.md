@@ -17,7 +17,7 @@
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-devworkspace--ops--crew-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
-[![Tests](https://img.shields.io/badge/Pytest-220%2F220%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Pytest-247%2F247%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Evals Gate](https://img.shields.io/badge/Agents%20Evals-55%2F55%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Runtime & K8s Audit](https://img.shields.io/badge/Runtime%20%26%20K8s%20Audit-22%2F22%20Passing-10B981?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
@@ -30,7 +30,7 @@
 
 ## ✨ יכולות מרכזיות
 
-מערכת `DevWorkspace Ops Crew` מאחדת אוטומציה יומיומית של **Gmail**, **Google Drive**, **Google Calendar**, **GitHub**, **SRE**, **AppSec** ו-**FinOps** מעל ארכיטקטורת **`10` מיקרוסרוויסים** מונחית-אירועים (`Event-Driven`), עם **`12` סוכני Agno 2.5+** (`5` סוכני ליבה + `7` סוכנים אוטונומיים משלב 7), **`17` כלי MCP**, אבטחת `Read-Only MCP` ושער אישורים אנושי (`HITL v2`) המאפשר אישור, עריכה או דחייה בלחיצת כפתור ישירות מ-**Telegram** או **Slack**.
+מערכת `DevWorkspace Ops Crew` מאחדת אוטומציה יומיומית של **Gmail**, **Google Drive**, **Google Calendar**, **GitHub**, **Notion**, **Slack**, **SRE**, **AppSec**, **FinOps** ו-**Life-Ops** מעל ארכיטקטורת **`10` מיקרוסרוויסים** מונחית-אירועים (`Event-Driven`), עם **`27` סוכני Agno 2.5+** (`5` סוכני ליבה + `7` משלב 7 + `13` משלב 8 + `OpsSupervisor` & `FastOpsAgent`), **`21` כלי MCP פנימיים**, **`18` חיבורי MCP חיצוניים Read-Only**, ושער אישורים אנושי (`HITL v2`) המאפשר אישור, עריכה או דחייה בלחיצת כפתור ישירות מ-**Telegram**, **WhatsApp Cloud API** או **Slack**.
 
 | יכולת | תיאור |
 | :--- | :--- |
@@ -69,6 +69,7 @@
 - **4 עבודות Cron (`services/scheduler_service/lifeops_jobs.py`):** תדריך בוקר יומי (`08:00`, כולל מזג אוויר ותנועה), ביקורת קבלות שבועית (ראשון `09:00`), סריקת Follow-Up ללידים ועסקאות `HubSpot`/`monday.com` (פעמיים בשבוע), ובדיקת פגישות פיזיות וניווט (`60m` לפני פגישה).
 - **4 כלי MCP Gateway חדשים (`services/mcp_server_service/tools_lifeops.py` — 21 כלים סה"כ):** `morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check`.
 - **16 מדיניות HITL חדשות (`services/hitl_service/policies.yaml` + `handlers_phase8.py`):** חסימת `allow_auto_approve: false` על כל פעולות `HIGH`/`CRITICAL` (`whatsapp_send_message`, `ha_sensitive_action`, `zapier_trigger_action`, `stripe_create_refund`, `stripe_cancel_subscription`) ו-`slack_post_message`, ובידוד `<untrusted_data>` לכל פלט מ-`WhatsApp`, `Slack`, `Firecrawl` ו-`Zapier`.
+- **חיבורי MCP חינמיים ב-`stdio` + `fastmcp` + ברירת מחדל `YouTube`:** תמיכה ישירה בטוקנים חינמיים `NOTION_TOKEN` (`@notionhq/notion-mcp-server`) ו-`SLACK_BOT_TOKEN` + `SLACK_TEAM_ID` (`@modelcontextprotocol/server-slack`) לצד `YouTube` כברירת מחדל לבקשות פלייליסטים ומוזיקה (ללא תלות ב-Spotify Premium), עם `fastmcp>=4.0.0,<5` ותמיכה מלאה ב-`docker-compose.yml` וב-`infra/k8s/` (כולל `NetworkPolicy` של `notification-service` ל-`Redis`).
 
 ---
 
