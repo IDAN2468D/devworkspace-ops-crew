@@ -156,3 +156,43 @@ async def test_telegram_weather_command_router_and_help(monkeypatch: pytest.Monk
     assert "tio_mcp_apps_show_fire" in payloads[-1]["prompt"]
     assert (await command_router._dispatch_slash_command("c1", "/help", fake_send))["ok"] is True
     assert "/weather [עיר | aqi | fire]" in sent[-1][1]
+
+
+@pytest.mark.asyncio
+async def test_scheduler_live_mode_defaults_and_commute_hitl():
+    from services.scheduler_service import operator_jobs
+
+    lifeops = lifeops_jobs.build_lifeops_jobs()
+    commute_job = lifeops[lifeops_jobs.COMMUTE_MEETING_CHECK_JOB_ID]
+    assert commute_job.enabled is False
+    assert commute_job.payload["use_mock"] is False and commute_job.payload["require_hitl"] is True
+    for jid in (lifeops_jobs.LIFEOPS_MORNING_BRIEF_JOB_ID, lifeops_jobs.WEEKLY_RECEIPT_AUDIT_JOB_ID, lifeops_jobs.CRM_FOLLOWUP_SCAN_JOB_ID):
+        assert lifeops[jid].payload["use_mock"] is False
+
+    op_jobs = operator_jobs.build_operator_jobs()
+    assert op_jobs["pre_meeting_dossier"].payload["use_mock"] is False
+    assert op_jobs["weekly_dlq_postmortem"].payload["use_mock"] is False
+    assert op_jobs["daily_cve_sweep"].payload["live"] is True
+    assert op_jobs["post_deploy_canary"].payload["use_mock"] is False
+
+    # Live mode with no real meetings -> 0 alerts (no fake Client QBR demo data)
+    empty_res = await lifeops_jobs.run_commute_meeting_check(payload={"use_mock": False, "require_hitl": True, "meetings": []})
+    assert empty_res["mode"] == "live" and empty_res["alerts_count"] == 0
+    assert (await lifeops_jobs.run_weekly_receipt_audit(payload={"use_mock": False}))["flagged_count"] == 0
+    assert (await lifeops_jobs.run_crm_followup_scan(payload={"use_mock": False}))["due_count"] == 0
+
+    # Live mode with a real physical meeting + require_hitl=True -> enqueues HITL approval
+    hitl_calls: list[dict[str, Any]] = []
+
+    def hitl_handler(request: httpx.Request) -> httpx.Response:
+        hitl_calls.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"id": "act_commute_123", "status": "pending"})
+
+    real_meeting = [{"title": "Board Meeting", "location": "Sarona, Tel Aviv", "starts_in_minutes": 45, "eta_minutes": 20}]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(hitl_handler)) as client:
+        hitl_res = await lifeops_jobs.run_commute_meeting_check(
+            client=client,
+            payload={"use_mock": False, "require_hitl": True, "meetings": real_meeting},
+        )
+    assert hitl_res["status"] == "pending_hitl" and hitl_res["hitl_action_id"] == "act_commute_123"
+    assert len(hitl_calls) == 1 and hitl_calls[0]["action_type"] == "commute_meeting_check" and hitl_calls[0]["auto_approve"] is False

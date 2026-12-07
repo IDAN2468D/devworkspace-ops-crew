@@ -137,3 +137,7 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 900
     allow_auto_approve: false
+  commute_meeting_check:
+    risk_level: MEDIUM
+    ttl_seconds: 1800
+    allow_auto_approve: false
