@@ -46,8 +46,29 @@
 | 🕰️ **שלב 6 — Audit & Time-Travel Replay (`MongoDB 7`)** | מיקרוסרוויס #10 (`audit-service :8009`) הצורך פאסיבית את כל אירועי Kafka (`ALL_TOPICS`) אל `MongoDB 7` (`domain_events` + `agent_runs`), חושף ציר זמן מאוחד לפי `trace_id`, דוחות **MongoDB Aggregation** (עלויות, HITL, Guardrails), **Time-Travel Replay** (`dry_run` / `live` + Unified Diff) וייצוא ישיר ל-`evals/datasets/` (`JSONL`), עם אכיפת `RBAC` (`admin`/`developer`) ובידוד `tenant_id`. |
 | 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **`17` כלי MCP** (כולל 6 כלי SRE ואבטחה משלב 7), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
 | 🤖 **שלב 7 — Autonomous Engineering & Ops Platform** | **7 סוכנים אוטונומיים חדשים**, **5 זרימות עבודה פרואקטיביות 24/7**, **Tool Output Budgeting** (`4,000` תווים), **HITL-Gated Agno Learned Memory**, **DBOS Transact Durable Execution** (`0%` כפילות צעדים), שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` SSE & `input-required`), **Bi-Temporal Knowledge Graph** ו-**6 מדיניות HITL חדשות**. |
-| 🌍 **שלב 8 — Personal, Business & Lifestyle Ops (+8.6 Tomorrow.io)** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, **8 חיבורי MCP חיצוניים פעילים ומאומתים** (`Notion`, `Slack`, `Todoist`, `YouTube`, `Canva` כולל יצירה וייצוא חי עם כפתור `HITL Approve/Reject` בטלגרם, `Airbnb`, **`Tomorrow.io MCP App`** ב-`streamable-http` ללא מפתח API עם 9 כלי `tio_mcp_apps_*`, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`57/57` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
-| 💹 **שלב 9 — Finance Intelligence & Autonomous Platform** | **29 סוכנים סה"כ** (`MarketAndPortfolioWatcherAgent` + `ExpenseAndCashflowAnalystAgent`), **26 מחברי MCP Read-Only** (`Tiingo MCP` עם Redis Cache `300s` + `Coupler.io MCP`), **24 כלי MCP Gateway** (`get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance`), **26 נושאי Kafka**, **Self-Improving HITL Loop** (`hitl.feedback.distilled` -> `save_learning` מאחורי `HITL`), **Event-Driven Kafka Swarms** (`60s` Debounce), **Voice-First Daily Briefing** (`07:30`) + **Voice HITL Guardrail**, פקודות מובייל `/ops status|cost|market|restart` (`admin` RBAC + `CRITICAL` HITL), פאנלי Grafana 21–24, **67/67 Evals** ותיקייה **14** ב-Postman (`72` בקשות). |
+| 🌍 **שלב 8 — Personal, Business & Lifestyle Ops (+8.6 Tomorrow.io)** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, חיבורי MCP חיצוניים פעילים ומאומתים (`Notion`, `Slack`, `Todoist`, `YouTube`, `Airbnb` עם `--ignore-robots-txt`, **`Tomorrow.io MCP App`** ב-`streamable-http` ללא מפתח API עם 9 כלי `tio_mcp_apps_*`, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`57/57` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
+| 💹 **שלב 9 — Finance Intelligence & Autonomous Platform** | **29 סוכנים סה"כ** (`MarketAndPortfolioWatcherAgent` + `ExpenseAndCashflowAnalystAgent`), **`Tiingo MCP` חי** (`services/ops_agent_service/tiingo_mcp_server.py`) ו-**`Jira Cloud MCP` חי** (`services/ops_agent_service/jira_mcp_server.py`) מחוברים ל-`FastOpsAgent` בטלגרם וב-`Kubernetes`, **24 כלי MCP Gateway**, **26 נושאי Kafka**, **Self-Improving HITL Loop**, **Event-Driven Kafka Swarms** (`60s` Debounce), **Voice-First Daily Briefing** (`07:30`), פקודות מובייל `/ops status|cost|market|restart`, פאנלי Grafana 21–24 ו-**67/67 Evals**. |
+
+---
+
+## 🔌 חיבורי MCP פעילים ומאומתים בפועל (`Kubernetes` + `Telegram`)
+
+הטבלה הבאה מרכזת **רק את השרתים והחיבורים שמחוברים, פרוסים ועובדים בפועל** בפוד `ops-agent-service` ב-`Kubernetes` (`devworkspace-ops-crew`) ובבוט הטלגרם (`FastOpsAgent`):
+
+| # | שירות / שרת | אופן חיבור בפועל | כלים פעילים (`Read-Only` + `HITL` לכתיבה) |
+| :---: | :--- | :--- | :--- |
+| `1` | **Unified MCP Gateway** | `HTTP JSON-RPC 2.0` (`http://mcp-server-service:8008`) | `24` כלי MCP פנימיים (RAG, Search, GitHub, SRE, Life-Ops, Finance) |
+| `2` | **Tiingo Finance MCP** | `stdio` (`services/ops_agent_service/tiingo_mcp_server.py`) | `get_stock_price`, `get_crypto_price`, `get_fx_rate` (`USDILS` חי), `get_financial_news` |
+| `3` | **Jira Cloud MCP** | `stdio` (`services/ops_agent_service/jira_mcp_server.py`) | `list_projects`, `search_issues`, `get_issue` |
+| `4` | **Airbnb MCP** | `stdio` (`@openbnb/mcp-server-airbnb --ignore-robots-txt`) | `airbnb_search`, `airbnb_listing_details` |
+| `5` | **PostgreSQL MCP** | `stdio` (`@modelcontextprotocol/server-postgres`) | `query` (Read-Only מול `postgres:5432/hitl_db`) |
+| `6` | **Notion MCP** | `stdio` (`@notionhq/notion-mcp-server`) | `API-post-search`, `API-retrieve-a-page`, `API-retrieve-page-markdown`, `API-get-block-children`, `API-query-data-source`, `API-retrieve-a-database` |
+| `7` | **Slack MCP** | `stdio` (`@modelcontextprotocol/server-slack`) | `slack_list_channels`, `slack_get_channel_history`, `slack_get_thread_replies`, `slack_get_users`, `slack_get_user_profile` |
+| `8` | **Todoist MCP** | `stdio` (`@abhiz123/todoist-mcp-server`) | `todoist_get_tasks` |
+| `9` | **Weather (Tomorrow.io) MCP** | `streamable-http` (`https://api.tomorrow.io/v4/weather-intelligence/mcp`) | `9` כלי `tio_mcp_apps_*` (תחזית, `AQI`, אבקנים, שריפות) |
+| `10` | **GitHub** | `stdio` (`@modelcontextprotocol/server-github`) + GitHub REST API חי | קריאת Issues/PRs/Commits + פתיחת Issue וביקורת PR דרך `HITL` |
+| `11` | **Spotify & YouTube** | `stdio` (`@darrenjaws/spotify-mcp`) + `youtube-transcript-api` | קריאת פלייליסטים ב-Spotify + תמלול וקישורי YouTube חינמיים |
+| `12` | **Google Workspace (Live API)** | `Google OAuth 2.0` ישיר (`Gmail`, `Google Drive`, `Google Calendar`) | קריאת מיילים/קבצים/יומן + טיוטות, שליחת מייל, העלאת PDF ואירועי יומן דרך `HITL` |
 
 ---
 
@@ -88,8 +109,8 @@
 
 | קטגוריה | שירותים פעילים | אופן חיבור | יכולות עיקריות בטלגרם |
 | :--- | :--- | :--- | :--- |
-| **Core Life-Ops (4)** | `Notion`, `Slack`, `Todoist`, `YouTube` | `stdio` (`@notionhq/notion-mcp-server`, `@modelcontextprotocol/server-slack`, `@todoist/mcp`, `mcp-server-youtube-transcript`) | חיפוש דפי Notion, הודעות Slack, ניהול וקריאת משימות Todoist, ותמלול/פלייליסטים חינמיים ב-YouTube |
-| **Creative & Lifestyle (4)** | `Canva`, `Airbnb`, `Weather` (**Tomorrow.io**), `Spotify` | `streamable-http` (`https://api.tomorrow.io/v4/weather-intelligence/mcp` ללא מפתח API) + `stdio` (`mcp-remote` ל-Canva, `@openbnb/mcp-server-airbnb`, `@darrenjaws/spotify-mcp`) | חיפוש וקריאת עיצובים + **יצירה וייצוא עיצובים ב-Canva דרך כפתור אישור `HITL` בטלגרם**, חיפוש לינה, **תחזית מזג אוויר, AQI, אבקנים ושריפות (Tomorrow.io)** ו-Spotify |
+| **Core Life-Ops (4)** | `Notion`, `Slack`, `Todoist`, `YouTube` | `stdio` (`@notionhq/notion-mcp-server`, `@modelcontextprotocol/server-slack`, `@abhiz123/todoist-mcp-server`, `youtube-transcript-api`) | חיפוש דפי Notion, הודעות Slack, קריאת משימות Todoist, ותמלול/פלייליסטים חינמיים ב-YouTube |
+| **Creative & Lifestyle (3)** | `Airbnb`, `Weather` (**Tomorrow.io**), `Spotify` | `streamable-http` (`https://api.tomorrow.io/v4/weather-intelligence/mcp` ללא מפתח API) + `stdio` (`@openbnb/mcp-server-airbnb --ignore-robots-txt`, `@darrenjaws/spotify-mcp`) | חיפוש לינה חי ב-Airbnb, **תחזית מזג אוויר, AQI, אבקנים ושריפות (Tomorrow.io)** ו-Spotify |
 
 ### 🌦️ שלב 8.6 — Tomorrow.io MCP App Weather Intelligence
 

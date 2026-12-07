@@ -69,6 +69,8 @@ class LifestyleMCPBundle:
         http_specs = (
             ("canva", settings.mcp_canva_url, CANVA_READ_TOOLS),
             ("weather", settings.mcp_weather_url, WEATHER_READ_TOOLS),
+            ("hubspot", os.getenv("MCP_HUBSPOT_URL", ""), HUBSPOT_READ_TOOLS),
+            ("zapier", os.getenv("MCP_ZAPIER_URL", ""), ZAPIER_READ_TOOLS),
         )
         for attr, url, allowlist in http_specs:
             if not url:
@@ -88,6 +90,9 @@ class LifestyleMCPBundle:
             ("airbnb", settings.mcp_airbnb_cmd, AIRBNB_READ_TOOLS),
             ("weather", settings.mcp_weather_cmd if self.weather is None else "", WEATHER_READ_TOOLS),
             ("spotify", settings.mcp_spotify_cmd, SPOTIFY_READ_TOOLS),
+            ("airtable", os.getenv("MCP_AIRTABLE_CMD", ""), AIRTABLE_READ_TOOLS),
+            ("gmaps", os.getenv("MCP_GMAPS_CMD", ""), GMAPS_READ_TOOLS),
+            ("obsidian", os.getenv("MCP_OBSIDIAN_CMD", ""), OBSIDIAN_READ_TOOLS),
         )
         env = dict(os.environ)
         for attr, cmd, allowlist in stdio_specs:
@@ -95,7 +100,7 @@ class LifestyleMCPBundle:
                 continue
             try:
                 client = await stack.enter_async_context(
-                    MCPTools(command=cmd, env=env, include_tools=allowlist)
+                    MCPTools(command=cmd, env=env, include_tools=allowlist, timeout_seconds=30)
                 )
                 setattr(self, attr, client)
             except Exception as exc:

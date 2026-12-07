@@ -343,6 +343,8 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         get_youtube_transcript,
     ]
     for extra in (
+        mcp_bundle.jira,
+        mcp_bundle.postgres,
         mcp_bundle.lifeops.notion,
         mcp_bundle.lifeops.slack,
         mcp_bundle.lifeops.todoist,
@@ -350,6 +352,8 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         mcp_bundle.lifestyle.weather,
         mcp_bundle.lifestyle.spotify,
         mcp_bundle.lifestyle.airbnb,
+        mcp_bundle.finance.tiingo,
+        mcp_bundle.finance.coupler,
     ):
         if extra is not None:
             for fn in getattr(extra, "functions", {}).values():
@@ -358,7 +362,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
 
     return Agent(
         name="FastOpsAgent",
-        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub, Todoist, Canva, Weather, Notion, Slack, YouTube, Airbnb ו-Spotify",
+        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub, Jira, PostgreSQL, Todoist, Canva, Weather, Notion, Slack, YouTube, Airbnb, Spotify ו-Tiingo (מניות, קריפטו ומט\"ח)",
         model=model,
         tools=tools,
         instructions=[

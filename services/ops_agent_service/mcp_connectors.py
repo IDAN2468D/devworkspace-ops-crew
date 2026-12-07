@@ -1,5 +1,6 @@
 import logging
 import os
+import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -105,17 +106,23 @@ class MCPToolBundle:
                 )
             except Exception as exc:
                 logger.warning("GitHub MCP server unavailable (%s); falling back to direct GitHub REST API", exc)
-        if settings.mcp_jira_cmd:
+        jira_cmd = settings.mcp_jira_cmd or (
+            f"{sys.executable} -m services.ops_agent_service.jira_mcp_server"
+            if (os.getenv("JIRA_URL") and os.getenv("JIRA_EMAIL") and os.getenv("JIRA_API_TOKEN"))
+            else ""
+        )
+        if jira_cmd:
             try:
                 self.jira = await self._stack.enter_async_context(
-                    MCPTools(command=settings.mcp_jira_cmd, env=dict(os.environ), include_tools=JIRA_READ_TOOLS)
+                    MCPTools(command=jira_cmd, env=dict(os.environ), include_tools=JIRA_READ_TOOLS, timeout_seconds=30)
                 )
             except Exception as exc:
                 logger.warning("Jira MCP server unavailable (%s); using mcp-server-service fallback", exc)
         if settings.mcp_postgres_cmd:
             try:
+                pg_tools = ["query"] if "server-postgres" in settings.mcp_postgres_cmd else POSTGRES_READ_TOOLS
                 self.postgres = await self._stack.enter_async_context(
-                    MCPTools(command=settings.mcp_postgres_cmd, env=dict(os.environ), include_tools=POSTGRES_READ_TOOLS)
+                    MCPTools(command=settings.mcp_postgres_cmd, env=dict(os.environ), include_tools=pg_tools, timeout_seconds=30)
                 )
             except Exception as exc:
                 logger.warning("PostgreSQL MCP server unavailable (%s); using mcp-server-service fallback", exc)

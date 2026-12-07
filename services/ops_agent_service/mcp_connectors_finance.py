@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 import time
 from contextlib import AsyncExitStack
 from copy import deepcopy
@@ -113,14 +114,18 @@ class FinanceMCPBundle:
             return
         from agno.tools.mcp import MCPTools
 
-        tiingo_cmd = getattr(settings, "mcp_tiingo_cmd", "") or os.getenv("MCP_TIINGO_CMD", "")
         tiingo_key = getattr(settings, "tiingo_api_key", "") or os.getenv("TIINGO_API_KEY", "")
+        tiingo_cmd = getattr(settings, "mcp_tiingo_cmd", "") or os.getenv("MCP_TIINGO_CMD", "") or (
+            f"{sys.executable} -m services.ops_agent_service.tiingo_mcp_server" if tiingo_key else ""
+        )
         coupler_url = getattr(settings, "mcp_coupler_url", "") or os.getenv("MCP_COUPLER_URL", "")
         coupler_token = getattr(settings, "coupler_api_token", "") or os.getenv("COUPLER_API_TOKEN", "")
         env = {**os.environ, **({"TIINGO_API_KEY": tiingo_key} if tiingo_key else {}), **({"COUPLER_API_TOKEN": coupler_token} if coupler_token else {})}
         if tiingo_cmd:
             try:
-                self.tiingo = await stack.enter_async_context(MCPTools(command=tiingo_cmd, env=env, include_tools=TIINGO_READ_TOOLS))
+                self.tiingo = await stack.enter_async_context(
+                    MCPTools(command=tiingo_cmd, env=env, include_tools=TIINGO_READ_TOOLS, timeout_seconds=30)
+                )
             except Exception as exc:
                 logger.warning("Tiingo MCP unavailable (%s); using offline fallback", exc)
         if coupler_url:
