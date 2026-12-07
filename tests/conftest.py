@@ -3,8 +3,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# Always keep unit/integration test runs isolated from local .env USE_REAL_MCP=true
-os.environ["USE_REAL_MCP"] = "false"
+# Always keep unit/integration test runs isolated from local .env real MCP & outbound messaging credentials
+_ISOLATED_TEST_ENV: dict[str, str] = {
+    "USE_REAL_MCP": "false",
+    "TELEGRAM_BOT_TOKEN": "",
+    "TELEGRAM_CHAT_ID": "",
+    "TELEGRAM_POLLING_ENABLED": "false",
+    "TELEGRAM_EMAIL_NOTIFICATIONS_ENABLED": "false",
+    "TELEGRAM_NOTIFICATION_EMAIL": "",
+    "SLACK_WEBHOOK_URL": "",
+    "WHATSAPP_ACCESS_TOKEN": "",
+    "WHATSAPP_PHONE_NUMBER_ID": "",
+    "WHATSAPP_VERIFY_TOKEN": "",
+}
+for _env_key, _env_val in _ISOLATED_TEST_ENV.items():
+    os.environ[_env_key] = _env_val
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -36,6 +49,18 @@ class FakeOpsSupervisor:
         return _FakeRunResult(
             content=f"בריף בוקר הוכן עבור: '{prompt}'. הופקדה טיוטת מייל אחת לאישור HITL."
         )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_outbound_messaging_env(monkeypatch: pytest.MonkeyPatch):
+    """Prevent tests from loading real Telegram/Slack/WhatsApp/Email credentials from local .env."""
+    for key, val in _ISOLATED_TEST_ENV.items():
+        monkeypatch.setenv(key, val)
+    from services.notification_service.config import get_notification_settings
+
+    get_notification_settings.cache_clear()
+    yield
+    get_notification_settings.cache_clear()
 
 
 @pytest.fixture()
