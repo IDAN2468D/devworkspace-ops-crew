@@ -1,0 +1,20 @@
+$kind: http-request
+description: הפקדת בקשת הפעלה מחדש של שירות (CRITICAL HITL, admin-only, allow_auto_approve=false, TTL 600s).
+url: "{{gateway_url}}/api/v1/hitl/actions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "action_type": "ops_service_restart",
+      "title": "Restart ops-agent-service",
+      "payload": {
+        "service_name": "ops-agent-service",
+        "reason": "Memory pressure recovery",
+        "requested_by": "admin",
+        "tenant_id": "default",
+        "dry_run_preview": "kubectl rollout restart deployment/ops-agent-service"
+      }
+    }

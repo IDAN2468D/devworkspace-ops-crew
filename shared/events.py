@@ -32,6 +32,10 @@ TOPIC_LIFEOPS_BRIEF_READY = "lifeops.brief.ready"
 TOPIC_FINANCE_RECEIPT_FLAGGED = "finance.receipt.flagged"
 TOPIC_CRM_FOLLOWUP_DUE = "crm.followup.due"
 TOPIC_COMMUTE_ALERT_READY = "commute.alert.ready"
+TOPIC_MARKET_THRESHOLD_BREACHED = "market.threshold.breached"
+TOPIC_FINANCE_CASHFLOW_ANOMALY = "finance.cashflow.anomaly"
+TOPIC_HITL_FEEDBACK_DISTILLED = "hitl.feedback.distilled"
+TOPIC_OPS_VOICE_BRIEFING_READY = "ops.voice.briefing.ready"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -57,6 +61,10 @@ ALL_TOPICS = [
     TOPIC_FINANCE_RECEIPT_FLAGGED,
     TOPIC_CRM_FOLLOWUP_DUE,
     TOPIC_COMMUTE_ALERT_READY,
+    TOPIC_MARKET_THRESHOLD_BREACHED,
+    TOPIC_FINANCE_CASHFLOW_ANOMALY,
+    TOPIC_HITL_FEEDBACK_DISTILLED,
+    TOPIC_OPS_VOICE_BRIEFING_READY,
 ]
 
 EventHandler = Callable[[str, DomainEvent], Awaitable[None]]

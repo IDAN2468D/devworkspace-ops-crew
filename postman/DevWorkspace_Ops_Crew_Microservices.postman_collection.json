@@ -41,13 +41,19 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/health",
-              "host": ["{{gateway_url}}"],
-              "path": ["health"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "health"
+              ]
             },
             "description": "מחזיר את מצב הבריאות של ה-API Gateway ושל כל 5 המיקרוסרוויסים (auth, hitl, rag, ops-agent, search)."
           }
@@ -68,13 +74,20 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{elasticsearch_url}}/_cluster/health",
-              "host": ["{{elasticsearch_url}}"],
-              "path": ["_cluster", "health"]
+              "host": [
+                "{{elasticsearch_url}}"
+              ],
+              "path": [
+                "_cluster",
+                "health"
+              ]
             },
             "description": "בדיקה ישירה מול Elasticsearch בפורט 9200."
           }
@@ -103,13 +116,23 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/auth/google/login",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "auth", "google", "login"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google",
+                "login"
+              ]
             },
             "description": "מחזיר auth_url לפתיחה בדפדפן עבור התחברות Google ושמירת טוקני MCP."
           }
@@ -121,8 +144,15 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/auth/me",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "auth", "me"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
             },
             "description": "מחזיר את פרופיל המשתמש המחובר ואת סטטוס חיבור Google MCP (דורש JWT או ops_session Cookie)."
           }
@@ -134,8 +164,15 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/auth/logout",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "auth", "logout"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
             },
             "description": "מוחק את ה-Cookie של הסשן (ops_session)."
           }
@@ -169,7 +206,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -177,8 +217,15 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/ops/run",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "ops", "run"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ops",
+                "run"
+              ]
             },
             "description": "מפעיל את צוות הסוכנים, מפרסם אירוע ops.run.completed ל-Kafka, ומחזיר בריף + רשימת פעולות HITL ממתינות."
           }
@@ -190,8 +237,16 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/mcp/google/reconnect",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "mcp", "google", "reconnect"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "google",
+                "reconnect"
+              ]
             },
             "description": "מחבר מחדש את שרתי ה-MCP של Gmail ו-Drive לאחר התחברות Google (דורש Bearer JWT)."
           }
@@ -223,7 +278,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -231,8 +289,15 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/hitl/enqueue",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "hitl", "enqueue"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "enqueue"
+              ]
             },
             "description": "מפקיד פעולה חדשה לתור ה-HITL, שומר את ה-action_id אוטומטית במשתנה הסביבה, ומפרסם hitl.action.requested ל-Kafka."
           }
@@ -262,8 +327,15 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/hitl/pending",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "hitl", "pending"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "pending"
+              ]
             },
             "description": "שולף את כל הפעולות בסטטוס pending ממסד הנתונים hitl_db."
           }
@@ -275,8 +347,15 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/hitl/{{action_id}}",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "hitl", "{{action_id}}"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "{{action_id}}"
+              ]
             },
             "description": "שולף פעולה ספציפית לפי action_id."
           }
@@ -301,7 +380,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -309,8 +391,16 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/hitl/{{action_id}}/decide",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "hitl", "{{action_id}}", "decide"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "{{action_id}}",
+                "decide"
+              ]
             },
             "description": "מאשר את הפעולה, מריץ את ה-Write Handler המתאים, ומפרסם hitl.action.decided ל-Kafka."
           }
@@ -320,7 +410,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -328,8 +421,16 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/hitl/{{action_id}}/decide",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "hitl", "{{action_id}}", "decide"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "{{action_id}}",
+                "decide"
+              ]
             },
             "description": "דוחה פעולה ממתינה ומפרסם אירוע דחייה ל-Kafka."
           }
@@ -360,7 +461,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -368,8 +472,15 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/rag/ingest",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "rag", "ingest"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rag",
+                "ingest"
+              ]
             },
             "description": "מפרק את המסמך לחלקים (Chunks), שומר ב-ChromaDB, ומפרסם rag.document.ingested ל-Kafka כך ש-search-service מאנדקס אותו מיידית ב-Elasticsearch."
           }
@@ -396,12 +507,28 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/rag/search?q=Kafka+Elasticsearch+microservices&project={{project}}&top_k=4",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "rag", "search"],
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rag",
+                "search"
+              ],
               "query": [
-                { "key": "q", "value": "Kafka Elasticsearch microservices" },
-                { "key": "project", "value": "{{project}}" },
-                { "key": "top_k", "value": "4" }
+                {
+                  "key": "q",
+                  "value": "Kafka Elasticsearch microservices"
+                },
+                {
+                  "key": "project",
+                  "value": "{{project}}"
+                },
+                {
+                  "key": "top_k",
+                  "value": "4"
+                }
               ]
             },
             "description": "חיפוש וקטורי סמנטי מול rag-service."
@@ -435,12 +562,28 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/search/specs?q=Kafka+Elasticsearch&project={{project}}&size=10",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "search", "specs"],
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search",
+                "specs"
+              ],
               "query": [
-                { "key": "q", "value": "Kafka Elasticsearch" },
-                { "key": "project", "value": "{{project}}" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "q",
+                  "value": "Kafka Elasticsearch"
+                },
+                {
+                  "key": "project",
+                  "value": "{{project}}"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             },
             "description": "חיפוש טקסט מלא (multi_match + fuzziness + highlight) באינדקס ops-specs של Elasticsearch."
@@ -468,11 +611,24 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/search/events?q=hitl&size=20",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "search", "events"],
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search",
+                "events"
+              ],
               "query": [
-                { "key": "q", "value": "hitl" },
-                { "key": "size", "value": "20" }
+                {
+                  "key": "q",
+                  "value": "hitl"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
               ]
             },
             "description": "מחפש באירועים שנצרכו מ-Kafka ואונדקסו בזמן אמת באינדקס ops-events ב-Elasticsearch."
@@ -500,8 +656,16 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/search/reports/summary",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "search", "reports", "summary"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search",
+                "reports",
+                "summary"
+              ]
             },
             "description": "מחזיר סיכום כמויות של מסמכים ואירועים לפי סוג אירוע."
           }
@@ -511,7 +675,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -519,8 +686,16 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/search/specs/index",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "search", "specs", "index"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search",
+                "specs",
+                "index"
+              ]
             },
             "description": "אינדוקס ישיר ל-Elasticsearch (בנוסף לאינדוקס האוטומטי מ-Kafka)."
           }
@@ -534,13 +709,20 @@
         {
           "name": "שליפת כרטיס סוכן A2A v1.0.1 (Agent Card)",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/.well-known/agent-card.json",
-              "host": ["{{gateway_url}}"],
-              "path": [".well-known", "agent-card.json"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                ".well-known",
+                "agent-card.json"
+              ]
             },
             "description": "חשיפת כרטיס סוכן תקני A2A v1.0.1 כולל Capabilities, Skills ו-JWS."
           }
@@ -562,7 +744,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -570,8 +755,15 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/a2a/tasks",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "a2a", "tasks"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "a2a",
+                "tasks"
+              ]
             },
             "description": "יצירת משימת A2A חדשה ושמירת task_id בסביבה."
           }
@@ -583,8 +775,16 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/a2a/tasks/{{task_id}}",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "a2a", "tasks", "{{task_id}}"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "a2a",
+                "tasks",
+                "{{task_id}}"
+              ]
             },
             "description": "בדיקת מצב משימת A2A ומיפוי אוטומטי ל-input-required בעת המתנה ל-HITL."
           }
@@ -594,7 +794,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -602,8 +805,15 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/webhooks/alertmanager",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "webhooks", "alertmanager"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "alertmanager"
+              ]
             },
             "description": "שליחת התראת Alertmanager להזנקת IncidentSREAgent."
           }
@@ -615,11 +825,24 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/ops/learnings?domain=sre&tenant_id=default",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "ops", "learnings"],
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ops",
+                "learnings"
+              ],
               "query": [
-                { "key": "domain", "value": "sre" },
-                { "key": "tenant_id", "value": "default" }
+                {
+                  "key": "domain",
+                  "value": "sre"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "default"
+                }
               ]
             },
             "description": "שליפת תובנות Learned Memory מאושרות לפי דומיין ו-tenant_id."
@@ -632,10 +855,21 @@
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/ops/graph/neighbors?entity=ops-agent-service",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "ops", "graph", "neighbors"],
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ops",
+                "graph",
+                "neighbors"
+              ],
               "query": [
-                { "key": "entity", "value": "ops-agent-service" }
+                {
+                  "key": "entity",
+                  "value": "ops-agent-service"
+                }
               ]
             },
             "description": "שליפת קשרי ישויות דו-זמניים (Service <-> Repo <-> Owner <-> SPEC <-> Incident)."
@@ -650,17 +884,35 @@
         {
           "name": "WhatsApp Webhook Verify (GET)",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{gateway_url}}/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{whatsapp_verify_token}}&hub.challenge=phase8_challenge_ok",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "webhooks", "whatsapp"],
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "whatsapp"
+              ],
               "query": [
-                { "key": "hub.mode", "value": "subscribe" },
-                { "key": "hub.verify_token", "value": "{{whatsapp_verify_token}}" },
-                { "key": "hub.challenge", "value": "phase8_challenge_ok" }
+                {
+                  "key": "hub.mode",
+                  "value": "subscribe"
+                },
+                {
+                  "key": "hub.verify_token",
+                  "value": "{{whatsapp_verify_token}}"
+                },
+                {
+                  "key": "hub.challenge",
+                  "value": "phase8_challenge_ok"
+                }
               ]
             },
             "description": "אימות Webhook של Meta WhatsApp Cloud API והחזרת hub.challenge."
@@ -669,11 +921,19 @@
         {
           "name": "WhatsApp HITL Button Approve (POST)",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-Hub-Signature-256", "value": "sha256={{whatsapp_hmac_signature}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Hub-Signature-256",
+                "value": "sha256={{whatsapp_hmac_signature}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -681,8 +941,15 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/webhooks/whatsapp",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "webhooks", "whatsapp"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "whatsapp"
+              ]
             },
             "description": "סימולציית לחיצת כפתור HITL v2 (Approve) המגיעה מ-Meta WhatsApp Cloud API Webhook עם חתימת HMAC-SHA256."
           }
@@ -692,7 +959,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -700,8 +970,16 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/mcp-server/tools/morning_brief_digest",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "mcp-server", "tools", "morning_brief_digest"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "morning_brief_digest"
+              ]
             },
             "description": "הפעלת כלי MCP Gateway להפקת תדריך בוקר משולב מזג אוויר וזמני נסיעה."
           }
@@ -711,7 +989,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -719,8 +1000,16 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/mcp-server/tools/receipt_audit_summary",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "mcp-server", "tools", "receipt_audit_summary"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "receipt_audit_summary"
+              ]
             },
             "description": "הפעלת כלי MCP Gateway לביקורת קבלות שבועית והצלבת כפילויות מול Stripe ו-Gmail."
           }
@@ -730,7 +1019,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -738,8 +1030,16 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/mcp-server/tools/lead_followup_scan",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "mcp-server", "tools", "lead_followup_scan"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "lead_followup_scan"
+              ]
             },
             "description": "הפעלת כלי MCP Gateway לסריקת לידים ועסקאות ללא מענה ב-monday.com וב-HubSpot."
           }
@@ -749,7 +1049,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -757,10 +1060,201 @@
             },
             "url": {
               "raw": "{{gateway_url}}/api/v1/mcp-server/tools/commute_weather_check",
-              "host": ["{{gateway_url}}"],
-              "path": ["api", "v1", "mcp-server", "tools", "commute_weather_check"]
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "commute_weather_check"
+              ]
             },
             "description": "הפעלת כלי MCP Gateway לבדיקת זמן יציאה ב-Google Maps ותחזית מזג אוויר לפגישה פיזית."
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Finance, Markets & Autonomous Platform (Phase 9)",
+      "description": "Phase 9: Finance & Markets Intelligence (Tiingo + Coupler.io Read-Only MCP), Self-Improving HITL Loop, Event-Driven Kafka Swarms, Voice Briefing & Mobile Ops Control.",
+      "item": [
+        {
+          "name": "MCP Get Market Snapshot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"symbols\": [\n      \"USDILS\",\n      \"NVDA\",\n      \"MSFT\",\n      \"BTCUSD\"\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/get_market_snapshot",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "get_market_snapshot"
+              ]
+            },
+            "description": "שליפת תמונת מצב שוק (מניות, קריפטו ומט\"ח) דרך Tiingo Read-Only MCP עם Redis Cache 300s."
+          }
+        },
+        {
+          "name": "MCP Get FX Rate ILS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"pair\": \"USDILS\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/get_fx_rate_ils",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "get_fx_rate_ils"
+              ]
+            },
+            "description": "שליפת שער חליפין USD/ILS או EUR/ILS דרך Tiingo MCP עם In-Memory Fallback."
+          }
+        },
+        {
+          "name": "MCP Analyze Cashflow Variance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"period\": \"2026-12\",\n    \"threshold_pct\": 15.0\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp-server/tools/analyze_cashflow_variance",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp-server",
+                "tools",
+                "analyze_cashflow_variance"
+              ]
+            },
+            "description": "ניתוח סטיית תזרים והוצאות חודשיות דרך Coupler.io MCP ו-Stripe."
+          }
+        },
+        {
+          "name": "Ops Crew — Market & Portfolio Watch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"בדוק את שער USD/ILS ומניות Watchlist דרך Tiingo MCP וזהה חריגות מעל 3%\",\n  \"tenant_id\": \"default\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/ops/run",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ops",
+                "run"
+              ]
+            },
+            "description": "הפעלת MarketAndPortfolioWatcherAgent לניטור Watchlist ושערי מט\"ח."
+          }
+        },
+        {
+          "name": "Ops Crew — Cashflow & Subscriptions Audit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"נתח הוצאות חודשיות דרך Coupler.io וזהה מנויים כפולים או סטיית תקציב מעל 15%\",\n  \"tenant_id\": \"default\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/ops/run",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ops",
+                "run"
+              ]
+            },
+            "description": "הפעלת ExpenseAndCashflowAnalystAgent לאיתור מנויים כפולים וסטיית תקציב."
+          }
+        },
+        {
+          "name": "HITL CRITICAL — Ops Service Restart Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_type\": \"ops_service_restart\",\n  \"title\": \"Restart ops-agent-service\",\n  \"payload\": {\n    \"service_name\": \"ops-agent-service\",\n    \"reason\": \"Memory pressure recovery\",\n    \"requested_by\": \"admin\",\n    \"tenant_id\": \"default\",\n    \"dry_run_preview\": \"kubectl rollout restart deployment/ops-agent-service\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/hitl/actions",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "actions"
+              ]
+            },
+            "description": "הפקדת בקשת הפעלה מחדש של שירות (CRITICAL HITL, admin-only, allow_auto_approve=false, TTL 600s)."
           }
         }
       ]

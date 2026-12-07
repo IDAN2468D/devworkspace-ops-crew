@@ -7,6 +7,11 @@ from services.mcp_server_service.tools_dev import (
     run_evals_suite,
     run_targeted_tests,
 )
+from services.mcp_server_service.tools_finance import (
+    analyze_cashflow_variance,
+    get_fx_rate_ils,
+    get_market_snapshot,
+)
 from services.mcp_server_service.tools_lifeops import (
     commute_weather_check,
     lead_followup_scan,
@@ -155,6 +160,21 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "commute_weather_check": _tool_spec(
         commute_weather_check, "Check physical meeting commute ETA and weather outlook with In-Memory fallback",
         {"destination": {"type": "string", "default": "Azrieli Tower, Tel Aviv"}, "lead_minutes": {"type": "integer", "default": 60}, "use_mock": {"type": "boolean", "default": True}},
+        [], READ_ONLY_ROLES,
+    ),
+    "get_market_snapshot": _tool_spec(
+        get_market_snapshot, "Fetch Read-Only Tiingo market snapshot for watchlist symbols with threshold alerts",
+        {"symbols": {"type": "array", "items": {"type": "string"}}, "include_news": {"type": "boolean", "default": False}, "threshold_pct": {"type": "number", "default": 3.0}, "use_mock": {"type": "boolean", "default": True}},
+        [], READ_ONLY_ROLES,
+    ),
+    "get_fx_rate_ils": _tool_spec(
+        get_fx_rate_ils, "Fetch Read-Only FX rate to ILS (USD/ILS, EUR/ILS) with converted amount",
+        {"base_currency": {"type": "string", "default": "USD"}, "amount": {"type": "number", "default": 1.0}, "use_mock": {"type": "boolean", "default": True}},
+        [], READ_ONLY_ROLES,
+    ),
+    "analyze_cashflow_variance": _tool_spec(
+        analyze_cashflow_variance, "Analyze monthly cashflow variance and flagged subscriptions via Read-Only Coupler.io",
+        {"period": {"type": "string", "default": "2026-12"}, "category": {"type": "string", "default": "all"}, "variance_threshold_pct": {"type": "number", "default": 15.0}, "use_mock": {"type": "boolean", "default": True}},
         [], READ_ONLY_ROLES,
     ),
 }

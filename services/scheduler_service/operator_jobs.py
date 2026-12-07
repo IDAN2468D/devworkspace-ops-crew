@@ -54,22 +54,22 @@ def build_operator_jobs() -> dict[str, ScheduledJobResponse]:
         PRE_MEETING_DOSSIER_JOB_ID: ScheduledJobResponse(
             job_id=PRE_MEETING_DOSSIER_JOB_ID, name="Pre-Meeting Context Dossier (30m before)",
             job_type="pre_meeting_dossier", interval_minutes=30, cron_expression="*/30 * * * *",
-            enabled=True, payload={"lead_minutes": 30, "use_mock": True},
+            enabled=True, payload={"lead_minutes": 30, "use_mock": False},
         ),
         WEEKLY_DLQ_POSTMORTEM_JOB_ID: ScheduledJobResponse(
             job_id=WEEKLY_DLQ_POSTMORTEM_JOB_ID, name="Weekly DLQ & Postmortem Distillation",
             job_type="weekly_dlq_postmortem", interval_minutes=10080, cron_expression="0 9 * * 0",
-            enabled=True, payload={"export_evals": True, "use_mock": True},
+            enabled=True, payload={"export_evals": True, "use_mock": False},
         ),
         DAILY_CVE_SWEEP_JOB_ID: ScheduledJobResponse(
             job_id=DAILY_CVE_SWEEP_JOB_ID, name="Daily CVE & Reachability Sweep",
             job_type="daily_cve_sweep", interval_minutes=1440, cron_expression="0 6 * * *",
-            enabled=True, payload={"requirements_path": "requirements.txt", "live": False},
+            enabled=True, payload={"requirements_path": "requirements.txt", "live": True},
         ),
         POST_DEPLOY_CANARY_JOB_ID: ScheduledJobResponse(
             job_id=POST_DEPLOY_CANARY_JOB_ID, name="Post-Deploy Canary Verification (10m)",
             job_type="post_deploy_canary", interval_minutes=10, cron_expression="*/10 * * * *",
-            enabled=True, payload={"service_name": "ops-agent-service", "max_error_rate": 0.05, "use_mock": True},
+            enabled=True, payload={"service_name": "ops-agent-service", "max_error_rate": 0.05, "use_mock": False},
         ),
     }
 

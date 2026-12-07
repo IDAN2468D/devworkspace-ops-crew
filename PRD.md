@@ -179,3 +179,27 @@
 | **FR-8.17** | **Untrusted Data Guardrails** | אבטחה | כל פלט מ-`WhatsApp`, `Slack`, `Firecrawl` ו-`Zapier` נעטף ב-`<untrusted_data>` דרך `guardrails.py` ומוגבל ב-`output_budget.py` (`4,000` תווים). | P0 |
 | **FR-8.18** | **Routing & RPM Control** | ביצועים | `OpsSupervisor` פועל במצב `route` כברירת מחדל ומנתב ל-1–2 סוכנים בלבד מתוך 27 הסוכנים ללא הגדלת RPM בבקשות שגרתיות. | P0 |
 | **FR-8.19** | **Tomorrow.io MCP App (Phase 8.6)** | לייף-סטייל / תקשורת | שדרוג מחבר ה-Weather MCP ל-**Tomorrow.io MCP App** (`streamable-http` חינמי ללא API Key, 9 כלי `tio_mcp_apps_*` Read-Only: תחזית, השוואה לאתמול, השוואת 2–6 ערים, `AQI`, אבקנים, מזהמים ושריפות), מיקום ברירת מחדל ראשון לציון (`31.9730, 34.7925`), חיבור חי לתדריך הבוקר (`08:00`) ול-`tools_lifeops`, פקודת `/weather [עיר]` בטלגרם עם התראות פעולה בעברית, ו-Fallback אופליין מלא ל-`stdio`/`mock` ב-CI. | P0 |
+
+---
+
+# PRD — שלב 9: Finance Intelligence & Autonomous Self-Improving Platform (`devworkspace-ops-crew`)
+
+- **ענף יעד:** `feat/phase9-finance-markets-autonomous-platform`
+- **תאריך עדכון:** `2026-12-07`
+
+## מטרת העדכון (Phase 9)
+
+הפיכת `DevWorkspace Ops Crew` למערכת הפעלה פיננסית ותפעולית אוטונומית ולומדת 24/7 — הכוללת **29 סוכנים**, **26 מחברי MCP חיצוניים Read-Only** (בתוספת `Tiingo MCP` ו-`Coupler.io MCP`), **24 כלי `MCP Gateway`**, **26 נושאי Kafka**, **Self-Improving HITL Feedback Loop**, **Event-Driven Kafka Swarms** עם Debounce של `60s`, **Voice-First Daily Briefing & Voice HITL**, **24/7 Mobile Ops Control** (`/ops status|cost|market|restart`), **67 תרחישי Evals דטרמיניסטיים** ותיקייה **14** ב-Postman.
+
+## דרישות פונקציונליות (Phase 9 — FR-9.1 עד FR-9.8)
+
+| מזהה | מודול / סוכן | דרישה פונקציונלית | רמת HITL / אבטחה | עדיפות |
+| :--- | :--- | :--- | :---: | :---: |
+| **FR-9.1** | **`Tiingo MCP` (Read-Only)** | שליפת מחירי מניות, קריפטו, שערי מט"ח (`USD/ILS`, `EUR/ILS`) וחדשות פיננסיות עם Redis Cache (`300s` TTL) ו-In-Memory Fallback מלא. | Read-Only Allowlist | P0 |
+| **FR-9.2** | **`Coupler.io MCP` (Read-Only)** | שאילתת דוחות פיננסיים מאוחדים מ-`Stripe`, חשבוניות והוצאות חודשיות לפי תקופה וקטגוריה. | Read-Only Allowlist | P0 |
+| **FR-9.3** | **`MarketAndPortfolioWatcherAgent`** | ניטור Watchlist אישי ושערי מט"ח (`USD/ILS`), זיהוי חריגות (`>=3%` או חציית סף) והפקת התראת שוק ממוקדת. | `LOW` (`market_alert_rule_update`) | P0 |
+| **FR-9.4** | **`ExpenseAndCashflowAnalystAgent`** | הצלבת הוצאות מ-`Coupler.io` + `Stripe` + קבלות `Gmail`, זיהוי מנויים כפולים וסטיית תקציב (`>15%`). | `MEDIUM` (`finance_budget_adjustment`) | P1 |
+| **FR-9.5** | **Self-Improving HITL Feedback Loop** | האזנה ל-`hitl.action.decided`; על כל `rejected`/`edited`, סימון `eval_candidate=true` ב-MongoDB 7, הרצת Counterfactual Replay והצעת `LearnedInsight` חדשה ללא כתיבה אוטומטית. | `MEDIUM` (`save_learning` HITL-Gated) | P0 |
+| **FR-9.6** | **Event-Driven Kafka Swarms** | נתב אירועים חי (`event_swarm_router.py`) המאזין ל-`webhook.gmail.received`, `webhook.github.received`, `market.threshold.breached` ו-`finance.cashflow.anomaly` עם `60s` Redis Debounce ועטיפת `<untrusted_data>`. | Read-Only + `HITL v2` | P0 |
+| **FR-9.7** | **Voice-First Daily Briefing & Voice HITL** | תדריך בוקר קולי בעברית (`07:30` Asia/Jerusalem) ותמיכה באישור/דחייה קוליים של `HITL` (חסימת ביצוע ישיר ל-`HIGH`/`CRITICAL` ללא `action_id` וביטוי אישור מפורש). | `HIGH`/`CRITICAL` Blocked without `action_id` | P1 |
+| **FR-9.8** | **24/7 Mobile Ops Control** | פקודות טלגרם `/ops status`, `/ops cost`, `/ops market` ו-`/ops restart <service>` עם אימות `admin` RBAC, Allowlist שירותים קנוניים ו-`ops_service_restart` כ-`CRITICAL` HITL (`allow_auto_approve=false`, `ttl_seconds=600`). | `admin` RBAC + `CRITICAL` HITL | P1 |

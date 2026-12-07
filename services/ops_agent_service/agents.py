@@ -8,6 +8,7 @@ from agno.team import Team
 
 from services.ops_agent_service.agents_business import build_business_agents
 from services.ops_agent_service.agents_creative_sales import build_creative_sales_agents
+from services.ops_agent_service.agents_finance_markets import build_finance_markets_agents
 from services.ops_agent_service.agents_governance import build_governance_agents
 from services.ops_agent_service.agents_lifestyle import build_lifestyle_agents
 from services.ops_agent_service.agents_personal import build_personal_agents
@@ -134,6 +135,7 @@ def build_ops_supervisor(
     mode: TeamModeOption | None = None,
     include_phase7_agents: bool | None = None,
     include_phase8_agents: bool | None = None,
+    include_phase9_agents: bool | None = None,
 ) -> Team:
     api_key = settings.google_api_key or None
     supervisor_model_id, _ = _resolve_agent_model_ids(supervisor_model_override)
@@ -247,6 +249,7 @@ def build_ops_supervisor(
     resolved_mode: TeamModeOption = mode if mode in ("coordinate", "route", "tasks") else "coordinate"
     enable_p7 = include_phase7_agents if include_phase7_agents is not None else (mode in ("route", "tasks"))
     enable_p8 = include_phase8_agents if include_phase8_agents is not None else (mode in ("route", "tasks"))
+    enable_p9 = include_phase9_agents if include_phase9_agents is not None else (mode == "tasks")
     members: list[Agent] = [gmail_agent, drive_agent, calendar_agent, github_agent, code_review_agent]
     if enable_p7:
         members.extend(
@@ -266,6 +269,8 @@ def build_ops_supervisor(
                 *build_lifestyle_agents(_worker_model(1), mcp_bundle),
             ]
         )
+    if enable_p9:
+        members.extend(build_finance_markets_agents(_worker_model(1), mcp_bundle))
 
     return Team(
         name="OpsSupervisor",

@@ -13,6 +13,7 @@ from services.notification_service.multimodal import (
     has_voice_message,
 )
 from services.notification_service.services.dispatcher import resolve_hook, settings
+from services.notification_service.services.ops_commands import handle_ops_command
 from services.notification_service.services.telegram_client import (
     _build_help_text,
     _extract_hitl_action_id_from_reply,
@@ -127,22 +128,42 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
             return await _handle_edit_command(chat_id, replied_action_id, text)
 
     if text.startswith("/"):
-        return await _dispatch_slash_command(chat_id, text, send_safe)
+        sender = message.get("from") or {}
+        user_role = str(message.get("user_role") or sender.get("role") or "viewer")
+        requested_by = str(sender.get("username") or sender.get("id") or f"telegram:{chat_id}")
+        return await _dispatch_slash_command(
+            chat_id, text, send_safe, user_role=user_role, requested_by=requested_by
+        )
 
     return await _run_telegram_ops_task(chat_id, text)
 
 
-async def _dispatch_slash_command(chat_id: str, text: str, send_safe: Any) -> dict[str, Any]:
+async def _dispatch_slash_command(
+    chat_id: str,
+    text: str,
+    send_safe: Any,
+    *,
+    user_role: str = "viewer",
+    requested_by: str = "telegram_user",
+) -> dict[str, Any]:
     cmd_token, _, rest = text.partition(" ")
     cmd = cmd_token.split("@", 1)[0].lower()
     args = rest.strip()
 
     if cmd in ("/start", "/help"):
-        await send_safe(chat_id, f"{_build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות")
+        await send_safe(
+            chat_id,
+            f"{_build_help_text()}\n"
+            "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
+            "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד",
+        )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
 
     if cmd == "/weather":
         return await handle_weather_command(chat_id, args)
+
+    if cmd == "/ops":
+        return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
 
     if cmd in ("/task", "/run"):
         if not args:

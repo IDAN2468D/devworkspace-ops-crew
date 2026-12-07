@@ -1015,7 +1015,9 @@ def test_notification_debouncer_aggregates_similar_alerts_within_60s_window():
     assert set(by_ch.keys()) == {"telegram", "slack"}
     assert "3 events in 60s" in by_ch["telegram"].payload["text"]
     assert "ci:acme/api" in by_ch["telegram"].payload["text"]
+    assert by_ch["telegram"].mode == "dry_run"
     assert "3 events in 60s" in by_ch["slack"].payload["text"]
+    assert by_ch["slack"].mode == "dry_run"
     assert debouncer.pending_count() == 0
 
 

@@ -6,6 +6,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY shared ./shared
 COPY services/__init__.py ./services/__init__.py
+COPY services/ops_agent_service/__init__.py ./services/ops_agent_service/__init__.py
+COPY services/ops_agent_service/guardrails.py ./services/ops_agent_service/guardrails.py
 COPY services/notification_service ./services/notification_service
 
 EXPOSE 8007

@@ -1,0 +1,13 @@
+$kind: http-request
+description: הפעלת MarketAndPortfolioWatcherAgent לניטור Watchlist ושערי מט"ח.
+url: "{{gateway_url}}/api/v1/ops/run"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "task": "בדוק את שער USD/ILS ומניות Watchlist דרך Tiingo MCP וזהה חריגות מעל 3%",
+      "tenant_id": "default"
+    }

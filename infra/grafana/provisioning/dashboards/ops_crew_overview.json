@@ -1,10 +1,10 @@
 {
   "uid": "ops-crew-overview",
   "title": "DevWorkspace Ops Crew — Overview",
-  "tags": ["devworkspace", "ops-crew", "llm", "observability", "mcp", "phase7", "a2a", "sre"],
+  "tags": ["devworkspace", "ops-crew", "llm", "observability", "mcp", "phase7", "phase9", "a2a", "sre", "finance", "voice"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "15s",
   "panels": [
     {
@@ -284,6 +284,62 @@
           "refId": "A",
           "expr": "sum(rate(a2a_tasks_total[5m])) by (status)",
           "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Market Alerts Triggered (Phase 9)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 46 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(market_alerts_total[1h])) by (symbol, asset_type)",
+          "legendFormat": "{{symbol}} ({{asset_type}})"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "gauge",
+      "title": "Event Swarm Debounce Rate",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 46 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(event_swarm_debounced_total[15m])) / clamp_min(sum(rate(event_swarm_debounced_total[15m])) + sum(rate(event_swarm_dispatched_total[15m])), 1)",
+          "legendFormat": "Debounce Rate"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "gauge",
+      "title": "HITL Reject-to-Learn Rate",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 46 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(hitl_feedback_distilled_total[1h])) / clamp_min(sum(rate(hitl_decisions_total{status=\"rejected\"}[1h])), 1)",
+          "legendFormat": "Reject-to-Learn Rate"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Voice Briefing Latency p95 (s)",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 46 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(rate(voice_briefing_duration_seconds_bucket[15m])) by (le))",
+          "legendFormat": "Voice Briefing p95"
         }
       ]
     }

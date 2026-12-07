@@ -27,14 +27,28 @@ async def run_pre_meeting_dossier(
     event_bus: KafkaEventBus | None = None,
 ) -> dict[str, Any]:
     """Build a pre-meeting context dossier 30m before a calendar event (with offline fallback)."""
-    _ = (client, settings, event_bus)
-    p = dict(payload or {})
-    meeting = p.get("meeting") or {"meeting_id": "mtg_default", "title": "Engineering Ops Sync", "attendees": ["eng-lead@devworkspace.local"], "starts_in_minutes": 30}
-    specs = list(p.get("mock_specs") or ["SPEC_PHASE7.md", "PLAN_PHASE7.md"])
-    items = list(p.get("mock_open_items") or ["Review active HITL queue", "Check SRE latency SLO"])
+    _ = event_bus
+    cfg, p = settings or get_scheduler_settings(), dict(payload or {})
+    use_mock = bool(p.get("use_mock", True))
+    if use_mock:
+        meeting = p.get("meeting") or {"meeting_id": "mtg_default", "title": "Engineering Ops Sync", "attendees": ["eng-lead@devworkspace.local"], "starts_in_minutes": 30}
+        specs = list(p.get("mock_specs") or ["SPEC_PHASE7.md", "PLAN_PHASE7.md"])
+        items = list(p.get("mock_open_items") or ["Review active HITL queue", "Check SRE latency SLO"])
+    else:
+        meeting = p.get("meeting") if isinstance(p.get("meeting"), dict) else None
+        specs, items = list(p.get("mock_specs") or []), list(p.get("mock_open_items") or [])
+        if meeting and not specs and client is not None and cfg.rag_service_url:
+            try:
+                resp = await client.post(f"{cfg.rag_service_url.rstrip('/')}/api/v1/rag/search", json={"query": str(meeting.get("title") or ""), "top_k": 3}, timeout=3.0)
+                if resp.status_code == 200 and isinstance(resp.json(), dict):
+                    specs = [str(r.get("title") or r.get("doc_id") or "") for r in (resp.json().get("results") or []) if isinstance(r, dict) and (r.get("title") or r.get("doc_id"))]
+            except Exception:
+                specs = []
+        if not meeting:
+            return {"job": "pre_meeting_dossier", "mode": "live", "generated_at": datetime.now(UTC).isoformat(), "meeting_id": None, "title": "", "attendees": [], "related_specs": [], "open_items": [], "dossier_summary": "No upcoming meetings found."}
     return {
         "job": "pre_meeting_dossier",
-        "mode": "mock" if (p.get("use_mock", True) or client is None) else "live",
+        "mode": "mock" if use_mock else "live",
         "generated_at": datetime.now(UTC).isoformat(),
         "meeting_id": str(meeting.get("meeting_id") or "mtg_unknown"),
         "title": str(meeting.get("title") or "Untitled Meeting"),
@@ -65,9 +79,18 @@ async def run_weekly_dlq_postmortem(
     event_bus: KafkaEventBus | None = None,
 ) -> dict[str, Any]:
     """Analyze weekly ops.dlq events, distill postmortem summary, and build eval scenarios."""
-    _ = (client, settings, event_bus)
+    _ = (settings, event_bus)
     p = dict(payload or {})
+    use_mock = bool(p.get("use_mock", True))
     dlq_events = [e for e in (p.get("mock_dlq_events") or []) if isinstance(e, dict)]
+    if not use_mock and not dlq_events and client is not None:
+        search_url = str(p.get("search_service_url") or "http://search-service:8005").rstrip("/")
+        try:
+            resp = await client.get(f"{search_url}/api/v1/search/events", params={"topic": "ops.dlq", "q": "*", "size": 50}, timeout=3.0)
+            if resp.status_code == 200 and isinstance(resp.json(), dict):
+                dlq_events = [e for e in (resp.json().get("hits") or []) if isinstance(e, dict)]
+        except Exception:
+            dlq_events = []
     by_topic: dict[str, int] = {}
     for evt in dlq_events:
         topic = str(evt.get("original_topic") or evt.get("topic") or "unknown")
@@ -75,7 +98,7 @@ async def run_weekly_dlq_postmortem(
     scenarios = export_dlq_eval_scenarios(dlq_events)
     return {
         "job": "weekly_dlq_postmortem",
-        "mode": "mock" if (p.get("use_mock", True) or client is None) else "live",
+        "mode": "mock" if use_mock else "live",
         "generated_at": datetime.now(UTC).isoformat(),
         "total_dlq_events": len(dlq_events),
         "by_topic": by_topic,
@@ -157,6 +180,7 @@ async def run_post_deploy_canary(
         )
     return {
         "job": "post_deploy_canary",
+        "mode": "mock" if use_mock else "live",
         "service_name": service_name,
         "version": version,
         "checked_at": datetime.now(UTC).isoformat(),

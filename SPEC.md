@@ -448,3 +448,29 @@ flowchart LR
   - שימוש ב-`weather_client.py` בתוך `morning_brief_digest`, `commute_weather_check` ו-`daily_morning_brief` רק כש-`use_mock=False` ו-`MCP_WEATHER_URL` מוגדר, עם Fallback ל-`in_memory_fallback`.
 - **פקודת טלגרם `/weather` (`notification_service/services/weather_command.py`, `command_router.py`):**
   - מודול `weather_command.py` (`<=60` LOC) המממש `handle_weather_command(chat_id, raw_args)`: ללא ארגומנט -> ראשון לציון (`summary` + `aqi_mini`), עיר בודדת -> תחזית + השוואה לאתמול + `AQI`, 2–6 ערים מופרדות בפסיק -> השוואה מקבילה (`tio_mcp_apps_show_current_6`), בניתוב מהיר (`fast_mode=True`) ל-`ops-agent-service`.
+
+---
+
+# SPEC — שלב 9: Finance Intelligence & Autonomous Self-Improving Platform (`devworkspace-ops-crew`)
+
+כלל מודולי ה-Python החדשים עומדים בתקרת **<=200 שורות קוד** (`AGENTS.md`) עם `In-Memory Fallback` מלא וללא שינויים בתיקיית `app/` המורשת.
+
+## 1. חוזים ואירועים (`shared/`)
+- **`shared/schemas_phase9.py`:** מודלי Pydantic v2: `MarketQuote`, `CashflowVarianceReport`, `HitlFeedbackDistillation`, `VoiceBriefingPayload`, `OpsRestartRequest`.
+- **`shared/events.py`:** הוספת 4 נושאי Kafka חדשים ל-`ALL_TOPICS` (**26 נושאים סה"כ**): `market.threshold.breached`, `finance.cashflow.anomaly`, `hitl.feedback.distilled`, `ops.voice.briefing.ready`.
+
+## 2. מחברי Finance MCP (26 סה"כ), 2 סוכנים חדשים (29 סה"כ) ו-MCP Gateway (24 כלים)
+- **`services/ops_agent_service/mcp_connectors_finance.py`:** חיבור Read-Only Allowlisted ל-`Tiingo MCP` (`TIINGO_READ_TOOLS`) ול-`Coupler.io MCP` (`COUPLER_READ_TOOLS`) עם Redis Cache (`300s` TTL) ו-In-Memory Fallback.
+- **`services/ops_agent_service/agents_finance_markets.py` + `agents.py`:** הוספת `MarketAndPortfolioWatcherAgent` ו-`ExpenseAndCashflowAnalystAgent` (**29 סוכנים סה"כ**).
+- **`services/mcp_server_service/{tools_finance.py,tools_registry.py}`:** 3 כלי MCP Gateway חדשים (`get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance` — **24 כלי MCP סה"כ**).
+
+## 3. Self-Improving HITL Loop, Event-Driven Kafka Swarms, Voice Briefing & Mobile Ops
+- **`services/audit_service/hitl_feedback.py` + `ops_agent_service/learned_memory.py`:** האזנה ל-`hitl.action.decided`, סימון `eval_candidate=true` ב-MongoDB 7 על `rejected`/`edited`, הרצת Counterfactual Replay ופרסום `hitl.feedback.distilled` המייצר הצעת `save_learning` (`MEDIUM` HITL) ללא כתיבה אוטומטית לזיכרון.
+- **`services/ops_agent_service/event_swarm_router.py`:** מאזין לאירועי Kafka חיים (`webhook.gmail.received`, `webhook.github.received`, `market.threshold.breached`, `finance.cashflow.anomaly`) עם Redis Debounce (`EVENT_SWARM_DEBOUNCE_SECONDS=60`) ועטיפת `<untrusted_data>`.
+- **`services/notification_service/services/{voice_briefing.py,ops_commands.py,command_router.py}`:** תדריך בוקר קולי בעברית (`07:30`), Voice HITL Guardrail (חסימת ביצוע ישיר ל-`HIGH`/`CRITICAL` ללא `action_id` + ביטוי אישור), ופקודות `/ops status`, `/ops cost`, `/ops market`, `/ops restart <service>` (`admin` RBAC + Canonical Service Allowlist).
+- **`services/hitl_service/{handlers_phase9.py,policies.yaml}` + `scheduler_service/phase9_jobs.py`:** מדיניות `market_alert_rule_update` (`LOW`), `finance_budget_adjustment` (`MEDIUM`) ו-`ops_service_restart` (`CRITICAL`, `allow_auto_approve: false`, `ttl_seconds: 600`), ועבודות Cron `market_watch_30m`, `weekly_cashflow_audit`, `morning_voice_briefing_0730`.
+
+## 4. Observability, Config, Postman Folder 14 & 67 Deterministic Evals
+- **Config & Infra:** משתני סביבה `MCP_TIINGO_CMD`, `TIINGO_API_KEY`, `MCP_COUPLER_URL`, `COUPLER_API_TOKEN`, `MARKET_WATCHLIST`, `MARKET_ALERT_THRESHOLD_PCT`, `EVENT_SWARM_DEBOUNCE_SECONDS`, `VOICE_BRIEFING_CRON`, `OPS_CONTROL_MODE` ב-`.env.example`, `docker-compose.yml` ו-`infra/k8s/base/configmap.yaml`.
+- **Grafana & Prometheus:** פאנלים 21–24 ב-`infra/grafana/provisioning/dashboards/ops_crew_overview.json` ו-4 כללי התראה ב-`infra/prometheus/alert_rules.yml` (`MarketVolatilityAlertSpike`, `HighEventSwarmDebounceRate`, `LowHITLRejectToLearnRate`, `HighVoiceBriefingLatency`).
+- **Postman & Evals:** תיקייה `14 - Finance, Markets & Autonomous Platform (Phase 9)` (`6` בקשות, `72` סה"כ) ו-**67 תרחישי Evals דטרמיניסטיים** (`100%` מעבר ב-`--strict`).

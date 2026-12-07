@@ -44,9 +44,37 @@ _PHASE7_READ_ONLY_MCP_TOOLS = frozenset({
     "check_ingress_reachability",
     "verify_spec_drift",
 })
+_PHASE9_READ_ONLY_MCP_TOOLS = frozenset({
+    "get_market_snapshot",
+    "get_fx_rate_ils",
+    "analyze_cashflow_variance",
+})
+_ADMIN_ONLY_TOOLS = frozenset({
+    "ops_service_restart",
+})
 _VIEWER_ALLOWED_MCP_TOOLS = (
-    frozenset({"search_workspace_hybrid", "db_readonly_query"}) | _PHASE7_READ_ONLY_MCP_TOOLS
+    frozenset({"search_workspace_hybrid", "db_readonly_query"})
+    | _PHASE7_READ_ONLY_MCP_TOOLS
+    | _PHASE9_READ_ONLY_MCP_TOOLS
 )
+PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
+    "MarketAndPortfolioWatcherAgent": frozenset({
+        "get_market_snapshot",
+        "get_fx_rate_ils",
+        "get_stock_price",
+        "get_fx_rate",
+        "get_crypto_price",
+        "get_financial_news",
+        "market_alert_rule_update",
+    }),
+    "ExpenseAndCashflowAnalystAgent": frozenset({
+        "analyze_cashflow_variance",
+        "list_datasets",
+        "query_financial_report",
+        "get_expense_summary",
+        "finance_budget_adjustment",
+    }),
+}
 _VIEWER_ALLOWED_OPS_TOOLS = frozenset({
     "fetch_unread_emails_mock",
     "list_drive_inbox_mock",
@@ -77,13 +105,16 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "finops_router_policy_update",
     "docs_drift_pr",
     "release_publish_tag",
+    "market_alert_rule_update",
+    "finance_budget_adjustment",
+    "ops_service_restart",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",
     "workspace://hitl/",
     "workspace://metrics/",
 )
-_ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/admin", "/api/v1/tenants")
+_ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/admin", "/api/v1/tenants", "/api/v1/ops/restart")
 
 
 def parse_trigger_source(value: str | TriggerSource | None, default: TriggerSource = TriggerSource.USER) -> TriggerSource:
@@ -147,9 +178,26 @@ def check_permission(role: Role | str, method: str, path: str) -> bool:
 def check_mcp_tool_permission(role: Role | str, tool_name: str) -> bool:
     """Check whether a role may invoke a specific Custom MCP Server tool."""
     resolved = parse_role(role, default=Role.VIEWER)
+    clean_tool = (tool_name or "").strip()
+    if clean_tool in _ADMIN_ONLY_TOOLS:
+        return resolved is Role.ADMIN
     if resolved in (Role.ADMIN, Role.DEVELOPER):
         return True
-    return tool_name in _VIEWER_ALLOWED_MCP_TOOLS
+    return clean_tool in _VIEWER_ALLOWED_MCP_TOOLS
+
+
+def check_ops_restart_permission(role: Role | str) -> bool:
+    """Strictly enforce admin-only RBAC for ops_service_restart (viewer/developer denied)."""
+    return parse_role(role, default=Role.VIEWER) is Role.ADMIN
+
+
+def check_agent_tool_permission(agent_name: str, tool_name: str) -> bool:
+    """Verify whether a Phase 9 specialist agent is authorized to invoke a given tool."""
+    clean_tool = (tool_name or "").strip()
+    allowed = PHASE9_AGENT_PERMISSIONS.get(agent_name)
+    if allowed is None:
+        return clean_tool not in _ADMIN_ONLY_TOOLS
+    return clean_tool in allowed
 
 
 def check_tool_rbac(
@@ -163,6 +211,9 @@ def check_tool_rbac(
     resolved_role = parse_role(role, default=Role.VIEWER)
     resolved_trigger = parse_trigger_source(trigger_source, default=TriggerSource.USER)
     clean_tool = (tool_name or "").strip()
+
+    if clean_tool in _ADMIN_ONLY_TOOLS and resolved_role is not Role.ADMIN:
+        return False, f"admin_required:{resolved_role.value}:{clean_tool}"
 
     if resolved_role is Role.VIEWER and clean_tool not in (
         _VIEWER_ALLOWED_MCP_TOOLS | _VIEWER_ALLOWED_OPS_TOOLS

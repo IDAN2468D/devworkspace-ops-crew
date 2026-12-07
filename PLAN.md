@@ -202,3 +202,32 @@ cmd /c docker compose config -q
 - [x] יצירת `services/mcp_server_service/weather_client.py` (`<=80` LOC) וחיבורו ב-`tools_lifeops.py` וב-`scheduler_service/lifeops_jobs.py` (כש-`use_mock=False`) עם Fallback שקט ל-Mock.
 - [x] יצירת `services/notification_service/services/weather_command.py` (`<=60` LOC) וחיבור ניתוב `/weather` ועזרה ב-`command_router.py`.
 - [x] עדכון `tests/test_phase8_personal_lifeops.py`, יצירת `tests/test_tomorrow_io_weather.py`, עדכון `STATE.md` והרצת חבילת האימות המחייבת (`AGENTS.md`).
+
+---
+
+# PLAN — תוכנית ביצוע שלב 9: Finance Intelligence & Autonomous Platform
+
+ענף עבודה: `feat/phase9-finance-markets-autonomous-platform` (מדיניות Spec-First, תקרת `<=200` שורות לכל מודול Python חדש, אפס שינויים ב-`app/`, ו-`In-Memory Fallback` מלא).
+
+## שלב 9.1: תשתית סכמות, נושאי Kafka (26) ומחברי Finance MCP (26)
+- [x] יצירת `shared/schemas_phase9.py` ועדכון `shared/events.py` עם 4 נושאי Kafka חדשים (`ALL_TOPICS` = `26`).
+- [x] יצירת `services/ops_agent_service/mcp_connectors_finance.py` (`Tiingo MCP` + `Coupler.io MCP` Read-Only עם Redis Cache `300s`) וחיבור ל-`mcp_connectors.py`.
+- [x] יצירת `services/mcp_server_service/tools_finance.py` (`get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance`) ורישום ב-`tools_registry.py` (`24` כלי MCP סה"כ) + `tests/test_phase9_finance_mcp.py`.
+
+## שלב 9.2: סוכני שוק ותזרים (29 סה"כ) + עבודות Cron פיננסיות
+- [x] יצירת `services/ops_agent_service/agents_finance_markets.py` (`MarketAndPortfolioWatcherAgent`, `ExpenseAndCashflowAnalystAgent`) ורישום ב-`agents.py` וב-`shared/rbac.py`.
+- [x] יצירת `services/scheduler_service/phase9_jobs.py` (`market_watch_30m`, `weekly_cashflow_audit`, `morning_voice_briefing_0730`), עדכון `services/hitl_service/policies.yaml` ויצירת `handlers_phase9.py` + `tests/test_phase9_finance_agents.py`.
+
+## שלב 9.3: Self-Improving HITL Loop ו-Event-Driven Kafka Swarms
+- [x] יצירת `services/audit_service/hitl_feedback.py` וחיבור `learned_memory.py` להצעת `save_learning` (`MEDIUM` HITL, ללא כתיבה אוטומטית).
+- [x] יצירת `services/ops_agent_service/event_swarm_router.py` עם Debounce של `60s` ועטיפת `<untrusted_data>` + `tests/test_phase9_self_improving_and_swarms.py`.
+
+## שלב 9.4: Voice-First Daily Briefing ו-24/7 Mobile Ops Control
+- [x] יצירת `services/notification_service/services/voice_briefing.py` (תדריך בוקר קולי + Voice HITL Guardrail ל-`HIGH`/`CRITICAL`).
+- [x] יצירת `services/notification_service/services/ops_commands.py` (`/ops status|cost|market|restart`) וחיבור ב-`command_router.py` עם `admin` RBAC, Allowlist שירותים ו-`CRITICAL` HITL + `tests/test_phase9_voice_and_mobile_ops.py`.
+
+## שלב 9.5: Observability, Config, Postman Folder 14, 67 Evals ואימות סופי
+- [x] עדכון `.env.example`, `docker-compose.yml` ו-`infra/k8s/base/configmap.yaml` עם 9 משתני הסביבה של שלב 9.
+- [x] הוספת פאנלים 21–24 ב-`ops_crew_overview.json` ו-4 כללי התראה ב-`alert_rules.yml`.
+- [x] הוספת תיקייה `14 - Finance, Markets & Autonomous Platform (Phase 9)` ל-Postman (`72` בקשות סה"כ).
+- [x] הרחבת `evals/datasets/` ב-10 תרחישים דטרמיניסטיים חדשים (**67/67** ב-`--strict`) ועדכון `STATE.md`, `PRD.md`, `SPEC.md`, `PLAN.md` ו-`README.md`.
