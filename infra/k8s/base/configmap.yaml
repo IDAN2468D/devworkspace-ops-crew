@@ -56,7 +56,7 @@ data:
   MCP_YOUTUBE_CMD: ""
   MCP_CANVA_URL: ""
   MCP_CANVA_CMD: ""
-  MCP_AIRBNB_CMD: ""
+  MCP_AIRBNB_CMD: "npx -y @openbnb/mcp-server-airbnb --ignore-robots-txt"
   MCP_WEATHER_URL: "https://api.tomorrow.io/v4/weather-intelligence/mcp"
   MCP_WEATHER_CMD: ""
   DEFAULT_WEATHER_CITY: "Rishon LeZion"

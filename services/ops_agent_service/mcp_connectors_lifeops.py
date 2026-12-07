@@ -17,9 +17,18 @@ logger = logging.getLogger(__name__)
 
 # Strict Read-Only allowlists (agents CANNOT bypass HITL via MCP write tools)
 NOTION_READ_TOOLS = ["search", "fetch_page", "query_database"]
+NOTION_STDIO_READ_TOOLS = [
+    "API-post-search", "API-retrieve-a-page", "API-retrieve-page-markdown",
+    "API-get-block-children", "API-query-data-source", "API-retrieve-a-database",
+]
 MONDAY_READ_TOOLS = ["get_boards", "get_board_items", "get_item_updates"]
 TODOIST_READ_TOOLS = ["find-tasks-by-date", "find-tasks", "find-projects", "get-overview", "user-info"]
+TODOIST_STDIO_READ_TOOLS = ["todoist_get_tasks"]
 SLACK_READ_TOOLS = ["search_messages", "list_channels", "read_thread", "read_canvas"]
+SLACK_STDIO_READ_TOOLS = [
+    "slack_list_channels", "slack_get_channel_history", "slack_get_thread_replies",
+    "slack_get_users", "slack_get_user_profile",
+]
 WHATSAPP_READ_TOOLS = ["search_messages", "list_chats", "get_messages", "search_contacts"]
 STRIPE_READ_TOOLS = ["stripe_api_read"]
 FIRECRAWL_READ_TOOLS = ["firecrawl_search", "firecrawl_scrape", "firecrawl_map"]
@@ -63,6 +72,9 @@ class LifeOpsMCPBundle:
             ("notion", settings.mcp_notion_url, NOTION_READ_TOOLS),
             ("todoist", settings.mcp_todoist_url, TODOIST_READ_TOOLS),
             ("slack", settings.mcp_slack_url, SLACK_READ_TOOLS),
+            ("monday", os.getenv("MCP_MONDAY_URL", ""), MONDAY_READ_TOOLS),
+            ("stripe", os.getenv("MCP_STRIPE_URL", ""), STRIPE_READ_TOOLS),
+            ("homeassistant", os.getenv("MCP_HOMEASSISTANT_URL", ""), HOMEASSISTANT_READ_TOOLS),
         )
         for attr, url, allowlist in http_specs:
             if not url:
@@ -92,20 +104,22 @@ class LifeOpsMCPBundle:
             "npx -y @modelcontextprotocol/server-slack" if settings.slack_bot_token else ""
         )
         todoist_cmd = settings.mcp_todoist_cmd or (
-            "npx -y @todoist/mcp" if settings.todoist_api_token else ""
+            "npx -y @abhiz123/todoist-mcp-server" if settings.todoist_api_token else ""
         )
         stdio_specs = (
-            ("notion", notion_cmd if self.notion is None else "", NOTION_READ_TOOLS),
-            ("slack", slack_cmd if self.slack is None else "", SLACK_READ_TOOLS),
-            ("todoist", todoist_cmd if self.todoist is None else "", TODOIST_READ_TOOLS),
+            ("notion", notion_cmd if self.notion is None else "", NOTION_STDIO_READ_TOOLS),
+            ("slack", slack_cmd if self.slack is None else "", SLACK_STDIO_READ_TOOLS),
+            ("todoist", todoist_cmd if self.todoist is None else "", TODOIST_STDIO_READ_TOOLS),
             ("youtube", settings.mcp_youtube_cmd, YOUTUBE_READ_TOOLS),
+            ("firecrawl", os.getenv("MCP_FIRECRAWL_CMD", ""), FIRECRAWL_READ_TOOLS),
+            ("whatsapp", os.getenv("MCP_WHATSAPP_CMD", ""), WHATSAPP_READ_TOOLS),
         )
         for attr, cmd, allowlist in stdio_specs:
             if not cmd:
                 continue
             try:
                 client = await stack.enter_async_context(
-                    MCPTools(command=cmd, env=env, include_tools=allowlist)
+                    MCPTools(command=cmd, env=env, include_tools=allowlist, timeout_seconds=30)
                 )
                 setattr(self, attr, client)
             except Exception as exc:

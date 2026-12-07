@@ -4,6 +4,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl gnupg ca-certificates build-essential \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
+    && npm install -g \
+       @openbnb/mcp-server-airbnb \
+       @notionhq/notion-mcp-server \
+       @modelcontextprotocol/server-slack \
+       @abhiz123/todoist-mcp-server \
+       @modelcontextprotocol/server-postgres \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
