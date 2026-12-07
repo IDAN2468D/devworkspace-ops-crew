@@ -17,12 +17,12 @@
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-devworkspace--ops--crew-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
-[![Tests](https://img.shields.io/badge/Pytest-250%2B%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Pytest-288%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Evals Gate](https://img.shields.io/badge/Agents%20Evals-67%2F67%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Runtime & K8s Audit](https://img.shields.io/badge/Runtime%20%26%20K8s%20Audit-22%2F22%20Passing-10B981?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 
-[יכולות מרכזיות](#-יכולות-מרכזיות) • [שלב 8 — Life-Ops & WhatsApp](#-שלב-8--personal-business--lifestyle-ops--whatsapp-cloud-api) • [שלב 7 — סוכנים אוטונומיים](#-שלב-7--פלטפורמת-autonomous-engineering--ops) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-הסוכנים-opssupervisor--27-סוכנים) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [מדריך API](#-נקודות-קצה-מרכזיות-api-gateway--8000) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [Kubernetes](#-פריסה-והרצה-על-kubernetes-kustomize) • [חיבור Telegram](#-חיבור-בוט-telegram-אישי-הרצת-משימות-חיה--תזמון--auto-execute-מ-localhost)
+[יכולות מרכזיות](#-יכולות-מרכזיות) • [שלב 9 — Finance & Autonomous](#-שלב-9--finance-intelligence--autonomous-self-improving-platform) • [שלב 8 — Life-Ops & Weather](#-שלב-8--personal-business--lifestyle-ops) • [שלב 7 — סוכנים אוטונומיים](#-שלב-7--פלטפורמת-autonomous-engineering--ops) • [ארכיטקטורה](#-ארכיטקטורת-המערכת) • [קטלוג שירותים](#-קטלוג-מיקרוסרוויסים-ותשתיות) • [צוות הסוכנים](#-צוות-הסוכנים-opssupervisor--29-סוכנים) • [אירועי Kafka](#-ארכיטקטורת-אירועים-kafka--dlq) • [הפעלה מהירה](#-הרצה-מהירה-עם-docker-compose) • [Kubernetes](#-פריסה-והרצה-על-kubernetes-kustomize) • [בדיקות ו-Evals](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 
 </div>
 
@@ -53,12 +53,30 @@
 
 ## 💹 שלב 9 — Finance Intelligence & Autonomous Self-Improving Platform
 
-שלב 9 מחבר את `DevWorkspace Ops Crew` לנתוני שוק ותזרים פיננסי והופך אותו לפלטפורמה לומדת ואוטונומית 24/7:
-- **Finance & Markets Intelligence (`Tiingo MCP` + `Coupler.io MCP`, `26` מחברי MCP Read-Only):** ניטור Watchlist ושערי מט"ח (`USD/ILS`) עם Redis Cache (`300s`), איתור חריגות שוק (`>=3%`) וסטיית תקציב/מנויים כפולים (`>15%`) באמצעות `MarketAndPortfolioWatcherAgent` ו-`ExpenseAndCashflowAnalystAgent` (**29 סוכנים סה"כ**) ו-3 כלי Gateway חדשים (**24 כלים סה"כ**).
-- **Self-Improving HITL Feedback Loop (`audit_service/hitl_feedback.py`):** כל `Reject` או `Reply-to-Edit` מסומן כ-`eval_candidate=true` ב-MongoDB 7, עובר Counterfactual Replay ומפרסם `hitl.feedback.distilled` להצעת `save_learning` (`MEDIUM` HITL — ללא כתיבה אוטומטית ל-`learned_memory.py`).
-- **Event-Driven Kafka Swarms (`event_swarm_router.py`, `26` נושאי Kafka):** הפעלת סוכנים בזמן אמת מאירועי Gmail, GitHub, שוק ותזרים עם Debounce של `60s` ועטיפת `<untrusted_data>`.
-- **Voice-First Daily Briefing & Mobile `/ops` Control:** תדריך בוקר קולי בעברית (`07:30`), אישור/דחייה קוליים של `HITL` (חסימת ביצוע ישיר ל-`HIGH`/`CRITICAL` ללא `action_id` + ביטוי אישור), ופקודות `/ops status`, `/ops cost`, `/ops market`, `/ops restart <service>` (`admin` RBAC + Allowlist שירותים קנוניים + `ops_service_restart` כ-`CRITICAL` HITL עם `ttl_seconds=600`).
-- **Observability, Evals & Postman:** פאנלים 21–24 ב-`ops_crew_overview.json`, 4 כללי התראה ב-`alert_rules.yml`, **67/67** תרחישי Evals דטרמיניסטיים (`--strict`) ותיקייה `14 - Finance, Markets & Autonomous Platform (Phase 9)` ב-Postman.
+שלב 9 הופך את `DevWorkspace Ops Crew` לפלטפורמה פיננסית ותפעולית אוטונומית ולומדת 24/7 (`29` סוכנים, `26` מחברי MCP Read-Only, `24` כלי MCP Gateway, `26` נושאי Kafka, `67/67` Evals ו-`288` טסטים עוברים):
+
+### 📊 רכיבי ויכולות שלב 9
+
+| תחום | מודול / שירות | יכולת עיקרית ומנגנוני הגנה |
+| :--- | :--- | :--- |
+| **Tiingo & Coupler.io MCP (Read-Only)** | `ops_agent_service/mcp_connectors_finance.py`, `mcp_server_service/tools_finance.py` | 2 מחברי MCP פיננסיים חדשים (`26` סה"כ) עם `Read-Only Allowlist` קשיח, Redis Cache (`300s` TTL), `In-Memory Fallback` ו-3 כלי Gateway (`get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance` — `24` סה"כ). |
+| **2 סוכני Finance & Markets** | `ops_agent_service/agents_finance_markets.py`, `scheduler_service/phase9_jobs.py` | `MarketAndPortfolioWatcherAgent` (ניטור Watchlist ושערי `USD/ILS`, התראה ב-`>=3%`) ו-`ExpenseAndCashflowAnalystAgent` (הצלבת `Coupler.io` + `Stripe` + `Gmail`, איתור מנויים כפולים וסטיית תקציב `>15%`) + עבודות Cron `market_watch_30m` ו-`weekly_cashflow_audit`. |
+| **Self-Improving HITL Loop** | `audit_service/hitl_feedback.py`, `ops_agent_service/learned_memory.py` | האזנה ל-`hitl.action.decided`; על כל `rejected` או `edited=true` סימון `eval_candidate=true` ב-MongoDB 7, הרצת Counterfactual Replay ופרסום `hitl.feedback.distilled` להצעת `save_learning` (`MEDIUM` HITL) — **ללא כתיבה אוטומטית לזיכרון**. |
+| **Event-Driven Kafka Swarms** | `ops_agent_service/event_swarm_router.py` | נתב אירועים חי המאזין ל-`webhook.gmail.received`, `webhook.github.received`, `market.threshold.breached` ו-`finance.cashflow.anomaly` עם `60s` Redis Debounce, שרשור `X-Tenant-ID` ועטיפת `<untrusted_data>`. |
+| **Voice-First Daily Briefing & Voice HITL** | `notification_service/services/voice_briefing.py`, `scheduler_service/phase9_jobs.py` | תדריך בוקר קולי בעברית (`07:30`, `morning_voice_briefing_0730`) המשלב מזג אוויר (ראשון לציון), יומן, PRs, שער `USD/ILS` ו-HITL פתוחים; אישור/דחייה קוליים מותרים ישירות רק ל-`LOW`/`MEDIUM` וחוסמים `HIGH`/`CRITICAL` ללא `action_id` + ביטוי אישור מפורש. |
+| **24/7 Mobile `/ops` Control** | `notification_service/services/ops_commands.py`, `hitl_service/handlers_phase9.py` | פקודות טלגרם `/ops status`, `/ops cost`, `/ops market` ו-`/ops restart <service>` — `restart` מוגבל ל-`admin` RBAC, מאומת מול Allowlist של 10 השירותים הקנוניים, ומופקד כ-`CRITICAL` HITL (`allow_auto_approve=false`, `ttl_seconds=600`). |
+
+### 🔧 משתני סביבה של שלב 9 (`.env.example` / `docker-compose.yml` / `infra/k8s/base/configmap.yaml`)
+
+| משתנה | ברירת מחדל | תיאור |
+| :--- | :--- | :--- |
+| `MCP_TIINGO_CMD` / `TIINGO_API_KEY` | ריק (`In-Memory Fallback`) | פקודת הרצה ומפתח API עבור `Tiingo MCP` (Read-Only) |
+| `MCP_COUPLER_URL` / `COUPLER_API_TOKEN` | ריק (`In-Memory Fallback`) | כתובת וטוקן עבור `Coupler.io MCP` (Read-Only) |
+| `MARKET_WATCHLIST` | `USDILS,NVDA,MSFT,BTCUSD` | רשימת נכסים ושערי מט"ח לניטור שוטף |
+| `MARKET_ALERT_THRESHOLD_PCT` | `3.0` | סף שינוי יומי באחוזים להפקת `market.threshold.breached` |
+| `EVENT_SWARM_DEBOUNCE_SECONDS` | `60` | חלון Debounce בשניות למניעת סערת ריצות LLM באירועי Kafka |
+| `VOICE_BRIEFING_CRON` | `30 7 * * 0-5` | תזמון תדריך בוקר קולי בעברית (`Asia/Jerusalem`) |
+| `OPS_CONTROL_MODE` | `mock` (`mock` \| `docker` \| `k8s`) | מצב ביצוע עבור `ops_service_restart` ב-`hitl-service` |
 
 ---
 
@@ -163,20 +181,20 @@ flowchart TB
 
     subgraph Services["9 Backend Microservices (10 Total with Gateway)"]
         AUTH["auth-service :8001<br/>Google OAuth 2.0 • JWT • Token Refresh"]
-        HITL["hitl-service :8002<br/>HITL v2 Policy Engine (+6 Phase 7 Policies) • Write Handlers"]
+        HITL["hitl-service :8002<br/>HITL v2 Policy Engine (incl. CRITICAL ops_service_restart) • Write Handlers"]
         RAG["rag-service :8003<br/>Semantic SPEC Indexing • Learned Memory (ChromaDB)"]
-        OPS["ops-agent-service :8004<br/>12 Agno 2.5+ Agents (route/tasks) • DBOS • Budget • Graph"]
+        OPS["ops-agent-service :8004<br/>29 Agno 2.5+ Agents • 26 MCPs • Event Swarms (60s Debounce) • DBOS • Graph"]
         SEARCH["search-service :8015 -> :8005<br/>Hybrid RRF • Full-Text • Audit Reports"]
-        SCHED["scheduler-service :8006<br/>Persistent Cron • 5 Proactive Operator Workflows"]
-        NOTIF["notification-service :8007<br/>Telegram Task/Voice/Schedule Bot • Slack"]
-        MCPSRV["mcp-server-service :8008<br/>Unified MCP Gateway (JSON-RPC 2.0 • Prompts • Dynamic Resources • 17 Tools)"]
-        AUDIT["audit-service :8009<br/>Immutable Audit • FinOps Aggregations • Time-Travel Replay"]
+        SCHED["scheduler-service :8006<br/>Persistent Cron • Proactive Operator, Life-Ops & Phase 9 Jobs"]
+        NOTIF["notification-service :8007<br/>Telegram Voice Briefing, Voice HITL, /ops & /weather • WhatsApp • Slack"]
+        MCPSRV["mcp-server-service :8008<br/>Unified MCP Gateway (JSON-RPC 2.0 • Prompts • Dynamic Resources • 24 Tools)"]
+        AUDIT["audit-service :8009<br/>Immutable Audit • Self-Improving HITL Loop • Time-Travel Replay"]
     end
 
     subgraph Data["Data, Messaging & Observability"]
         PG[("PostgreSQL 16 :5432<br/>auth_db • hitl_db • scheduler_db • dbos")]
         MONGO[("MongoDB 7 :27017<br/>domain_events • agent_runs")]
-        KAFKA{{"Apache Kafka KRaft :9092/:29092<br/>ALL_TOPICS (+5 Phase 7) + ops.dlq • Kafka UI :8080"}}
+        KAFKA{{"Apache Kafka KRaft :9092/:29092<br/>26 Topics (ALL_TOPICS) + ops.dlq • Kafka UI :8080"}}
         CHROMA[("ChromaDB<br/>SPEC RAG + learned_ops_memory")]
         ES[("Elasticsearch 8.15 :9200<br/>ops-specs • ops-events")]
         REDIS[("Redis 7 :6379<br/>Rate Limit • Semantic Cache • Session Memory")]
@@ -248,14 +266,14 @@ flowchart TB
 | :--- | :--- | :--- | :--- |
 | **`api-gateway`** | `8000 → 8000` | נקודת כניסה אחידה, אימות `JWT` + `HttpOnly Cookie`, אכיפת `RBAC`, `Sliding Window Rate Limiting`, `X-Correlation-ID`, שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` SSE), קליטת Webhooks (`GitHub`/`Gmail`/`Alertmanager`) וניתוב לשירותים | `Redis` (עם `in-memory fallback`) + `Kafka` |
 | **`auth-service`** | `8001 → 8001` | `Google OAuth 2.0` (`Gmail`, `Drive`, `Calendar`), הנפקת `JWT` (כולל `role` ו-`tenant_id`), רענון טוקנים (`/google/refresh`) ושמירת טוקני `MCP` מבודדים לכל משתמש | `PostgreSQL` (`auth_db`) + `Kafka` |
-| **`hitl-service`** | `8002 → 8002` | תור אישורים אנושי (`HITL v2`: Policy Engine כולל **6 מדיניות שלב 7**, Edit, TTL, Idempotency, Undo) והרצת `Write Handlers` חיים (`Gmail`, `Drive`, `Calendar`, `GitHub` כולל `github_pr_review` ו-`save_learning`) רק לאחר אישור | `PostgreSQL` (`hitl_db`) + `Kafka` |
+| **`hitl-service`** | `8002 → 8002` | תור אישורים אנושי (`HITL v2`: Policy Engine כולל מדיניות שלבים 7–9 ו-`ops_service_restart` כ-`CRITICAL`, Edit, TTL, Idempotency, Undo) והרצת `Write Handlers` רק לאחר אישור | `PostgreSQL` (`hitl_db`) + `Kafka` |
 | **`rag-service`** | `8003 → 8003` | חלוקת מסמכי `SPEC` למקטעים (`Chunking`), סנכרון אינקרמנטלי (`SHA-256`), אינדוקס וחיפוש סמנטי | `ChromaDB` + `Kafka` |
-| **`ops-agent-service`** | `8004 → 8004` | **12 סוכני `Agno 2.5+`** (5 ליבה + 7 שלב 7 במצבי `route`/`tasks`) + `FastOpsAgent`, `Tool Output Budgeting` (`4,000` תווים), `Agno Learned Memory` (HITL-Gated), **`DBOS Transact`** Durable Execution (`0%` כפילות), **`Bi-Temporal Knowledge Graph`**, Guardrails, Semantic Cache ו-SSE | `Redis` + `PostgreSQL` (`dbos`) + `ChromaDB` + `Kafka` |
+| **`ops-agent-service`** | `8004 → 8004` | **29 סוכני `Agno 2.5+`** (5 ליבה + 7 שלב 7 + 13 שלב 8 + 2 שלב 9 + `OpsSupervisor`/`FastOpsAgent`), **26 מחברי MCP Read-Only** (`Tiingo`, `Coupler.io`, `Tomorrow.io` וכו'), `EventSwarmRouter` (`60s` Debounce), `Output Budgeting`, `Learned Memory` (HITL-Gated), `DBOS Transact`, `Knowledge Graph`, Guardrails ו-SSE | `Redis` + `PostgreSQL` (`dbos`) + `ChromaDB` + `Kafka` |
 | **`search-service`** | `8015 → 8005` | צרכן Kafka בזמן אמת המאנדקס ל-Elasticsearch, חיפוש טקסט מלא, דוחות ו**חיפוש היברידי (`RRF` + Reranker + Citations)** | `Elasticsearch 8.15` + `Kafka` |
-| **`scheduler-service`** | `8006 → 8006` | מתזמן משימות אוטומטי (`morning_brief`, `drive_rag_sync` + **5 זרימות פרואקטיביות שלב 7**: `operator_sweep_15m`, `pre_meeting_dossier`, `weekly_dlq_postmortem`, `daily_cve_sweep`, `post_deploy_canary`) עם `5-field Cron` והיסטוריית ריצות | `PostgreSQL` (`scheduler_db`) + `Kafka` |
-| **`notification-service`** | `8007 → 8007` | התראות Kafka בזמן אמת ל-`Telegram` ו-`Slack` עם כפתורי `Approve/Edit/Reject`, הפקת דו"ח `PDF` ל-Google Drive + מייל סיכום ל-Gmail בכל אישור (`drive_pdf.py`, `email_channel.py`), מענה קולי, מולטי-מודאל (`Voice`/`Photo`), `getUpdates` Long Polling ומצב `dry_run` | `HTTP` + `Kafka` |
-| **`mcp-server-service`** | `8008 → 8008` | **Unified MCP Gateway** (`JSON-RPC 2.0` + REST) החושף **`17` כלי MCP** (11 ליבה + 6 כלי SRE ואבטחה משלב 7: `query_prometheus_instant`, `query_tempo_traces`, `check_service_graph`, `scan_dependencies_osv`, `check_ingress_reachability`, `verify_spec_drift`), MCP Prompts ו-Dynamic Resource Templates תחת RBAC | `PostgreSQL` (Read-Only) + `HTTP` |
-| **`audit-service`** | `8009 → 8009` | צרכן Kafka פאסיבי על `ALL_TOPICS`, תיעוד `Immutable Audit` (`domain_events` + `agent_runs`), דוחות MongoDB Aggregation (כולל FinOps), **Time-Travel Replay** (`dry_run`/`live` + Diff) וייצוא `Eval JSONL` | `MongoDB 7` (עם `InMemoryAuditStore`) + `Kafka` |
+| **`scheduler-service`** | `8006 → 8006` | מתזמן `5-field Cron` מתמיד: משימות ליבה, 5 זרימות Operator (שלב 7), 4 עבודות Life-Ops (שלב 8), ו-3 עבודות שלב 9 (`market_watch_30m`, `weekly_cashflow_audit`, `morning_voice_briefing_0730`) | `PostgreSQL` (`scheduler_db`) + `Kafka` |
+| **`notification-service`** | `8007 → 8007` | התראות Kafka ל-`Telegram`, `WhatsApp Cloud API` ו-`Slack`, תדריך בוקר קולי + `Voice HITL`, פקודות `/ops status\|cost\|market\|restart` ו-`/weather`, הפקת `PDF` ל-Drive + מייל סיכום באישור, אוואטר `Simli` ומולטי-מודאל | `Redis` + `HTTP` + `Kafka` |
+| **`mcp-server-service`** | `8008 → 8008` | **Unified MCP Gateway** (`JSON-RPC 2.0` + REST) החושף **`24` כלי MCP** (11 ליבה + 6 SRE/AppSec + 4 Life-Ops + 3 Finance: `get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance`), MCP Prompts ו-Dynamic Resource Templates תחת RBAC | `PostgreSQL` (Read-Only) + `HTTP` |
+| **`audit-service`** | `8009 → 8009` | צרכן Kafka פאסיבי על `ALL_TOPICS` (`26` נושאים), תיעוד `Immutable Audit`, **Self-Improving HITL Feedback Loop** (`hitl_feedback.py` → `hitl.feedback.distilled`), דוחות Aggregation, **Time-Travel Replay** וייצוא `Eval JSONL` | `MongoDB 7` (עם `InMemoryAuditStore`) + `Kafka` |
 
 ### שירותי תשתית (`Docker Compose`)
 
@@ -273,12 +291,12 @@ flowchart TB
 
 ---
 
-## 🤖 צוות הסוכנים (`OpsSupervisor` — 27 סוכנים)
+## 🤖 צוות הסוכנים (`OpsSupervisor` — 29 סוכנים)
 
 > [!IMPORTANT]
-> **עקרון בטיחות (`Read-Only MCP` + `HITL Gate`):** לכל סוכן גישה לקריאה בלבד דרך `MCP Allowlists`. אף סוכן אינו מבצע שינוי ישיר ב-Gmail, Drive, Calendar, GitHub או Production — כל הצעת פעולה מופקדת ב-`hitl-service` ומבוצעת אך ורק לאחר אישור אנושי מפורש (דרך API, Postman, Telegram או Slack).
+> **עקרון בטיחות (`Read-Only MCP` + `HITL Gate`):** לכל סוכן גישה לקריאה בלבד דרך `MCP Allowlists`. אף סוכן אינו מבצע שינוי ישיר ב-Gmail, Drive, Calendar, GitHub, שוק ההון או Production — כל הצעת פעולה מופקדת ב-`hitl-service` ומבוצעת אך ורק לאחר אישור אנושי מפורש (דרך API, Postman, Telegram, WhatsApp או Slack).
 >
-> **5 סוכני הליבה (Workspace & Code Review)** מפורטים להלן; **7 הסוכנים האוטונומיים של שלב 7** (`IncidentSREAgent`, `AppSecTriageAgent`, `FalsifierAgent`, `FinOpsTokenGuardianAgent`, `SpecDriftAndDocsAgent`, `ReleaseCaptainAgent`, `MeetingIntelAgent`) מפורטים בסעיף [שלב 7](#-שלב-7--פלטפורמת-autonomous-engineering--ops).
+> הרכב הצוות המלא (**29 סוכנים**): **5 סוכני ליבה** (להלן) + **7 סוכני שלב 7** ([שלב 7](#-שלב-7--פלטפורמת-autonomous-engineering--ops)) + **13 סוכני שלב 8** ([שלב 8](#-שלב-8--personal-business--lifestyle-ops)) + **2 סוכני שלב 9** (`MarketAndPortfolioWatcherAgent`, `ExpenseAndCashflowAnalystAgent` — [שלב 9](#-שלב-9--finance-intelligence--autonomous-self-improving-platform)) + `OpsSupervisor` ו-`FastOpsAgent`.
 
 | סוכן | תחומי אחריות וכלים (קריאה בלבד) | פעולות כתיבה מוצעות (`HITL Action Type`) |
 | :--- | :--- | :--- |
@@ -312,7 +330,11 @@ flowchart TB
 | `finance.receipt.flagged` | `ops-agent-service` | `notification-service`, `audit-service` | זיהוי קבלה/חיוב כפול ב-Stripe או ב-Gmail להצעת החזר/ביטול ב-`HITL v2` |
 | `crm.followup.due` | `scheduler-service` / `ops-agent-service` | `notification-service`, `audit-service` | ליד או עסקת `monday.com`/`HubSpot` ללא מענה מעל 72 שעות |
 | `commute.alert.ready` | `scheduler-service` / `ops-agent-service` | `notification-service`, `audit-service` | התראת זמן יציאה ב-Google Maps ותחזית מזג אוויר `60m` לפני פגישה פיזית |
-| `ops.dlq` | כל צרכני Kafka | ניטור (`Kafka UI`) + `weekly_dlq_postmortem` | תור `Dead Letter Queue` להודעות שכשלו לאחר מיצוי `Retries` |
+| `market.threshold.breached` | `scheduler-service` / `ops-agent-service` | `ops-agent-service`, `notification-service`, `audit-service` | חציית סף מחיר/אחוז (`>=3%`) במניה, קריפטו או `USD/ILS` |
+| `finance.cashflow.anomaly` | `ops-agent-service` / `scheduler-service` | `ops-agent-service`, `notification-service`, `audit-service` | זיהוי סטיית תקציב (`>15%`) או מנוי כפול ב-`Coupler.io`/`Stripe` |
+| `hitl.feedback.distilled` | `audit-service` | `ops-agent-service`, `notification-service` | הצעת כלל למידה חדש לאחר `Reject` / `Reply-to-Edit` (ממתין ל-HITL) |
+| `ops.voice.briefing.ready` | `scheduler-service` | `notification-service`, `audit-service` | חבילת תדריך בוקר מאוחדת (`07:30`) להקראה קולית בטלגרם |
+| `ops.dlq` | כל צרכני Kafka | ניטור (`Kafka UI`) + `weekly_dlq_postmortem` | תור `Dead Letter Queue` להודעות שכשלו לאחר מיצוי `Retries` (**26 נושאים סה"כ**) |
 
 ---
 
@@ -392,9 +414,9 @@ flowchart TB
 | מתודה | נתיב | תיאור |
 | :--- | :--- | :--- |
 | `POST` | `/api/v1/mcp-server/rpc` | נקודת קצה `JSON-RPC 2.0` מלאה: `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list`, `resources/read` (סטטי ודינמי) |
-| `GET` | `/api/v1/mcp-server/tools` | רשימת כל **`21` כלי ה-MCP** החשופים (11 ליבה + 6 שלב 7 + 4 כלי Life-Ops משלב 8) כולל סכמות והרשאות RBAC |
+| `GET` | `/api/v1/mcp-server/tools` | רשימת כל **`24` כלי ה-MCP** החשופים (11 ליבה + 6 שלב 7 + 4 Life-Ops + 3 Finance משלב 9) כולל סכמות והרשאות RBAC |
 | `GET` | `/api/v1/mcp-server/prompts` | רשימת תבניות הפרומפטים המובנות (`spec_compliance_review`, `incident_triage`, `morning_ops_brief`) |
-| `POST` | `/api/v1/mcp-server/tools/{tool_name}` | הפעלת כלי MCP ישירות ב-REST (כולל `morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check`, כלי SRE/AppSec ו-`run_evals_suite`) |
+| `POST` | `/api/v1/mcp-server/tools/{tool_name}` | הפעלת כלי MCP ישירות ב-REST (כולל `get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance`, כלי Life-Ops, כלי SRE/AppSec ו-`run_evals_suite`) |
 
 ### 🕰️ ביקורת בלתי-משתנה ושחזור ריצות (`Audit Service` — RBAC: `admin`, `developer`)
 | מתודה | נתיב | תיאור |
@@ -501,7 +523,8 @@ kubectl kustomize infra/k8s/overlays/prod > $null
      - מרווח זמן: `/schedule 60m בדוק מיילים דחופים ותכין טיוטות`
      - ביטוי Cron מלא: `/schedule 0 9 * * 0-4 סקור PRs פתוחים ב-GitHub`
    - **מזג אוויר חכם (`Tomorrow.io`):** `/weather` (ראשון לציון + `AQI`), `/weather <עיר>`, `/weather <2–6 ערים>` (השוואה במקביל), `/weather aqi [עיר]` (מזהמים, אבקנים והמלצת ריצה), `/weather fire <עיר1>, <עיר2>` (מדד `FWI` ורוחות).
-   - **ניהול ובקרה מהנייד:** `/jobs` (רשימת תזמונים), `/trigger <job_id>` (הפעלה מיידית), `/deletejob <job_id>` (מחיקה), `/pending` (תור HITL עם כפתורי `Approve / Reject`), `/edit <action_id>` (עריכה לפני אישור), `/voice` (הפעלה/כיבוי של מענה קולי), `/avatar` (פתיחת אוואטר `Simli`), `/clear` (איפוס זיכרון שיחה), ו-`/help` (מדריך מלא).
+   - **שליטת מובייל 24/7 (`/ops` — שלב 9):** `/ops status` (בריאות שירותים), `/ops cost` (סיכום עלויות LLM), `/ops market` (סקירת שוק ושער `USD/ILS`), ו-`/ops restart <service>` (`admin` RBAC בלבד + Allowlist שירותים קנוניים + `CRITICAL` HITL).
+   - **ניהול ובקרה מהנייד:** `/jobs` (רשימת תזמונים), `/trigger <job_id>` (הפעלה מיידית), `/deletejob <job_id>` (מחיקה), `/pending` (תור HITL עם כפתורי `Approve / Reject` ואישור קולי ל-`LOW`/`MEDIUM`), `/edit <action_id>` (עריכה לפני אישור), `/voice` (הפעלה/כיבוי של מענה קולי), `/avatar` (פתיחת אוואטר `Simli`), `/clear` (איפוס זיכרון שיחה), ו-`/help` (מדריך מלא).
 
 ### 🎭 אוואטר Simli ומענה קולי בעברית בטלגרם
 
@@ -513,7 +536,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 ---
 
-## 📮 אוסף Postman (`v3` — 13 תיקיות, 66 בקשות)
+## 📮 אוסף Postman (`v3` — 14 תיקיות, 72 בקשות)
 
 הפרויקט כולל אוסף Postman מובנה בעברית תחת `postman/collections/devworkspace-ops-crew/` (עם שמירה אוטומטית של משתנים כמו `action_id`, `job_id`, `trace_id` ו-`run_id`):
 
@@ -532,27 +555,28 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 | `11` | **ביקורת ושחזור ריצות (`Audit & Replay`)** | שליפת Traces, ציר זמן מלא לפי `trace_id`, דוח אנליטיקת MongoDB, שחזור ריצה (`Replay`) וייצוא `Eval JSONL` |
 | `12` | **סוכנים אוטונומיים ו-A2A (`Phase 7`)** | כרטיס סוכן `A2A v1.0.1` (`/.well-known/agent-card.json`), יצירה/מעקב משימות A2A (`/api/v1/a2a/tasks`), Alertmanager Webhook, `Learned Memory` ו-`Bi-Temporal Knowledge Graph` |
 | `13` | **Life-Ops וערוץ WhatsApp (`Phase 8`)** | אימות וקליטת Meta WhatsApp Cloud API Webhook (`GET/POST /api/v1/webhooks/whatsapp` עם סימולציית כפתור `HITL v2`) ו-4 כלי Life-Ops ב-MCP Gateway (`morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check`) |
+| `14` | **Finance, Markets & Autonomous Platform (`Phase 9`)** | 3 כלי Finance ב-MCP Gateway (`get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance`), 2 הרצות סוכני שוק ותזרים (`ops/run`) ובקשת `CRITICAL` HITL ל-`ops_service_restart` |
 
 ---
 
 ## 🧪 הרצת טסטים, Agents Evals ובדיקות איכות
 
-כל **`250+` הטסטים** (`pytest`) ו-**`57/57` תרחישי ה-`Agents Evals` הדטרמיניסטיים** (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL, MongoDB או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי), לצד **`22/22` בדיקות Live Runtime & Kubernetes Health Audit** מאומתות:
+כל **`288` הטסטים** (`pytest`) ו-**`67/67` תרחישי ה-`Agents Evals` הדטרמיניסטיים** (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL, MongoDB או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי), לצד **`22/22` בדיקות Live Runtime & Kubernetes Health Audit** מאומתות:
 
 | שער איכות (`Verification Gate`) | תוצאה מאומתת |
 | :--- | :---: |
-| **`Pytest` Unit & Integration Suite** | **`250+` Passing** |
-| **`Agents Evals` Deterministic Gate** (`--strict`) | **`57/57` Passing (`100%`)** |
+| **`Pytest` Unit & Integration Suite** | **`288` Passing (`0` Failed)** |
+| **`Agents Evals` Deterministic Gate** (`--strict`) | **`67/67` Passing (`100%`)** |
 | **Live Runtime & Kubernetes (`devworkspace-ops-crew`) Health Audit** | **`22/22` Passing** |
 | **`Ruff` Lint & Format Check** | **`0` Errors** |
-| **Postman Collection v3 (`13` Folders)** | **`66` Requests** |
-| **Unified MCP Gateway Tools / Phase 8.6 Expansion** | **`21` MCP Tools • `8` Active Phase 8 MCPs (incl. Tomorrow.io) • `27` Agents • `17` Phase 8 HITL Policies** |
+| **Postman Collection v3 (`14` Folders)** | **`72` Requests** |
+| **Platform Scale (Phase 9 Complete)** | **`29` Agents • `26` MCP Connectors • `24` MCP Gateway Tools • `26` Kafka Topics** |
 
 ```bash
-# הרצת כלל 250+ הטסטים
+# הרצת כלל 288 הטסטים
 uv run --with-requirements requirements.txt pytest tests/ -v
 
-# הרצת Agents Evaluation Gate (57/57 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness + Phase 7, 8 & 8.6)
+# הרצת Agents Evaluation Gate (67/67 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness + Phases 7–9)
 uv run --with-requirements requirements.txt python -m evals.runner --mode deterministic --strict
 
 # הרצת Hybrid Evals (LLM-as-a-Judge + זיהוי Regression מול Baseline)
@@ -580,29 +604,31 @@ devworkspace-ops-crew/
 ├── shared/                             # ספריות משותפות לכל המיקרוסרוויסים
 │   ├── auth_utils.py                   # אימות והנפקת JWT
 │   ├── errors.py                       # טיפול שגיאות אחיד (JSON Error Schema)
-│   ├── events.py                       # KafkaEventBus + ALL_TOPICS (+5 Phase 7 Topics) + Retry & DLQ
+│   ├── events.py                       # KafkaEventBus + ALL_TOPICS (26 Topics) + Retry & DLQ
 │   ├── google_auth.py                  # רענון אוטומטי של Google OAuth 2.0 Access Token
 │   ├── observability.py                # X-Correlation-ID + מדדי Prometheus
 │   ├── schemas.py                      # מודלי Pydantic משותפים
 │   ├── schemas_phase7.py               # מודלי Pydantic v2 לשלב 7 (SRE, AppSec, FinOps, A2A, LearnedMemory, Graph)
+│   ├── schemas_phase8.py               # מודלי Pydantic v2 לשלב 8 (Life-Ops, WhatsApp Cloud API)
+│   ├── schemas_phase9.py               # מודלי Pydantic v2 לשלב 9 (Finance, Feedback Loop, Voice Briefing, Ops Control)
 │   └── weather_client.py               # לקוח Tomorrow.io MCP (streamable-http) + Redis 15m Cache + Silent Fallback
 ├── services/
-│   ├── api_gateway/                    # פורט 8000 — Proxy, RBAC, Rate Limiting, SSE, A2A v1.0.1 (a2a_router.py), Webhooks (GitHub/Gmail/Alertmanager)
+│   ├── api_gateway/                    # פורט 8000 — Proxy, RBAC, Rate Limiting, SSE, A2A v1.0.1, Webhooks (GitHub/Gmail/Alertmanager/WhatsApp)
 │   ├── auth_service/                   # פורט 8001 — Google OAuth 2.0, JWT (role + tenant_id), Token Refresh
-│   ├── hitl_service/                   # פורט 8002 — HITL v2 Queue + Policy Engine (+6 Phase 7 Policies) + Undo + Live Write Handlers
+│   ├── hitl_service/                   # פורט 8002 — HITL v2 Policy Engine (incl. Phase 9 CRITICAL ops_service_restart) + Undo + Write Handlers
 │   ├── rag_service/                    # פורט 8003 — ChromaDB Semantic SPEC Search + SHA-256 Incremental Sync
-│   ├── ops_agent_service/              # פורט 8004 — 12 Agno 2.5+ Agents (route/tasks), output_budget.py, learned_memory.py, durable_runner.py (DBOS), knowledge_graph.py
+│   ├── ops_agent_service/              # פורט 8004 — 29 Agno 2.5+ Agents, 26 MCP Connectors, event_swarm_router.py, learned_memory.py, DBOS, Graph
 │   ├── search_service/                 # פורט 8015->8005 — Elasticsearch + Hybrid Search (RRF + Reranker)
-│   ├── scheduler_service/              # פורט 8006 — Persistent PostgreSQL Cron + 5 Proactive Workflows (operator_jobs.py)
-│   ├── notification_service/           # פורט 8007 — Telegram Interactive/Voice/Multimodal Bot + Slack HITL
-│   ├── mcp_server_service/             # פורט 8008 — Unified MCP Gateway (JSON-RPC 2.0, Prompts, Dynamic Resources, 17 Tools incl. tools_sre.py & tools_security.py)
-│   └── audit_service/                  # פורט 8009 — MongoDB Immutable Audit, FinOps Aggregations, Replay & Eval Export
-├── evals/                              # 57/57 Deterministic & Hybrid LLM-as-a-Judge Evals Suite (incl. Phase 8 & 8.6)
+│   ├── scheduler_service/              # פורט 8006 — Persistent PostgreSQL Cron (operator_jobs.py, lifeops_jobs.py, phase9_jobs.py)
+│   ├── notification_service/           # פורט 8007 — Telegram (voice_briefing.py, ops_commands.py, weather_command.py), WhatsApp, Slack
+│   ├── mcp_server_service/             # פורט 8008 — Unified MCP Gateway (JSON-RPC 2.0, Prompts, Dynamic Resources, 24 Tools incl. tools_finance.py)
+│   └── audit_service/                  # פורט 8009 — MongoDB Immutable Audit, Self-Improving HITL Loop (hitl_feedback.py), Replay & Eval Export
+├── evals/                              # 67/67 Deterministic & Hybrid LLM-as-a-Judge Evals Suite (Phases 1–9)
 ├── infra/
-│   ├── grafana/                        # Provisioned Dashboards (ops_crew_overview.json כולל פאנלי MCP ושלב 7)
+│   ├── grafana/                        # Provisioned Dashboards (ops_crew_overview.json — 24 Panels incl. Phase 9)
 │   ├── k8s/                            # Kustomize base + local/prod overlays (namespace: devworkspace-ops-crew)
 │   ├── postgres/init-dbs.sql           # יצירת auth_db, hitl_db, scheduler_db
-│   └── prometheus/prometheus.yml       # הגדרות Scrape ל-10 המיקרוסרוויסים + alert_rules.yml
-├── postman/                            # אוסף Postman v3 (13 תיקיות, 66 בקשות — כולל תיקייה 13 ל-Phase 8)
-└── tests/                              # 250+ טסטים יחידתיים ואינטגרטיביים (כולל Phase 7, 8 & 8.6 Tomorrow.io)
+│   └── prometheus/prometheus.yml       # הגדרות Scrape ל-10 המיקרוסרוויסים + alert_rules.yml (incl. 4 Phase 9 Alerts)
+├── postman/                            # אוסף Postman v3 (14 תיקיות, 72 בקשות — כולל תיקייה 14 ל-Phase 9)
+└── tests/                              # 288 טסטים יחידתיים ואינטגרטיביים (כולל Phase 9 Finance, Swarms, Voice & Mobile Ops)
 ```
