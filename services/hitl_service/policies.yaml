@@ -141,3 +141,16 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 1800
     allow_auto_approve: false
+  # Phase 9: Finance, Markets & Autonomous Platform actions
+  market_alert_rule_update:
+    risk_level: LOW
+    ttl_seconds: 1800
+    allow_auto_approve: true
+  finance_budget_adjustment:
+    risk_level: MEDIUM
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  ops_service_restart:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false

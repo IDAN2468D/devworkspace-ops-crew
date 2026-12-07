@@ -10,10 +10,16 @@ from fastapi import Body, FastAPI, Header, HTTPException, Query
 
 from services.audit_service.config import get_audit_settings
 from services.audit_service.counterfactual import CounterfactualCompareRequest
+from services.audit_service.hitl_feedback import HitlFeedbackLoop
 from services.audit_service.mongo_store import AuditMongoStore, InMemoryAuditStore
 from services.audit_service.replay import compare_trace_replay, export_eval_jsonl, replay_agent_run
 from shared.errors import register_error_handlers
-from shared.events import ALL_TOPICS, TOPIC_OPS_RUN_COMPLETED, KafkaEventBus
+from shared.events import (
+    ALL_TOPICS,
+    TOPIC_HITL_ACTION_DECIDED,
+    TOPIC_OPS_RUN_COMPLETED,
+    KafkaEventBus,
+)
 from shared.observability import register_observability
 from shared.schemas import (
     AgentRunTrace,
@@ -86,6 +92,9 @@ async def ingest_event(topic: str, event_data: DomainEvent | dict[str, Any]) -> 
 async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
     """Passive Kafka consumer handler (errors propagate to KafkaEventBus DLQ)."""
     await ingest_event(topic, event)
+    if topic == TOPIC_HITL_ACTION_DECIDED or event.event_type == TOPIC_HITL_ACTION_DECIDED:
+        loop = HitlFeedbackLoop(store=store, event_bus=event_bus, ops_agent_service_url=settings.ops_agent_service_url)
+        await loop.process_hitl_decision(topic, event)
 
 
 @asynccontextmanager

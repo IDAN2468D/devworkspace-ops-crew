@@ -1,0 +1,19 @@
+$kind: http-request
+description: שליפת תמונת מצב שוק (מניות, קריפטו ומט"ח) דרך Tiingo Read-Only MCP עם Redis Cache 300s.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/get_market_snapshot"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "symbols": [
+          "USDILS",
+          "NVDA",
+          "MSFT",
+          "BTCUSD"
+        ]
+      }
+    }

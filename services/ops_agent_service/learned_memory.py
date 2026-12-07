@@ -10,7 +10,9 @@ from uuid import uuid4
 import httpx
 
 from services.ops_agent_service.config import get_ops_settings
+from shared.schemas import DomainEvent
 from shared.schemas_phase7 import LearnedInsight, LearningDomain
+from shared.schemas_phase9 import HitlFeedbackDistillation
 
 logger = logging.getLogger(__name__)
 COLLECTION_NAME = "learned_ops_memory"
@@ -156,6 +158,33 @@ class LearnedMemoryStore:
         self, *, domain: LearningDomain | None = None, tenant_id: str = "default", limit: int = 20
     ) -> list[LearnedInsight]:
         return self.search_learnings("", domain=domain, tenant_id=tenant_id, top_k=limit)
+
+    def propose_from_distillation(
+        self, distillation: HitlFeedbackDistillation | dict[str, Any], *, tenant_id: str = "default"
+    ) -> dict[str, Any]:
+        """Turn `hitl.feedback.distilled` into an HITL-gated `save_learning` proposal (no auto-write)."""
+        model = distillation if isinstance(distillation, HitlFeedbackDistillation) else HitlFeedbackDistillation.model_validate(distillation)
+        name = model.agent_name.lower()
+        domain: LearningDomain = (
+            "security" if any(k in name for k in ("security", "appsec", "falsifier"))
+            else "finops" if any(k in name for k in ("finops", "finance", "market", "expense", "cashflow"))
+            else "code_review" if any(k in name for k in ("pr", "review", "code", "ci"))
+            else "sre" if any(k in name for k in ("sre", "incident")) else "workspace"
+        )
+        return self.propose_learning(
+            title=f"HITL {model.decision}: {model.agent_name} ({model.action_id})",
+            domain=domain, actionable_rule=model.proposed_rule,
+            source_run_id=model.eval_candidate_id, tenant_id=tenant_id, agent_name=model.agent_name,
+        )
+
+
+async def handle_hitl_feedback_distilled(
+    _topic: str, event: DomainEvent | dict[str, Any], *, store: LearnedMemoryStore | None = None
+) -> dict[str, Any]:
+    """Kafka consumer for `hitl.feedback.distilled` -> HITL-gated `save_learning` (MEDIUM)."""
+    payload = event.payload if isinstance(event, DomainEvent) else (event.get("payload", event) if isinstance(event, dict) else {})
+    tenant_id = str(payload.get("tenant_id") or getattr(event, "tenant_id", None) or "default")
+    return (store or learned_memory_store).propose_from_distillation(payload, tenant_id=tenant_id)
 
 
 _s = get_ops_settings()

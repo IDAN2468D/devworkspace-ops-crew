@@ -1,0 +1,13 @@
+$kind: http-request
+description: הפעלת ExpenseAndCashflowAnalystAgent לאיתור מנויים כפולים וסטיית תקציב.
+url: "{{gateway_url}}/api/v1/ops/run"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "task": "נתח הוצאות חודשיות דרך Coupler.io וזהה מנויים כפולים או סטיית תקציב מעל 15%",
+      "tenant_id": "default"
+    }

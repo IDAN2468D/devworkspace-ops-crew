@@ -1,0 +1,14 @@
+$kind: http-request
+description: שליפת שער חליפין USD/ILS או EUR/ILS דרך Tiingo MCP עם In-Memory Fallback.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/get_fx_rate_ils"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "pair": "USDILS"
+      }
+    }

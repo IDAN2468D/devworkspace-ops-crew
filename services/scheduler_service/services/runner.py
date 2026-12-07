@@ -17,6 +17,7 @@ from services.scheduler_service.db import (
 from services.scheduler_service.github_pr_watcher import run_github_pr_watch
 from services.scheduler_service.lifeops_jobs import LIFEOPS_JOB_TYPES, dispatch_lifeops_job
 from services.scheduler_service.operator_jobs import OPERATOR_JOB_TYPES, dispatch_operator_job
+from services.scheduler_service.phase9_jobs import PHASE9_JOB_TYPES, dispatch_phase9_job
 from services.scheduler_service.schemas import ScheduledJobResponse, ensure_utc, model_to_job
 from services.scheduler_service.services.store import jobs_store
 from shared.auth_utils import DEFAULT_TENANT_ID
@@ -98,6 +99,9 @@ async def _dispatch_job_request(client: httpx.AsyncClient, job: ScheduledJob) ->
 
     if job.job_type in LIFEOPS_JOB_TYPES:
         return await dispatch_lifeops_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
+
+    if job.job_type in PHASE9_JOB_TYPES:
+        return await dispatch_phase9_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
 
     raise ValueError(f"Unsupported job_type: {job.job_type}")
 

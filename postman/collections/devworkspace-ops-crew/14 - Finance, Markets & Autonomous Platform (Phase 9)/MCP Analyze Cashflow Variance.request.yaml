@@ -1,0 +1,15 @@
+$kind: http-request
+description: ניתוח סטיית תזרים והוצאות חודשיות דרך Coupler.io MCP ו-Stripe.
+url: "{{gateway_url}}/api/v1/mcp-server/tools/analyze_cashflow_variance"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "arguments": {
+        "period": "2026-12",
+        "threshold_pct": 15.0
+      }
+    }

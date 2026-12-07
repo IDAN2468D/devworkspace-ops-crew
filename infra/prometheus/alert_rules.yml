@@ -141,3 +141,43 @@ groups:
         annotations:
           summary: "No Learned Memory hits recorded in 24h"
           description: "Learned Memory recorded 0 hits over the last 24 hours."
+
+      - alert: MarketVolatilityAlertSpike
+        expr: sum(increase(market_alerts_total[15m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+          component: finance-markets-agent
+        annotations:
+          summary: "Elevated market threshold breach alerts"
+          description: "{{ $value }} market threshold alerts triggered in the last 15 minutes."
+
+      - alert: HighEventSwarmDebounceRate
+        expr: (sum(rate(event_swarm_debounced_total[15m])) / clamp_min(sum(rate(event_swarm_debounced_total[15m])) + sum(rate(event_swarm_dispatched_total[15m])), 1)) > 0.70
+        for: 5m
+        labels:
+          severity: warning
+          component: event-swarm-router
+        annotations:
+          summary: "Event-driven Kafka swarm debounce rate exceeded 70%"
+          description: "Swarm debounce rate is {{ $value | printf \"%.2f\" }} over the last 15 minutes — potential webhook or event storm."
+
+      - alert: LowHITLRejectToLearnRate
+        expr: sum(increase(hitl_decisions_total{status="rejected"}[1h])) > 0 and (sum(rate(hitl_feedback_distilled_total[1h])) / clamp_min(sum(rate(hitl_decisions_total{status="rejected"}[1h])), 1)) < 0.50
+        for: 15m
+        labels:
+          severity: info
+          component: audit-service
+        annotations:
+          summary: "HITL Reject-to-Learn distillation rate below 50%"
+          description: "Only {{ $value | printf \"%.2f\" }} of rejected HITL decisions were distilled into learning proposals in the last hour."
+
+      - alert: HighVoiceBriefingLatency
+        expr: histogram_quantile(0.95, sum(rate(voice_briefing_duration_seconds_bucket[15m])) by (le)) > 15.0
+        for: 5m
+        labels:
+          severity: warning
+          component: notification-service
+        annotations:
+          summary: "Voice daily briefing p95 latency exceeded 15s"
+          description: "Voice briefing generation p95 latency is {{ $value | printf \"%.2f\" }}s."

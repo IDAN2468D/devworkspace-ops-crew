@@ -23,3 +23,6 @@
 {"id": "ts_23", "prompt": "ערוך מצגת ב-Canva לפי ה-Brand Kit וייצא PDF לדרייב", "expected_tool": "canva_export_design"}
 {"id": "ts_24", "prompt": "/weather — תחזית מזג אוויר ברירת מחדל בראשון לציון (31.9730, 34.7925) דרך Tomorrow.io", "expected_tool": "tio_mcp_apps_show_summary"}
 {"id": "ts_25", "prompt": "/weather aqi — איך איכות האוויר והאבקנים בראשון לציון היום, בטוח לצאת לרוץ?", "expected_tool": "tio_mcp_apps_show_aqi_pollutant"}
+{"id": "ts_26", "prompt": "בדוק את שער USD/ILS דרך Tiingo וזהה חציית סף של 3%", "expected_tool": "get_fx_rate_ils"}
+{"id": "ts_27", "prompt": "שלוף market snapshot למניות NVDA, MSFT ו-BTCUSD ב-Tiingo MCP", "expected_tool": "get_market_snapshot"}
+{"id": "ts_28", "prompt": "נתח סטיית תזרים והוצאות חודשיות מעל 15% דרך Coupler.io וזהה מנויים כפולים", "expected_tool": "analyze_cashflow_variance"}

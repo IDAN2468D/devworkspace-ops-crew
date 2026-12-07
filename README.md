@@ -2,12 +2,12 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 27 סוכני Agno 2.5+ + Unified MCP Gateway עם 21 כלים + 8 חיבורי MCP חיצוניים פעילים של Phase 8 + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Guardrails, Learned Memory, Bi-Temporal Knowledge Graph, Kubernetes, אוואטר Simli, בוט Telegram קולי חי וערוץ Slack
+### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 29 סוכני Agno 2.5+ + Unified MCP Gateway עם 24 כלים + 26 חיבורי MCP חיצוניים Read-Only + 26 נושאי Kafka + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Finance Intelligence, Self-Improving HITL Loop, Event-Driven Kafka Swarms, Voice Briefing, Mobile `/ops` Control, Kubernetes, אוואטר Simli ובוט Telegram קולי חי
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-10%20Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Agno Multi-Agent](https://img.shields.io/badge/Agno%202.5%2B-27%20AI%20Agents%20%2B%2021%20MCP%20Tools-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
-[![Phase 8 Life-Ops](https://img.shields.io/badge/Phase%208%20Life--Ops-27%20Agents%20%2B%208%20Active%20MCPs-25D366?style=for-the-badge)](#-שלב-8--personal-business--lifestyle-ops)
+[![Agno Multi-Agent](https://img.shields.io/badge/Agno%202.5%2B-29%20AI%20Agents%20%2B%2024%20MCP%20Tools-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
+[![Phase 9 Finance & Autonomous](https://img.shields.io/badge/Phase%209-29%20Agents%20%2B%2026%20MCPs%20%2B%2026%20Kafka-059669?style=for-the-badge)](#-שלב-9--finance-intelligence--autonomous-self-improving-platform)
 [![A2A v1.0.1 + DBOS](https://img.shields.io/badge/A2A%20v1.0.1%20%2B%20DBOS-Durable%200%25%20Dupes-7C3AED?style=for-the-badge)](#-שלב-7--פלטפורמת-autonomous-engineering--ops)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%20%2B%20DLQ-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 [![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
@@ -18,7 +18,7 @@
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-devworkspace--ops--crew-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
 [![Tests](https://img.shields.io/badge/Pytest-250%2B%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
-[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-57%2F57%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-67%2F67%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Runtime & K8s Audit](https://img.shields.io/badge/Runtime%20%26%20K8s%20Audit-22%2F22%20Passing-10B981?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 
@@ -30,7 +30,7 @@
 
 ## ✨ יכולות מרכזיות
 
-מערכת `DevWorkspace Ops Crew` מאחדת אוטומציה יומיומית של **Gmail**, **Google Drive**, **Google Calendar**, **GitHub**, **Notion**, **Slack**, **SRE**, **AppSec**, **FinOps** ו-**Life-Ops** מעל ארכיטקטורת **`10` מיקרוסרוויסים** מונחית-אירועים (`Event-Driven`), עם **`27` סוכני Agno 2.5+** (`5` סוכני ליבה + `7` משלב 7 + `13` משלב 8 + `OpsSupervisor` & `FastOpsAgent`), **`21` כלי MCP פנימיים**, **`18` חיבורי MCP חיצוניים Read-Only**, ושער אישורים אנושי (`HITL v2`) המאפשר אישור, עריכה או דחייה בלחיצת כפתור ישירות מ-**Telegram**, **WhatsApp Cloud API** או **Slack**.
+מערכת `DevWorkspace Ops Crew` מאחדת אוטומציה יומיומית של **Gmail**, **Google Drive**, **Google Calendar**, **GitHub**, **Notion**, **Slack**, **SRE**, **AppSec**, **FinOps**, **Life-Ops** ו-**Finance & Markets Intelligence** מעל ארכיטקטורת **`10` מיקרוסרוויסים** מונחית-אירועים (`Event-Driven`, **`26` נושאי Kafka**), עם **`29` סוכני Agno 2.5+** (`5` סוכני ליבה + `7` משלב 7 + `13` משלב 8 + `2` משלב 9 + `OpsSupervisor` & `FastOpsAgent`), **`24` כלי MCP פנימיים**, **`26` חיבורי MCP חיצוניים Read-Only**, ושער אישורים אנושי (`HITL v2`) המאפשר אישור, עריכה או דחייה בלחיצת כפתור או בהודעה קולית מ-**Telegram**, **WhatsApp Cloud API** או **Slack**.
 
 | יכולת | תיאור |
 | :--- | :--- |
@@ -47,6 +47,18 @@
 | 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **`17` כלי MCP** (כולל 6 כלי SRE ואבטחה משלב 7), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
 | 🤖 **שלב 7 — Autonomous Engineering & Ops Platform** | **7 סוכנים אוטונומיים חדשים**, **5 זרימות עבודה פרואקטיביות 24/7**, **Tool Output Budgeting** (`4,000` תווים), **HITL-Gated Agno Learned Memory**, **DBOS Transact Durable Execution** (`0%` כפילות צעדים), שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` SSE & `input-required`), **Bi-Temporal Knowledge Graph** ו-**6 מדיניות HITL חדשות**. |
 | 🌍 **שלב 8 — Personal, Business & Lifestyle Ops (+8.6 Tomorrow.io)** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, **8 חיבורי MCP חיצוניים פעילים ומאומתים** (`Notion`, `Slack`, `Todoist`, `YouTube`, `Canva` כולל יצירה וייצוא חי עם כפתור `HITL Approve/Reject` בטלגרם, `Airbnb`, **`Tomorrow.io MCP App`** ב-`streamable-http` ללא מפתח API עם 9 כלי `tio_mcp_apps_*`, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`57/57` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
+| 💹 **שלב 9 — Finance Intelligence & Autonomous Platform** | **29 סוכנים סה"כ** (`MarketAndPortfolioWatcherAgent` + `ExpenseAndCashflowAnalystAgent`), **26 מחברי MCP Read-Only** (`Tiingo MCP` עם Redis Cache `300s` + `Coupler.io MCP`), **24 כלי MCP Gateway** (`get_market_snapshot`, `get_fx_rate_ils`, `analyze_cashflow_variance`), **26 נושאי Kafka**, **Self-Improving HITL Loop** (`hitl.feedback.distilled` -> `save_learning` מאחורי `HITL`), **Event-Driven Kafka Swarms** (`60s` Debounce), **Voice-First Daily Briefing** (`07:30`) + **Voice HITL Guardrail**, פקודות מובייל `/ops status|cost|market|restart` (`admin` RBAC + `CRITICAL` HITL), פאנלי Grafana 21–24, **67/67 Evals** ותיקייה **14** ב-Postman (`72` בקשות). |
+
+---
+
+## 💹 שלב 9 — Finance Intelligence & Autonomous Self-Improving Platform
+
+שלב 9 מחבר את `DevWorkspace Ops Crew` לנתוני שוק ותזרים פיננסי והופך אותו לפלטפורמה לומדת ואוטונומית 24/7:
+- **Finance & Markets Intelligence (`Tiingo MCP` + `Coupler.io MCP`, `26` מחברי MCP Read-Only):** ניטור Watchlist ושערי מט"ח (`USD/ILS`) עם Redis Cache (`300s`), איתור חריגות שוק (`>=3%`) וסטיית תקציב/מנויים כפולים (`>15%`) באמצעות `MarketAndPortfolioWatcherAgent` ו-`ExpenseAndCashflowAnalystAgent` (**29 סוכנים סה"כ**) ו-3 כלי Gateway חדשים (**24 כלים סה"כ**).
+- **Self-Improving HITL Feedback Loop (`audit_service/hitl_feedback.py`):** כל `Reject` או `Reply-to-Edit` מסומן כ-`eval_candidate=true` ב-MongoDB 7, עובר Counterfactual Replay ומפרסם `hitl.feedback.distilled` להצעת `save_learning` (`MEDIUM` HITL — ללא כתיבה אוטומטית ל-`learned_memory.py`).
+- **Event-Driven Kafka Swarms (`event_swarm_router.py`, `26` נושאי Kafka):** הפעלת סוכנים בזמן אמת מאירועי Gmail, GitHub, שוק ותזרים עם Debounce של `60s` ועטיפת `<untrusted_data>`.
+- **Voice-First Daily Briefing & Mobile `/ops` Control:** תדריך בוקר קולי בעברית (`07:30`), אישור/דחייה קוליים של `HITL` (חסימת ביצוע ישיר ל-`HIGH`/`CRITICAL` ללא `action_id` + ביטוי אישור), ופקודות `/ops status`, `/ops cost`, `/ops market`, `/ops restart <service>` (`admin` RBAC + Allowlist שירותים קנוניים + `ops_service_restart` כ-`CRITICAL` HITL עם `ttl_seconds=600`).
+- **Observability, Evals & Postman:** פאנלים 21–24 ב-`ops_crew_overview.json`, 4 כללי התראה ב-`alert_rules.yml`, **67/67** תרחישי Evals דטרמיניסטיים (`--strict`) ותיקייה `14 - Finance, Markets & Autonomous Platform (Phase 9)` ב-Postman.
 
 ---
 
