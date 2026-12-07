@@ -29,6 +29,7 @@ from services.notification_service.services.telegram_commands import (
     _handle_trigger_command,
     _run_telegram_ops_task,
 )
+from services.notification_service.services.weather_command import handle_weather_command
 from services.notification_service.voice_reply import build_simli_avatar_markup
 
 logger = logging.getLogger(__name__)
@@ -137,8 +138,11 @@ async def _dispatch_slash_command(chat_id: str, text: str, send_safe: Any) -> di
     args = rest.strip()
 
     if cmd in ("/start", "/help"):
-        await send_safe(chat_id, _build_help_text())
+        await send_safe(chat_id, f"{_build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות")
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
+
+    if cmd == "/weather":
+        return await handle_weather_command(chat_id, args)
 
     if cmd in ("/task", "/run"):
         if not args:

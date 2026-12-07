@@ -366,6 +366,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
             "כאשר חיפוש היברידי מחזיר confidence='low' או fallback_recommended=true, אל תאלתר ואל תמציא תשובה — השתמש בתוצאות ה-Fallback של כלי MCP חיים או בקש הבהרה מהמשתמש.",
             "בכל בקשת פלייליסט, שיר או מוזיקה, החזר תמיד קישורי YouTube חינמיים כברירת מחדל (והשתמש ב-Spotify רק אם המשתמש ביקש Spotify במפורש).",
             "כאשר המשתמש מבקש ליצור עיצוב חדש ב-Canva או לייצא עיצוב קיים ל-PDF/PNG/JPG/PPTX, השתמש תמיד ב-request_canva_create_design או request_canva_export_design כדי לשלוח כרטיס אישור (HITL Approve/Reject) לטלגרם.",
+            f"בבקשות מזג אוויר/איכות אוויר (Tomorrow.io MCP), המר תמיד שם עיר ל-latitude/longitude עם units='metric'; אם לא צוינה עיר השתמש בברירת המחדל ראשון לציון ({settings.default_weather_city}: {settings.default_weather_lat:.4f}, {settings.default_weather_lng:.4f}), והדגש בראש ההודעה בעברית התראות פעולה (גשם >= 40%, עומס חום/קור, AQI חריג, אבקנים).",
             "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],
         markdown=True,

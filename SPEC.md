@@ -437,3 +437,14 @@ flowchart LR
 - **`services/scheduler_service/lifeops_jobs.py`:** 4 עבודות Cron פרואקטיביות (תדריך בוקר `08:00`, ביקורת קבלות שבועית, סריקת Follow-Up דו-שבועית ובדיקת ניווט `60m` לפני פגישה פיזית).
 - **`services/mcp_server_service/{tools_lifeops.py,tools_registry.py}`:** 4 כלי Gateway חדשים (`morning_brief_digest`, `receipt_audit_summary`, `lead_followup_scan`, `commute_weather_check`) — סה"כ **21 כלי MCP** תחת RBAC.
 - **Evals & Postman:** הרחבת `evals/datasets/` ל-**55 תרחישי Evals דטרמיניסטיים** (`100%` מעבר ב-`--strict`) והוספת תיקייה `13 - Life-Ops וערוץ WhatsApp (Phase 8)` לאוסף ה-Postman (`66` בקשות).
+
+## 5. שדרוג Phase 8.6 — Tomorrow.io MCP App (Weather Intelligence)
+- **מחבר MCP (`ops_agent_service/config.py`, `mcp_connectors_lifestyle.py`):**
+  - הוספת `mcp_weather_url` (יעד: `https://api.tomorrow.io/v4/weather-intelligence/mcp` ב-`streamable-http` ללא אימות), `default_weather_city="Rishon LeZion"`, `default_weather_lat=31.9730`, `default_weather_lng=34.7925`.
+  - עדכון `WEATHER_READ_TOOLS` ל-9 כלי Read-Only בלבד: `tio_mcp_apps_show_upcoming`, `tio_mcp_apps_show_summary`, `tio_mcp_apps_show_current_6`, `tio_mcp_apps_show_aqi_mini`, `tio_mcp_apps_show_aqi_6`, `tio_mcp_apps_show_aqi_pollen`, `tio_mcp_apps_show_aqi_pollutant`, `tio_mcp_apps_show_fire`, `tio_mcp_apps_list_widgets`, עם שמירת `MCP_WEATHER_CMD` (`stdio`) ו-`read_weather_forecast_mock` כ-Fallback.
+  - עדכון הנחיות `LocalConciergeAndCommuteAgent`, `VacationAndStayPlannerAgent`, `DailyBriefingAgent` ו-`FastOpsAgent` להמרת ערים לקואורדינטות (`units="metric"`), ברירת מחדל ראשון לציון והתראות פעולה בעברית בראש ההודעה (גשם `>= 40%`, עומס חום/קור, `AQI`, אבקנים).
+- **תדריך בוקר וכלי Life-Ops (`mcp_server_service/weather_client.py`, `tools_lifeops.py`, `scheduler_service/lifeops_jobs.py`):**
+  - לקוח `weather_client.py` (`<=80` LOC, `httpx.AsyncClient`, timeout `5.0s`, ללא PII) לקריאת `tio_mcp_apps_show_summary` מעל JSON-RPC / Streamable HTTP עם חזרה שקטה ל-`None` ב-`429`/`5xx`/Timeout.
+  - שימוש ב-`weather_client.py` בתוך `morning_brief_digest`, `commute_weather_check` ו-`daily_morning_brief` רק כש-`use_mock=False` ו-`MCP_WEATHER_URL` מוגדר, עם Fallback ל-`in_memory_fallback`.
+- **פקודת טלגרם `/weather` (`notification_service/services/weather_command.py`, `command_router.py`):**
+  - מודול `weather_command.py` (`<=60` LOC) המממש `handle_weather_command(chat_id, raw_args)`: ללא ארגומנט -> ראשון לציון (`summary` + `aqi_mini`), עיר בודדת -> תחזית + השוואה לאתמול + `AQI`, 2–6 ערים מופרדות בפסיק -> השוואה מקבילה (`tio_mcp_apps_show_current_6`), בניתוב מהיר (`fast_mode=True`) ל-`ops-agent-service`.

@@ -63,7 +63,11 @@ class OpsAgentSettings(BaseSettings):
     mcp_canva_url: str = ""
     mcp_canva_cmd: str = ""
     mcp_airbnb_cmd: str = ""
+    mcp_weather_url: str = ""
     mcp_weather_cmd: str = ""
+    default_weather_city: str = "Rishon LeZion"
+    default_weather_lat: float = 31.9730
+    default_weather_lng: float = 34.7925
     mcp_spotify_cmd: str = ""
 
 

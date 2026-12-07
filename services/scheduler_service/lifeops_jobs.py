@@ -1,4 +1,4 @@
-"""Phase 8 proactive Life-Ops scheduled Cron jobs (<=180 LOC)."""
+"""Phase 8 proactive Life-Ops scheduled Cron jobs (<=190 LOC)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,11 @@ from services.scheduler_service.schemas import ScheduledJobResponse
 from services.scheduler_service.services.store import jobs_store
 from shared import events as shared_events
 from shared.events import KafkaEventBus
+
+try:
+    from services.mcp_server_service import weather_client as _weather_client
+except ImportError:  # pragma: no cover - isolated container fallback
+    from shared import weather_client as _weather_client
 
 TOPIC_LIFEOPS_BRIEF_READY: str = getattr(shared_events, "TOPIC_LIFEOPS_BRIEF_READY", "lifeops.brief.ready")
 TOPIC_FINANCE_RECEIPT_FLAGGED: str = getattr(shared_events, "TOPIC_FINANCE_RECEIPT_FLAGGED", "finance.receipt.flagged")
@@ -77,12 +82,19 @@ async def run_daily_morning_brief(
     settings: SchedulerSettings | None = None, event_bus: KafkaEventBus | None = None,
 ) -> dict[str, Any]:
     """Build daily 08:00 morning brief (weather + commute + voice_reply) and publish Kafka event."""
-    _ = (client, settings or get_scheduler_settings())
+    _ = settings or get_scheduler_settings()
     p = dict(payload or {})
+    use_mock = bool(p.get("use_mock", True))
     weather = str(p.get("mock_weather") or "Tel Aviv: 23C, clear skies")
+    mode = "mock" if use_mock else "in_memory_fallback"
+    if not use_mock and _weather_client is not None:
+        url, lat, lng, city = _weather_client.read_weather_env()
+        live = await _weather_client.fetch_tomorrow_io_summary(lat, lng, url, client=client) if url else None
+        if live and live.get("summary"):
+            weather, mode = f"{city}: {live['summary']}", "live"
     commute = list(p.get("mock_commute_alerts") or ["Leave by 09:15 for Azrieli Tower (25m drive)"])
     result = {
-        "job": LIFEOPS_MORNING_BRIEF_JOB_ID, "mode": "mock" if p.get("use_mock", True) else "live",
+        "job": LIFEOPS_MORNING_BRIEF_JOB_ID, "mode": mode,
         "generated_at": datetime.now(UTC).isoformat(), "weather_summary": weather,
         "commute_alerts": commute, "voice_reply": bool(p.get("voice_reply", True)),
         "voice_summary_he": f"בוקר טוב! מזג האוויר: {weather}. התראות נסיעה: {len(commute)}.",

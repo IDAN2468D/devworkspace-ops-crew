@@ -1,10 +1,12 @@
-"""Phase 8 Life-Ops MCP Gateway tools with In-Memory/Mock fallback (<=190 LOC)."""
+"""Phase 8 Life-Ops MCP Gateway tools with In-Memory/Mock fallback (<=195 LOC)."""
 
 from __future__ import annotations
 
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
+
+from services.mcp_server_service.weather_client import fetch_tomorrow_io_summary, read_weather_env
 
 _DEFAULT_BRIEF_SECTIONS: list[dict[str, Any]] = [
     {"source": "calendar", "priority": "urgent", "summary": "10:00 Client QBR at Azrieli Tower", "suggested_action": "Leave by 09:15"},
@@ -81,6 +83,15 @@ def reset_mock_lifeops_store() -> None:
     _mock_store["commute"] = deepcopy(_DEFAULT_COMMUTE)
 
 
+async def _resolve_weather(use_mock: bool, fallback: str) -> tuple[str, str]:
+    if not use_mock:
+        url, lat, lng, city = read_weather_env()
+        live = await fetch_tomorrow_io_summary(lat, lng, url) if url else None
+        if live and live.get("summary"):
+            return f"{city}: {live['summary']}", "live"
+    return fallback, "in_memory_fallback"
+
+
 async def morning_brief_digest(
     include_weather: bool = True,
     include_commute: bool = True,
@@ -89,12 +100,12 @@ async def morning_brief_digest(
 ) -> dict[str, Any]:
     """Generate a unified morning brief digest across calendar, tasks, weather, and commute."""
     commute_info = _mock_store["commute"]
-    weather = str(commute_info["weather_summary"]) if include_weather else None
+    weather, mode = await _resolve_weather(use_mock, str(commute_info["weather_summary"])) if include_weather else (None, "in_memory_fallback")
     alerts = [f"Estimated commute: {commute_info['eta_minutes']}m ({commute_info['traffic_level']} traffic)"] if include_commute else []
     sections = deepcopy(_mock_store["brief_sections"])
     return {
         "status": "success",
-        "mode": "mock" if use_mock else "mock_fallback",
+        "mode": mode,
         "generated_at": datetime.now(UTC).isoformat(),
         "calendar_conflicts": [],
         "weather_summary": weather,
@@ -166,15 +177,16 @@ async def commute_weather_check(
     info = _mock_store["commute"]
     eta = int(info.get("eta_minutes", 25))
     buffer_min = max(10, int(lead_minutes) - eta)
+    weather, mode = await _resolve_weather(use_mock, str(info.get("weather_summary", "Clear")))
     return {
         "status": "success",
-        "mode": "mock" if use_mock else "mock_fallback",
+        "mode": mode,
         "checked_at": datetime.now(UTC).isoformat(),
         "destination": dest,
         "lead_minutes": int(lead_minutes),
         "eta_minutes": eta,
         "distance_km": float(info.get("distance_km", 10.0)),
         "traffic_level": str(info.get("traffic_level", "moderate")),
-        "weather_summary": str(info.get("weather_summary", "Clear")),
+        "weather_summary": weather,
         "recommended_departure_in_minutes": buffer_min,
     }

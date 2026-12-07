@@ -195,3 +195,10 @@ cmd /c docker compose config -q
 - [x] הרחבת `evals/datasets/` ב-15 תרחישי Evals דטרמיניסטיים חדשים (**55 תרחישים סה"כ**, `100%` מעבר ב-`--strict`).
 - [x] הוספת תיקייה `13 - Life-Ops וערוץ WhatsApp (Phase 8)` לאוסף ה-Postman (`66` בקשות סה"כ, כולל `GET/POST /api/v1/webhooks/whatsapp` וכלי Life-Ops).
 - [x] עדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md`, אימות תקרת `<=200` שורות והרצת חבילת האימות המחייבת (`AGENTS.md`).
+
+## שלב 8.6: שדרוג Weather MCP ל-Tomorrow.io MCP App (Weather Intelligence)
+- [x] עדכון `services/ops_agent_service/config.py`, `mcp_connectors_lifestyle.py` (9 כלי `WEATHER_READ_TOOLS` ב-`streamable-http` + Fallback ל-`stdio`) ו-`.env.example`.
+- [x] עדכון הנחיות `LocalConciergeAndCommuteAgent`, `VacationAndStayPlannerAgent`, `DailyBriefingAgent` ו-`FastOpsAgent` להמרת קואורדינטות (`units="metric"`), ברירת מחדל ראשון לציון והתראות פעולה בעברית.
+- [x] יצירת `services/mcp_server_service/weather_client.py` (`<=80` LOC) וחיבורו ב-`tools_lifeops.py` וב-`scheduler_service/lifeops_jobs.py` (כש-`use_mock=False`) עם Fallback שקט ל-Mock.
+- [x] יצירת `services/notification_service/services/weather_command.py` (`<=60` LOC) וחיבור ניתוב `/weather` ועזרה ב-`command_router.py`.
+- [x] עדכון `tests/test_phase8_personal_lifeops.py`, יצירת `tests/test_tomorrow_io_weather.py`, עדכון `STATE.md` והרצת חבילת האימות המחייבת (`AGENTS.md`).

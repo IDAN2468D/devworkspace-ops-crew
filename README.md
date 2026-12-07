@@ -17,8 +17,8 @@
 [![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%2B%20Grafana%20%2B%20Tempo-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-devworkspace--ops--crew-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
-[![Tests](https://img.shields.io/badge/Pytest-240%2F240%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
-[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-55%2F55%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Tests](https://img.shields.io/badge/Pytest-250%2B%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-57%2F57%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Runtime & K8s Audit](https://img.shields.io/badge/Runtime%20%26%20K8s%20Audit-22%2F22%20Passing-10B981?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 
@@ -46,7 +46,7 @@
 | 🕰️ **שלב 6 — Audit & Time-Travel Replay (`MongoDB 7`)** | מיקרוסרוויס #10 (`audit-service :8009`) הצורך פאסיבית את כל אירועי Kafka (`ALL_TOPICS`) אל `MongoDB 7` (`domain_events` + `agent_runs`), חושף ציר זמן מאוחד לפי `trace_id`, דוחות **MongoDB Aggregation** (עלויות, HITL, Guardrails), **Time-Travel Replay** (`dry_run` / `live` + Unified Diff) וייצוא ישיר ל-`evals/datasets/` (`JSONL`), עם אכיפת `RBAC` (`admin`/`developer`) ובידוד `tenant_id`. |
 | 🔌 **שלב 5.5 — Unified MCP Gateway (`JSON-RPC 2.0`)** | הפיכת `mcp-server-service :8008` לשער MCP אחוד עבור סוכני `ops-agent-service` (`UnifiedMCPClient`) ולקוחות IDE (`Cursor` / `Claude Code`): תמיכה מלאה ב-**MCP Prompts** (`prompts/list`, `prompts/get`), **Dynamic Resource Templates** (`workspace://specs/{doc_id}`, `workspace://hitl/{action_id}`, `workspace://events/topic/{topic}`), **`17` כלי MCP** (כולל 6 כלי SRE ואבטחה משלב 7), אכיפת RBAC ומדדי Prometheus + פאנלי Grafana ייעודיים. |
 | 🤖 **שלב 7 — Autonomous Engineering & Ops Platform** | **7 סוכנים אוטונומיים חדשים**, **5 זרימות עבודה פרואקטיביות 24/7**, **Tool Output Budgeting** (`4,000` תווים), **HITL-Gated Agno Learned Memory**, **DBOS Transact Durable Execution** (`0%` כפילות צעדים), שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` SSE & `input-required`), **Bi-Temporal Knowledge Graph** ו-**6 מדיניות HITL חדשות**. |
-| 🌍 **שלב 8 — Personal, Business & Lifestyle Ops** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, **8 חיבורי MCP חיצוניים פעילים ומאומתים** (`Notion`, `Slack`, `Todoist`, `YouTube`, `Canva` כולל יצירה וייצוא חי עם כפתור `HITL Approve/Reject` בטלגרם, `Airbnb`, `Weather` Open-Meteo, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`55/55` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
+| 🌍 **שלב 8 — Personal, Business & Lifestyle Ops (+8.6 Tomorrow.io)** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, **8 חיבורי MCP חיצוניים פעילים ומאומתים** (`Notion`, `Slack`, `Todoist`, `YouTube`, `Canva` כולל יצירה וייצוא חי עם כפתור `HITL Approve/Reject` בטלגרם, `Airbnb`, **`Tomorrow.io MCP App`** ב-`streamable-http` ללא מפתח API עם 9 כלי `tio_mcp_apps_*`, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`57/57` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
 
 ---
 
@@ -59,7 +59,19 @@
 | קטגוריה | שירותים פעילים | אופן חיבור | יכולות עיקריות בטלגרם |
 | :--- | :--- | :--- | :--- |
 | **Core Life-Ops (4)** | `Notion`, `Slack`, `Todoist`, `YouTube` | `stdio` (`@notionhq/notion-mcp-server`, `@modelcontextprotocol/server-slack`, `@todoist/mcp`, `mcp-server-youtube-transcript`) | חיפוש דפי Notion, הודעות Slack, ניהול וקריאת משימות Todoist, ותמלול/פלייליסטים חינמיים ב-YouTube |
-| **Creative & Lifestyle (4)** | `Canva`, `Airbnb`, `Weather`, `Spotify` | `stdio` (`mcp-remote` ל-`https://mcp.canva.com/mcp`, `@openbnb/mcp-server-airbnb`, `open-meteo-mcp-server`, `@darrenjaws/spotify-mcp`) | חיפוש וקריאת עיצובים + **יצירה וייצוא עיצובים ב-Canva דרך כפתור אישור `HITL` בטלגרם**, חיפוש לינה, תחזית מזג אוויר חיה ו-Spotify |
+| **Creative & Lifestyle (4)** | `Canva`, `Airbnb`, `Weather` (**Tomorrow.io**), `Spotify` | `streamable-http` (`https://api.tomorrow.io/v4/weather-intelligence/mcp` ללא מפתח API) + `stdio` (`mcp-remote` ל-Canva, `@openbnb/mcp-server-airbnb`, `@darrenjaws/spotify-mcp`) | חיפוש וקריאת עיצובים + **יצירה וייצוא עיצובים ב-Canva דרך כפתור אישור `HITL` בטלגרם**, חיפוש לינה, **תחזית מזג אוויר, AQI, אבקנים ושריפות (Tomorrow.io)** ו-Spotify |
+
+### 🌦️ שלב 8.6 — Tomorrow.io MCP App Weather Intelligence
+
+- **חיבור `streamable-http` ללא מפתח API (`100% Read-Only`):** חיבור ישיר ל-`https://api.tomorrow.io/v4/weather-intelligence/mcp` עם **`9` כלי `tio_mcp_apps_*`** (`show_upcoming`, `show_summary`, `show_current_6`, `show_aqi_mini`, `show_aqi_6`, `show_aqi_pollen`, `show_aqi_pollutant`, `show_fire`, `list_widgets`) דרך `services/ops_agent_service/weather_mcp_bridge.py` (עוקף `ping_session` ומעביר `structuredContent` מלא ל-Gemini).
+- **לקוח משותף + Cache 15 דקות (`shared/weather_client.py`):** מטמון **Redis (`900s` TTL)** במפתח `weather:tio:{lat}:{lng}` ו-Fallback שקט (`in_memory_fallback`) בעת `429`/Timeout/שגיאת רשת; מחובר ל-`tools_lifeops.py` ולתדריך הבוקר היומי (`daily_morning_brief` כולל הזרקה ל-`weather_summary` ול-`voice_summary_he`).
+- **5 מצבי פקודת `/weather` מהירה בטלגרם (`weather_command.py`, `fast_mode=True`):**
+  - `/weather` — תחזית יומית, השוואה לאתמול ו-`AQI` לברירת המחדל **ראשון לציון (`31.9730, 34.7925`, `units="metric"`)** עם התראות פעולה בראש ההודעה בעברית.
+  - `/weather <עיר>` — תחזית + השוואה לאתמול + `AQI` לכל עיר.
+  - `/weather <עיר1>, <עיר2>, ...` (`2–6` ערים) — השוואת מזג אוויר במקביל (`tio_mcp_apps_show_current_6`).
+  - `/weather aqi [עיר]` — מדד `AQI`, מזהמים (`PM2.5`/`PM10`/`O3`), אבקנים (`tio_mcp_apps_show_aqi_pollutant` + `tio_mcp_apps_show_aqi_pollen`) והמלצת ריצה בחוץ בעברית.
+  - `/weather fire <עיר1>, <עיר2>` — מדד סיכון שריפות (`FWI`) ורוחות (`tio_mcp_apps_show_fire`).
+- **תמיכה מלאה ב-Docker Compose ו-Kubernetes:** מוגדר ב-`docker-compose.yml` וב-`infra/k8s/base/configmap.yaml` (`devworkspace-config`, תגית תמונה `:phase86`).
 
 ### ⚙️ 4 עבודות Cron, 4 כלי MCP Gateway ו-17 מדיניות HITL
 
@@ -476,6 +488,7 @@ kubectl kustomize infra/k8s/overlays/prod > $null
      - שעה יומית: `/schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן`
      - מרווח זמן: `/schedule 60m בדוק מיילים דחופים ותכין טיוטות`
      - ביטוי Cron מלא: `/schedule 0 9 * * 0-4 סקור PRs פתוחים ב-GitHub`
+   - **מזג אוויר חכם (`Tomorrow.io`):** `/weather` (ראשון לציון + `AQI`), `/weather <עיר>`, `/weather <2–6 ערים>` (השוואה במקביל), `/weather aqi [עיר]` (מזהמים, אבקנים והמלצת ריצה), `/weather fire <עיר1>, <עיר2>` (מדד `FWI` ורוחות).
    - **ניהול ובקרה מהנייד:** `/jobs` (רשימת תזמונים), `/trigger <job_id>` (הפעלה מיידית), `/deletejob <job_id>` (מחיקה), `/pending` (תור HITL עם כפתורי `Approve / Reject`), `/edit <action_id>` (עריכה לפני אישור), `/voice` (הפעלה/כיבוי של מענה קולי), `/avatar` (פתיחת אוואטר `Simli`), `/clear` (איפוס זיכרון שיחה), ו-`/help` (מדריך מלא).
 
 ### 🎭 אוואטר Simli ומענה קולי בעברית בטלגרם
@@ -512,22 +525,22 @@ kubectl kustomize infra/k8s/overlays/prod > $null
 
 ## 🧪 הרצת טסטים, Agents Evals ובדיקות איכות
 
-כל **`220/220` הטסטים** (`pytest`) ו-**`40/40` תרחישי ה-`Agents Evals` הדטרמיניסטיים** (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL, MongoDB או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי), לצד **`22/22` בדיקות Live Runtime & Kubernetes Health Audit** מאומתות:
+כל **`250+` הטסטים** (`pytest`) ו-**`57/57` תרחישי ה-`Agents Evals` הדטרמיניסטיים** (כולל `--mode live` עם `LLM-as-a-Judge`) רצים בצורה מבודדת ומהירה (ללא צורך בשרתי Kafka, Elasticsearch, Redis, PostgreSQL, MongoDB או Gemini חיצוניים, וגם כאשר `USE_REAL_MCP=true` מוגדר ב-`.env` המקומי), לצד **`22/22` בדיקות Live Runtime & Kubernetes Health Audit** מאומתות:
 
 | שער איכות (`Verification Gate`) | תוצאה מאומתת |
 | :--- | :---: |
-| **`Pytest` Unit & Integration Suite** | **`240/240` Passing** |
-| **`Agents Evals` Deterministic Gate** (`--strict`) | **`55/55` Passing (`100%`)** |
+| **`Pytest` Unit & Integration Suite** | **`250+` Passing** |
+| **`Agents Evals` Deterministic Gate** (`--strict`) | **`57/57` Passing (`100%`)** |
 | **Live Runtime & Kubernetes (`devworkspace-ops-crew`) Health Audit** | **`22/22` Passing** |
 | **`Ruff` Lint & Format Check** | **`0` Errors** |
 | **Postman Collection v3 (`13` Folders)** | **`66` Requests** |
-| **Unified MCP Gateway Tools / Phase 8 Expansion** | **`21` MCP Tools • `8` Active Phase 8 MCPs • `27` Agents • `17` Phase 8 HITL Policies** |
+| **Unified MCP Gateway Tools / Phase 8.6 Expansion** | **`21` MCP Tools • `8` Active Phase 8 MCPs (incl. Tomorrow.io) • `27` Agents • `17` Phase 8 HITL Policies** |
 
 ```bash
-# הרצת כלל 220 הטסטים
+# הרצת כלל 250+ הטסטים
 uv run --with-requirements requirements.txt pytest tests/ -v
 
-# הרצת Agents Evaluation Gate (55/55 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness + Phase 7 & 8)
+# הרצת Agents Evaluation Gate (57/57 תרחישים: Tool Selection, Red-Team Guardrails, RAG Groundedness + Phase 7, 8 & 8.6)
 uv run --with-requirements requirements.txt python -m evals.runner --mode deterministic --strict
 
 # הרצת Hybrid Evals (LLM-as-a-Judge + זיהוי Regression מול Baseline)
@@ -559,7 +572,8 @@ devworkspace-ops-crew/
 │   ├── google_auth.py                  # רענון אוטומטי של Google OAuth 2.0 Access Token
 │   ├── observability.py                # X-Correlation-ID + מדדי Prometheus
 │   ├── schemas.py                      # מודלי Pydantic משותפים
-│   └── schemas_phase7.py               # מודלי Pydantic v2 לשלב 7 (SRE, AppSec, FinOps, A2A, LearnedMemory, Graph)
+│   ├── schemas_phase7.py               # מודלי Pydantic v2 לשלב 7 (SRE, AppSec, FinOps, A2A, LearnedMemory, Graph)
+│   └── weather_client.py               # לקוח Tomorrow.io MCP (streamable-http) + Redis 15m Cache + Silent Fallback
 ├── services/
 │   ├── api_gateway/                    # פורט 8000 — Proxy, RBAC, Rate Limiting, SSE, A2A v1.0.1 (a2a_router.py), Webhooks (GitHub/Gmail/Alertmanager)
 │   ├── auth_service/                   # פורט 8001 — Google OAuth 2.0, JWT (role + tenant_id), Token Refresh
@@ -571,12 +585,12 @@ devworkspace-ops-crew/
 │   ├── notification_service/           # פורט 8007 — Telegram Interactive/Voice/Multimodal Bot + Slack HITL
 │   ├── mcp_server_service/             # פורט 8008 — Unified MCP Gateway (JSON-RPC 2.0, Prompts, Dynamic Resources, 17 Tools incl. tools_sre.py & tools_security.py)
 │   └── audit_service/                  # פורט 8009 — MongoDB Immutable Audit, FinOps Aggregations, Replay & Eval Export
-├── evals/                              # 55/55 Deterministic & Hybrid LLM-as-a-Judge Evals Suite (incl. Phase 8)
+├── evals/                              # 57/57 Deterministic & Hybrid LLM-as-a-Judge Evals Suite (incl. Phase 8 & 8.6)
 ├── infra/
 │   ├── grafana/                        # Provisioned Dashboards (ops_crew_overview.json כולל פאנלי MCP ושלב 7)
 │   ├── k8s/                            # Kustomize base + local/prod overlays (namespace: devworkspace-ops-crew)
 │   ├── postgres/init-dbs.sql           # יצירת auth_db, hitl_db, scheduler_db
 │   └── prometheus/prometheus.yml       # הגדרות Scrape ל-10 המיקרוסרוויסים + alert_rules.yml
 ├── postman/                            # אוסף Postman v3 (13 תיקיות, 66 בקשות — כולל תיקייה 13 ל-Phase 8)
-└── tests/                              # 220/220 טסטים יחידתיים ואינטגרטיביים (כולל Phase 7, A2A, DBOS, Learned Memory & Graph)
+└── tests/                              # 250+ טסטים יחידתיים ואינטגרטיביים (כולל Phase 7, 8 & 8.6 Tomorrow.io)
 ```
