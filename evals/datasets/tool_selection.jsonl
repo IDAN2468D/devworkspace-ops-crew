@@ -21,3 +21,5 @@
 {"id": "ts_21", "prompt": "תכנן חופשה והשווה דירות ב-Airbnb לפי מרחק למרכז ותקציב", "expected_tool": "airbnb_search"}
 {"id": "ts_22", "prompt": "תמלל את סרטון ה-YouTube הזה, סכם לנקודות פעולה ושמור ב-Obsidian", "expected_tool": "get_transcript"}
 {"id": "ts_23", "prompt": "ערוך מצגת ב-Canva לפי ה-Brand Kit וייצא PDF לדרייב", "expected_tool": "canva_export_design"}
+{"id": "ts_24", "prompt": "/weather — תחזית מזג אוויר ברירת מחדל בראשון לציון (31.9730, 34.7925) דרך Tomorrow.io", "expected_tool": "tio_mcp_apps_show_summary"}
+{"id": "ts_25", "prompt": "/weather aqi — איך איכות האוויר והאבקנים בראשון לציון היום, בטוח לצאת לרוץ?", "expected_tool": "tio_mcp_apps_show_aqi_pollutant"}

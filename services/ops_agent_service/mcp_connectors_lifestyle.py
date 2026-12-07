@@ -12,6 +12,7 @@ from typing import Any
 from services.ops_agent_service.config import OpsAgentSettings
 from services.ops_agent_service.guardrails import wrap_untrusted_data
 from services.ops_agent_service.output_budget import budget_tool_output
+from services.ops_agent_service.weather_mcp_bridge import patch_tomorrow_io_entrypoints
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,11 @@ ZAPIER_READ_TOOLS = ["list_actions", "search_actions", "get_run_history"]
 AIRTABLE_READ_TOOLS = ["list_bases", "list_tables", "describe_table", "list_records", "search_records"]
 GMAPS_READ_TOOLS = ["maps_directions", "maps_distance_matrix", "maps_search_places", "maps_place_details"]
 AIRBNB_READ_TOOLS = ["airbnb_search", "airbnb_listing_details"]
-WEATHER_READ_TOOLS = ["weather_forecast", "geocoding", "air_quality", "flood_forecast"]
+WEATHER_READ_TOOLS = [
+    "tio_mcp_apps_show_upcoming", "tio_mcp_apps_show_summary", "tio_mcp_apps_show_current_6",
+    "tio_mcp_apps_show_aqi_mini", "tio_mcp_apps_show_aqi_6", "tio_mcp_apps_show_aqi_pollen",
+    "tio_mcp_apps_show_aqi_pollutant", "tio_mcp_apps_show_fire", "tio_mcp_apps_list_widgets",
+]
 SPOTIFY_READ_TOOLS = [
     "spotify_get_playback_state", "spotify_search", "spotify_get_playlists",
     "spotify_get_recently_played", "spotify_get_playlist", "spotify_get_devices",
@@ -63,6 +68,7 @@ class LifestyleMCPBundle:
 
         http_specs = (
             ("canva", settings.mcp_canva_url, CANVA_READ_TOOLS),
+            ("weather", settings.mcp_weather_url, WEATHER_READ_TOOLS),
         )
         for attr, url, allowlist in http_specs:
             if not url:
@@ -71,6 +77,8 @@ class LifestyleMCPBundle:
                 client = await stack.enter_async_context(
                     MCPTools(url=url, transport="streamable-http", include_tools=allowlist)
                 )
+                if attr == "weather":
+                    patch_tomorrow_io_entrypoints(client, url)
                 setattr(self, attr, client)
             except Exception as exc:
                 logger.warning("%s MCP unavailable (%s); using offline fallback", attr, exc)
@@ -78,7 +86,7 @@ class LifestyleMCPBundle:
         stdio_specs = (
             ("canva", settings.mcp_canva_cmd if self.canva is None else "", CANVA_READ_TOOLS),
             ("airbnb", settings.mcp_airbnb_cmd, AIRBNB_READ_TOOLS),
-            ("weather", settings.mcp_weather_cmd, WEATHER_READ_TOOLS),
+            ("weather", settings.mcp_weather_cmd if self.weather is None else "", WEATHER_READ_TOOLS),
             ("spotify", settings.mcp_spotify_cmd, SPOTIFY_READ_TOOLS),
         )
         env = dict(os.environ)

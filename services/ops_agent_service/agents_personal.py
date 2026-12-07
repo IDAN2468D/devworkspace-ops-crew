@@ -142,7 +142,14 @@ def build_personal_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]:
                 ls.weather or read_weather_forecast_mock,
                 ls.gmaps or read_gmaps_directions_mock,
             ],
-            instructions=["הפק תדריך תמציתי בעברית עם זיהוי התנגשויות יומן, מזג אוויר ותעדוף משימות."],
+            instructions=[
+                "הפק תדריך תמציתי בעברית עם זיהוי התנגשויות יומן, מזג אוויר ותעדוף משימות.",
+                (
+                    f"לכלי מזג האוויר (Tomorrow.io MCP) המר שם עיר ל-latitude/longitude עם units='metric'; "
+                    f"ללא עיר השתמש בברירת המחדל ראשון לציון ({settings.default_weather_city}: {settings.default_weather_lat:.4f}, {settings.default_weather_lng:.4f}). "
+                    "הדגש בראש ההודעה בעברית התראות פעולה: גשם >= 40%, עומס חום/קור, AQI חריג או אבקנים."
+                ),
+            ],
         ),
         Agent(
             name="KnowledgeAndStudyCoachAgent",

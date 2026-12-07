@@ -31,6 +31,7 @@ from services.ops_agent_service.mcp_connectors_lifeops import (
     read_whatsapp_messages_mock,
     youtube_transcript_mock,
 )
+from services.ops_agent_service.mcp_connectors_lifestyle import WEATHER_READ_TOOLS
 from shared.events import (
     ALL_TOPICS,
     TOPIC_COMMUTE_ALERT_READY,
@@ -98,9 +99,29 @@ def test_phase8_kafka_topics_and_config_defaults():
     for field_name in (
         "mcp_notion_url", "mcp_notion_cmd", "mcp_todoist_url", "mcp_todoist_cmd",
         "mcp_slack_url", "mcp_slack_cmd", "mcp_youtube_cmd", "mcp_canva_url",
-        "mcp_canva_cmd", "mcp_airbnb_cmd", "mcp_weather_cmd", "mcp_spotify_cmd",
+        "mcp_canva_cmd", "mcp_airbnb_cmd", "mcp_weather_url", "mcp_weather_cmd", "mcp_spotify_cmd",
     ):
         assert getattr(cfg, field_name) == ""
+    assert cfg.default_weather_city == "Rishon LeZion"
+    assert cfg.default_weather_lat == pytest.approx(31.9730)
+    assert cfg.default_weather_lng == pytest.approx(34.7925)
+
+    expected_weather_tools = {
+        "tio_mcp_apps_show_upcoming",
+        "tio_mcp_apps_show_summary",
+        "tio_mcp_apps_show_current_6",
+        "tio_mcp_apps_show_aqi_mini",
+        "tio_mcp_apps_show_aqi_6",
+        "tio_mcp_apps_show_aqi_pollen",
+        "tio_mcp_apps_show_aqi_pollutant",
+        "tio_mcp_apps_show_fire",
+        "tio_mcp_apps_list_widgets",
+    }
+    assert set(WEATHER_READ_TOOLS) == expected_weather_tools
+    assert len(WEATHER_READ_TOOLS) == 9
+    assert not any(
+        verb in tool for tool in WEATHER_READ_TOOLS for verb in ("create", "update", "delete", "write", "send")
+    )
 
 
 @pytest.mark.asyncio

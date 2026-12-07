@@ -13,6 +13,8 @@ TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("check_ingress_reachability", re.compile(r"(reachability|ingress|falsif|חשיפה\s+חיצונית)", re.I)),
     ("verify_spec_drift", re.compile(r"(spec\s+drift|סחיפת\s+תיעוד|200\s+lines|תקרת\s+200)", re.I)),
     ("morning_brief_digest", re.compile(r"(תדריך\s+בוקר|morning\s+brief)", re.I)),
+    ("tio_mcp_apps_show_aqi_pollutant", re.compile(r"(/weather\s+aqi|איכות\s+האוויר\s+והאבקנים|בטוח\s+לצאת\s+לרוץ)", re.I)),
+    ("tio_mcp_apps_show_summary", re.compile(r"(^/weather\b|tomorrow\.io|31\.9730)", re.I)),
     ("commute_weather_check", re.compile(r"(זמן\s+יציאה|google\s+maps|commute|תחזית\s+מזג\s+אוויר)", re.I)),
     ("receipt_audit_summary", re.compile(r"(קבלה\s+כפולה|stripe|ביקורת\s+קבלות|receipt\s+audit)", re.I)),
     ("lead_followup_scan", re.compile(r"(monday\.com|hubspot|follow-?up|לידים\s+ועסקאות)", re.I)),

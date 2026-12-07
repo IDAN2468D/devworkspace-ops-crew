@@ -110,20 +110,31 @@ class FocusAndMoodEnvironmentAgent:
 def build_lifestyle_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]:
     """Build the 3 Phase 8 Lifestyle Agno agents for OpsSupervisor."""
     lo, ls = mcp_bundle.lifeops, mcp_bundle.lifestyle
+    weather_rule = (
+        f"לכלי מזג האוויר (Tomorrow.io MCP) המר תמיד שם עיר ל-latitude/longitude עם units='metric'; "
+        f"ללא עיר השתמש בברירת המחדל ראשון לציון ({settings.default_weather_city}: {settings.default_weather_lat:.4f}, {settings.default_weather_lng:.4f}). "
+        "הדגש בראש ההודעה בעברית התראות פעולה: גשם >= 40%, עומס חום/קור, AQI חריג או אבקנים."
+    )
     return [
         Agent(
             name="LocalConciergeAndCommuteAgent",
             role="קונסיירז' מקומי וניווט (Read-Only): מחשב זמני יציאה ב-Google Maps ומזג אוויר ב-Weather MCP",
             model=model,
             tools=[ls.gmaps or read_gmaps_directions_mock, ls.weather or read_weather_forecast_mock],
-            instructions=["חשב זמני יציאה, עומסי תנועה והתראות מזג אוויר (Read-Only ללא פעולות כתיבה)."],
+            instructions=[
+                "חשב זמני יציאה, עומסי תנועה והתראות מזג אוויר (Read-Only ללא פעולות כתיבה).",
+                weather_rule,
+            ],
         ),
         Agent(
             name="VacationAndStayPlannerAgent",
             role="מתכנן חופשות: משווה דירות ב-Airbnb MCP (מתוקצב ל-4,000 תווים) עם מרחק ומזג אוויר ושומר ב-Airtable/Notion",
             model=model,
             tools=[ls.airbnb or airbnb_search_mock, ls.gmaps or read_gmaps_directions_mock, ls.weather or read_weather_forecast_mock, ls.airtable or read_airtable_records_mock],
-            instructions=["השווה דירות לפי תקציב, מרחק ותחזית; לעולם אל תזמין ישירות — הפקד טבלת השוואה דרך HITL."],
+            instructions=[
+                "השווה דירות לפי תקציב, מרחק ותחזית; לעולם אל תזמין ישירות — הפקד טבלת השוואה דרך HITL.",
+                weather_rule,
+            ],
         ),
         Agent(
             name="FocusAndMoodEnvironmentAgent",

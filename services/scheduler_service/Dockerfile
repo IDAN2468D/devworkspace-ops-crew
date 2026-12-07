@@ -11,6 +11,7 @@ COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__ini
 COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
 COPY services/mcp_server_service/tools_security.py ./services/mcp_server_service/tools_security.py
 COPY services/mcp_server_service/tools_sre.py ./services/mcp_server_service/tools_sre.py
+COPY services/mcp_server_service/weather_client.py ./services/mcp_server_service/weather_client.py
 COPY services/scheduler_service ./services/scheduler_service
 
 RUN mkdir -p /app/data

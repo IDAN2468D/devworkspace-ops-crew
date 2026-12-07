@@ -222,6 +222,11 @@ services:
       DBOS_ENABLED: ${DBOS_ENABLED:-false}
       LEARNED_MEMORY_ENABLED: ${LEARNED_MEMORY_ENABLED:-true}
       OUTPUT_BUDGET_CHARS: ${OUTPUT_BUDGET_CHARS:-4000}
+      MCP_WEATHER_URL: ${MCP_WEATHER_URL:-https://api.tomorrow.io/v4/weather-intelligence/mcp}
+      MCP_WEATHER_CMD: ${MCP_WEATHER_CMD:-}
+      DEFAULT_WEATHER_CITY: ${DEFAULT_WEATHER_CITY:-Rishon LeZion}
+      DEFAULT_WEATHER_LAT: ${DEFAULT_WEATHER_LAT:-31.9730}
+      DEFAULT_WEATHER_LNG: ${DEFAULT_WEATHER_LNG:-34.7925}
     ports:
       - "8004:8004"
     volumes:
@@ -278,6 +283,10 @@ services:
       SCHEDULER_AUTO_START: "true"
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MCP_WEATHER_URL: ${MCP_WEATHER_URL:-https://api.tomorrow.io/v4/weather-intelligence/mcp}
+      DEFAULT_WEATHER_CITY: ${DEFAULT_WEATHER_CITY:-Rishon LeZion}
+      DEFAULT_WEATHER_LAT: ${DEFAULT_WEATHER_LAT:-31.9730}
+      DEFAULT_WEATHER_LNG: ${DEFAULT_WEATHER_LNG:-34.7925}
     ports:
       - "8006:8006"
     volumes:
@@ -313,6 +322,10 @@ services:
       REDIS_URL: redis://redis:6379/0
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MCP_WEATHER_URL: ${MCP_WEATHER_URL:-https://api.tomorrow.io/v4/weather-intelligence/mcp}
+      DEFAULT_WEATHER_CITY: ${DEFAULT_WEATHER_CITY:-Rishon LeZion}
+      DEFAULT_WEATHER_LAT: ${DEFAULT_WEATHER_LAT:-31.9730}
+      DEFAULT_WEATHER_LNG: ${DEFAULT_WEATHER_LNG:-34.7925}
     ports:
       - "8007:8007"
     volumes:
@@ -344,6 +357,10 @@ services:
       HITL_SERVICE_URL: http://hitl-service:8002
       SCHEDULER_SERVICE_URL: http://scheduler-service:8006
       OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
+      MCP_WEATHER_URL: ${MCP_WEATHER_URL:-https://api.tomorrow.io/v4/weather-intelligence/mcp}
+      DEFAULT_WEATHER_CITY: ${DEFAULT_WEATHER_CITY:-Rishon LeZion}
+      DEFAULT_WEATHER_LAT: ${DEFAULT_WEATHER_LAT:-31.9730}
+      DEFAULT_WEATHER_LNG: ${DEFAULT_WEATHER_LNG:-34.7925}
     ports:
       - "8008:8008"
     depends_on:
