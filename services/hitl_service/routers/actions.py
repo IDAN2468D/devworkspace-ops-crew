@@ -11,7 +11,7 @@ from services.hitl_service.executors.preview import build_dry_run_preview
 from services.hitl_service.policy_engine import policy_engine
 from services.hitl_service.routers.helpers import (
     commit_or_return_duplicate,
-    execute_action_handler,
+    execute_action_handler_async,
     expire_record_if_stale,
     find_existing_by_idempotency,
     publish_expired_events,
@@ -112,7 +112,7 @@ async def enqueue_action(
     with hitl_main.get_hitl_session() as session:
         session.add(record)
         if should_auto_execute:
-            execute_action_handler(record, action_id, session)
+            await execute_action_handler_async(record, action_id, session)
             record.updated_at = datetime.now(UTC)
         action = commit_or_return_duplicate(session, record, tenant_id, idem_key)
 

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -121,6 +122,54 @@ def execute_action_handler(
     try:
         record.status = HITLActionStatus.APPROVED.value
         result = handler(record.payload)
+        if rollback_check is not None and isinstance(result, dict):
+            result = {**result, "rollback_readiness": rollback_check}
+        record.execution_result = result
+        record.status = HITLActionStatus.EXECUTED.value
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        record.status = HITLActionStatus.FAILED.value
+        record.execution_result = {"error": str(exc)}
+        record.updated_at = datetime.now(UTC)
+        session.commit()
+        session.refresh(record)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Execution failed for '{action_id}': {exc}",
+        ) from exc
+
+
+async def execute_action_handler_async(
+    record: PendingActionModel,
+    action_id: str,
+    session: Any,
+) -> dict[str, Any]:
+    """Non-blocking wrapper running sync write handlers in a worker thread so /health stays responsive."""
+    from services.hitl_service import main as hitl_main
+
+    handler = hitl_main.WRITE_HANDLERS.get(record.action_type)
+    if not handler:
+        raise HTTPException(
+            status_code=500,
+            detail=f"No execution handler registered for '{record.action_type}'",
+        )
+
+    rollback_check: dict[str, Any] | None = None
+    if record.risk_level in {r.value for r in HIGH_IMPACT_RISKS}:
+        try:
+            rollback_check = verify_rollback_ready(
+                record.action_type,
+                RiskLevel(record.risk_level),
+                record.payload,
+            )
+        except RollbackNotReadyError as exc:
+            raise HTTPException(status_code=412, detail=str(exc)) from exc
+
+    try:
+        record.status = HITLActionStatus.APPROVED.value
+        result = await asyncio.to_thread(handler, record.payload)
         if rollback_check is not None and isinstance(result, dict):
             result = {**result, "rollback_readiness": rollback_check}
         record.execution_result = result

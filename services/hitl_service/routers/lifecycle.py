@@ -7,7 +7,7 @@ from services.hitl_service.executors.preview import build_dry_run_preview
 from services.hitl_service.rollback import UndoNotSupportedError, execute_rollback
 from services.hitl_service.routers.helpers import (
     TOPIC_HITL_ACTION_UNDONE,
-    execute_action_handler,
+    execute_action_handler_async,
     expire_record_if_stale,
     publish_expired_events,
     resolve_idempotency_key,
@@ -103,7 +103,7 @@ async def decide_action(
             if not decision.approve:
                 record.status = HITLActionStatus.REJECTED.value
             else:
-                execute_action_handler(record, action_id, session)
+                await execute_action_handler_async(record, action_id, session)
             session.commit()
             session.refresh(record)
             action = HITLActionResponse.model_validate(record)

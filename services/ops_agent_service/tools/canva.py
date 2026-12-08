@@ -93,8 +93,8 @@ async def execute_canva_write_live(operation: str, payload: dict[str, Any]) -> d
             for _ in range(10):
                 if not (job_id and token):
                     break
-                wait_s = min(float((res.get("polling_policy") or {}).get("wait_seconds", 4)), 6.0)
-                await asyncio.sleep(max(wait_s, 2.0))
+                wait_s = min(float((res.get("polling_policy") or {}).get("wait_seconds", 6)), 10.0)
+                await asyncio.sleep(max(wait_s, 3.0))
                 poll = _extract_mcp_json(
                     await mcp.session.call_tool(
                         "get-create-design-async-job",
@@ -102,6 +102,7 @@ async def execute_canva_write_live(operation: str, payload: dict[str, Any]) -> d
                     )
                 )
                 res = poll
+                token = poll.get("continuation_token") or token
                 status = str(poll.get("status") or "").lower()
                 if status in ("completed", "success", "failed") or poll.get("designs") or poll.get("design"):
                     break
