@@ -154,6 +154,38 @@ def _extract_hitl_action_id_from_reply(reply_message: dict[str, Any]) -> str | N
     return None
 
 
+def _extract_hitl_result_links(hitl_response: dict[str, Any]) -> list[tuple[str, str]]:
+    """Extract (label, url) pairs from HITL execution_result (e.g. Canva design/export links)."""
+    exec_res = hitl_response.get("execution_result")
+    if not isinstance(exec_res, dict):
+        return []
+    links: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def _add(label: str, raw_url: Any) -> None:
+        url = str(raw_url or "").strip()
+        if url.startswith(("http://", "https://")) and url not in seen:
+            seen.add(url)
+            links.append((label, url))
+
+    live = exec_res.get("live")
+    res = live.get("result") if isinstance(live, dict) else None
+    if isinstance(res, dict):
+        design = res.get("design")
+        if isinstance(design, dict):
+            did = str(design.get("id") or "").strip()
+            lbl = f"🎨 עיצוב ב-Canva ({did})" if did else "🎨 פתח עיצוב ב-Canva"
+            _add(lbl, design.get("edit_url") or design.get("url"))
+        for idx, item in enumerate(res.get("designs") or [], start=1):
+            if isinstance(item, dict):
+                _add(f"🎨 אופציה {idx} ב-Canva", item.get("edit_url") or item.get("url"))
+        _add("⬇️ קובץ ייצוא Canva", res.get("export_url") or res.get("download_url") or res.get("url"))
+        for idx, u in enumerate(res.get("urls") or [], start=1):
+            _add(f"⬇️ קובץ ייצוא Canva #{idx}", u)
+    _add("🔗 קישור", exec_res.get("html_link") or exec_res.get("url"))
+    return links
+
+
 def create_live_progress(
     chat_id: str,
     message_id: int,

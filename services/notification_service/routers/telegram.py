@@ -19,6 +19,7 @@ from services.notification_service.services.dispatcher import (
     settings,
 )
 from services.notification_service.services.telegram_client import (
+    _extract_hitl_result_links,
     _register_telegram_bot_commands,
     _telegram_api_post,
 )
@@ -79,11 +80,14 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
             source_label="בטלגרם",
         )
         pdf_url = str((pdf_result or {}).get("url") or "")
+        result_links = _extract_hitl_result_links(hitl_response) if approve else []
         ack_text = (
             f"✅ Action {action_id} approved and executed"
             if approve
             else f"❌ Action {action_id} rejected"
         )
+        for label, url in result_links:
+            ack_text += f"\n{label}: {url}"
         if pdf_url:
             ack_text += f"\n📄 PDF בדרייב: {pdf_url}"
         result: dict[str, Any] = {
@@ -96,6 +100,7 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
         if pdf_result:
             result["drive_pdf"] = pdf_result
     except HTTPException as exc:
+        result_links = []
         ack_text = f"⚠️ Action {action_id}: {exc.detail}"
         result = {
             "ok": False,
@@ -108,7 +113,12 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
     if callback_query_id:
         await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": ack_text[:200]})
     if chat_id:
-        await api_post("sendMessage", {"chat_id": chat_id, "text": ack_text})
+        msg_payload: dict[str, Any] = {"chat_id": chat_id, "text": ack_text}
+        if result_links:
+            msg_payload["reply_markup"] = {
+                "inline_keyboard": [[{"text": lbl, "url": url}] for lbl, url in result_links[:4]]
+            }
+        await api_post("sendMessage", msg_payload)
     return result
 
 
