@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -138,3 +139,12 @@ def execute_action_handler(
             status_code=500,
             detail=f"Execution failed for '{action_id}': {exc}",
         ) from exc
+
+
+async def execute_action_handler_async(
+    record: PendingActionModel,
+    action_id: str,
+    session: Any,
+) -> dict[str, Any]:
+    """Run execute_action_handler in a worker thread for async FastAPI endpoints."""
+    return await asyncio.to_thread(execute_action_handler, record, action_id, session)
