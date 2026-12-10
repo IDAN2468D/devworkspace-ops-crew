@@ -474,3 +474,32 @@ flowchart LR
 - **Config & Infra:** משתני סביבה `MCP_TIINGO_CMD`, `TIINGO_API_KEY`, `MCP_COUPLER_URL`, `COUPLER_API_TOKEN`, `MARKET_WATCHLIST`, `MARKET_ALERT_THRESHOLD_PCT`, `EVENT_SWARM_DEBOUNCE_SECONDS`, `VOICE_BRIEFING_CRON`, `OPS_CONTROL_MODE` ב-`.env.example`, `docker-compose.yml` ו-`infra/k8s/base/configmap.yaml`.
 - **Grafana & Prometheus:** פאנלים 21–24 ב-`infra/grafana/provisioning/dashboards/ops_crew_overview.json` ו-4 כללי התראה ב-`infra/prometheus/alert_rules.yml` (`MarketVolatilityAlertSpike`, `HighEventSwarmDebounceRate`, `LowHITLRejectToLearnRate`, `HighVoiceBriefingLatency`).
 - **Postman & Evals:** תיקייה `14 - Finance, Markets & Autonomous Platform (Phase 9)` (`6` בקשות, `72` סה"כ) ו-**67 תרחישי Evals דטרמיניסטיים** (`100%` מעבר ב-`--strict`).
+
+---
+
+# SPEC — שלב 10: Enterprise Hardening, Verified Autonomy & Intelligence Upgrade (`devworkspace-ops-crew`)
+
+כלל קובצי ה-Python תחת `services/`, `shared/` ו-`evals/` עומדים בתקרת **<=200 שורות קוד** הנאכפת ב-CI באמצעות `scripts/check_line_limits.py`, עם `In-Memory Fallback` מלא ואפס שינויים בתיקיית `app/` המורשת.
+
+## 1. חוזים, אירועים (30 נושאים) ומיגרציית Alembic
+- **`shared/schemas_phase10.py`:** מודלי Pydantic v2: `MCPToolPin`, `SandboxRunResult`, `PlaybookStep`, `PlaybookDAG`, `ServiceScorecard`, `ConsensusVerdict`.
+- **`shared/events.py` + `shared/events_topics.py`:** פיצול ל-<=200 LOC והוספת 4 נושאי Kafka חדשים (**30 נושאים ב-`ALL_TOPICS`**): `mcp.security.alert`, `ci.sandbox.verified`, `playbook.executed`, `redteam.finding.detected`.
+- **`services/scheduler_service/alembic/versions/002_phase10_tables.py`:** מיגרציית PostgreSQL ליצירת הטבלאות `kg_edges` (עם אינדקס `(tenant_id, source_entity, valid_to)`), `playbooks` (עם אינדקס `tenant_id`) ו-`mcp_tool_pins` (מפתח מורכב `(server_name, tool_name)`).
+
+## 2. אבטחת MCP, CI Sandbox ו-HITL מורחב (Phase 10.1)
+- **`services/mcp_server_service/mcp_firewall.py` + `ops_agent_service/mcp_client.py`:** חתימת `SHA-256` לכל כלי `tools/list`, זיהוי Tool Poisoning/Rug Pull (נשלט ע"י `MCP_FIREWALL_MODE`) וניתוב חריגות ל-`CRITICAL` HITL (`mcp_pin_override`).
+- **`services/ops_agent_service/{sandbox_runner.py,ci_healer.py}`:** הרצת Patch + `pytest` + `ruff` בתוך Sandbox מבודד (`E2B` / `Docker` / `Mock`) לפני הצעת PR (`ci_verified_pr_open`, `HIGH` HITL).
+- **`services/hitl_service/{rollback_handlers_ext.py,rollback.py,routers/batch_actions.py,policies.yaml}` + `notification_service/services/batch_commands.py`:** מבצעי Undo ל-GitHub/Jira/Todoist/LearnedMemory, נקודת קצה `POST /hitl/actions/batch-approve` ופקודת `/approve_low` בטלגרם לפעולות `LOW` בלבד.
+
+## 3. מודיעין חיפוש, קאש סמנטי, גרף מתמיד וניתוב מודלים (Phase 10.2)
+- **`services/search_service/{bilingual_terms.py,query_rewriter.py,reranker.py}`:** הרחבת שאילתות דו-לשונית עברית↔אנגלית ו-Reranker רב-מצבי (`RERANKER_MODE=gemini|cross_encoder|lexical`).
+- **`services/ops_agent_service/{semantic_cache_embedder.py,semantic_cache.py}`:** Dense Embeddings (`SEMANTIC_CACHE_EMBEDDER=gemini|local|fallback`) עם Fallback ל-`3-gram` ובידוד `tenant_id` קשיח.
+- **`services/ops_agent_service/{kg_store.py,knowledge_graph.py}`:** התמדת קשתות `BiTemporalKnowledgeGraph` ב-PostgreSQL (`InMemory` Fallback) ו-`traverse_blast_radius` ב-Multi-Hop BFS.
+- **`services/ops_agent_service/{model_router_cache.py,model_router.py}`:** תמיכת Gemini Context Caching (`GEMINI_CONTEXT_CACHE_ENABLED`), מעקב `EWMA Latency` (`MODEL_EWMA_LATENCY_MS_LIMIT=8000`) ואכיפת תקציב יומי לטננט.
+
+## 4. Playbook Compiler, Service Catalog (27 MCP Tools), Voice Summarizer, Consensus & Fuzzer (Phase 10.3–10.4)
+- **`services/ops_agent_service/{playbook_compiler.py,service_catalog.py,routers/ops_catalog.py}` + `scheduler_service/playbook_runner.py` + `api_gateway/security.py`:** חשיפת `POST /api/v1/playbooks/compile` (`HITL MEDIUM`) ו-`GET /api/v1/catalog/scorecards` דרך `api-gateway` עם RBAC ו-`X-Tenant-ID`, והרצת Playbooks דרך `DBOS`.
+- **`services/mcp_server_service/{tools_catalog.py,tools_registry.py}`:** רישום `get_service_scorecard`, `get_blast_radius` ו-`compile_playbook` (**27 כלי MCP Gateway סה"כ**).
+- **`services/notification_service/{voice_summarizer.py,voice_reply.py,services/voice_briefing.py}`:** סיכום עברי מדובר טבעי (`VOICE_SUMMARY_TARGET_SECONDS=30`, ~90–120 מילים) עם כפתורי המשך אינטראקטיביים בטלגרם.
+- **`services/ops_agent_service/adversarial_consensus.py` + `evals/redteam_fuzzer.py`:** קונצנזוס יריב (`Proposer` vs `Critic`, `CONSENSUS_MIN_CONFIDENCE=0.65`) ו-Nightly Red-Team Fuzzer ב-`.github/workflows/evals_nightly.yml`.
+- **Observability, Postman & Evals:** פאנלי Grafana **25–28** ב-`ops_crew_overview.json`, תיקייה **15** ב-Postman, ו-**80 תרחישי Evals דטרמיניסטיים** (`100%` מעבר ב-`--strict`).

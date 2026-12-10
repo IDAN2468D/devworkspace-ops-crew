@@ -203,3 +203,32 @@
 | **FR-9.6** | **Event-Driven Kafka Swarms** | נתב אירועים חי (`event_swarm_router.py`) המאזין ל-`webhook.gmail.received`, `webhook.github.received`, `market.threshold.breached` ו-`finance.cashflow.anomaly` עם `60s` Redis Debounce ועטיפת `<untrusted_data>`. | Read-Only + `HITL v2` | P0 |
 | **FR-9.7** | **Voice-First Daily Briefing & Voice HITL** | תדריך בוקר קולי בעברית (`07:30` Asia/Jerusalem) ותמיכה באישור/דחייה קוליים של `HITL` (חסימת ביצוע ישיר ל-`HIGH`/`CRITICAL` ללא `action_id` וביטוי אישור מפורש). | `HIGH`/`CRITICAL` Blocked without `action_id` | P1 |
 | **FR-9.8** | **24/7 Mobile Ops Control** | פקודות טלגרם `/ops status`, `/ops cost`, `/ops market` ו-`/ops restart <service>` עם אימות `admin` RBAC, Allowlist שירותים קנוניים ו-`ops_service_restart` כ-`CRITICAL` HITL (`allow_auto_approve=false`, `ttl_seconds=600`). | `admin` RBAC + `CRITICAL` HITL | P1 |
+
+---
+
+# PRD — שלב 10: Enterprise Hardening, Verified Autonomy & Intelligence Upgrade (`devworkspace-ops-crew`)
+
+- **ענף יעד:** `feat/phase10-hardening-verified-autonomy`
+- **תאריך עדכון:** `2026-12-10`
+
+## מטרת העדכון (Phase 10)
+
+הפיכת `DevWorkspace Ops Crew` למערכת **מאומתת, חסינה, חכמה ונקייה מחוב טכני** (`0` קבצים מעל `200` שורות תחת `services/`, `shared/`, `evals/` עם שער CI קשיח `scripts/check_line_limits.py`), עם **27 כלי `MCP Gateway`**, **30 נושאי Kafka**, **80 תרחישי Evals דטרמיניסטיים**, **פאנלי Grafana 25–28** ו**תיקייה 15 ב-Postman**.
+
+## דרישות פונקציונליות (Phase 10 — FR-10.1 עד FR-10.13)
+
+| מזהה | מודול / יכולת | דרישה פונקציונלית | רמת HITL / מדד הצלחה | עדיפות |
+| :--- | :--- | :--- | :---: | :---: |
+| **FR-10.1** | **MCP Security Firewall & Pinning** | חתימת `SHA-256` לכל `tools/list` מ-26 מחברי MCP, סריקת `Tool Poisoning` וזיהוי `Rug Pull` מול Lockfile מתמיד. | `CRITICAL` HITL (`mcp_pin_override`, `600s`) | P0 |
+| **FR-10.2** | **Sandboxed CI Healer** | שדרוג `ci_healer.py` עם `sandbox_runner.py` (`E2B` / `Docker` / `Mock`) להרצת Patch + `pytest` + `ruff` והצמדת הוכחת מעבר ל-PR. | `HIGH` HITL (`ci_verified_pr_open`, `1800s`) | P0 |
+| **FR-10.3** | **Extended HITL Rollback & `/approve_low`** | מבצעי `Undo` ל-`GitHub`, `Jira`, `Todoist/Notion` ו-`save_learning` (Soft-Expire), ופקודת `/approve_low` + `POST /hitl/actions/batch-approve` לפעולות `LOW` בלבד. | `LOW` Batch + `admin`/`developer` Undo | P0 |
+| **FR-10.4** | **Bilingual RAG & LLM/Cross-Encoder Reranker** | הרחבת שאילתות עברית↔אנגלית (`bilingual_terms.py`) ושדרוג `reranker.py` למצב `RERANKER_MODE` (`gemini`/`cross_encoder`/`lexical`). | שיפור Precision@5 בעברית↔אנגלית | P0 |
+| **FR-10.5** | **Dense Semantic Cache v2** | שדרוג `semantic_cache.py` עם `semantic_cache_embedder.py` (Dense Embeddings + `3-gram` Fallback) ובידוד `tenant_id` קשיח. | `0%` דליפת קאש בין טננטים | P1 |
+| **FR-10.6** | **Persistent Knowledge Graph + Multi-Hop BFS** | התמדת קשתות `BiTemporalKnowledgeGraph` ב-PostgreSQL (`kg_store.py` + Alembic `002_phase10_tables`) וחישוב `Blast Radius` רב-שלבי (`traverse_blast_radius`). | שרידות אחרי Restart + עומק 3 | P1 |
+| **FR-10.7** | **ModelRouter Context Caching & EWMA** | `model_router_cache.py` לתמיכת Gemini Context Caching, מעקב `EWMA Latency` למעבר יזום לפני Timeout, ואכיפת תקציב יומי לטננט. | חיסכון עלות ומניעת חריגת תקציב | P1 |
+| **FR-10.8** | **NL-to-Playbook DAG Compiler** | פקודת `/playbook <תיאור>` בטלגרם ו-`POST /api/v1/playbooks/compile` הממירים NL ל-`PlaybookDAG` מאומת (`Pydantic` + מניעת לולאות) עם הרצה על `scheduler_service` + `DBOS`. | `MEDIUM` HITL (`playbook_activate`, `1800s`) | P0 |
+| **FR-10.9** | **Service Catalog & 27 MCP Tools** | קטלוג ל-10 המיקרוסרוויסים (`Gold`/`Silver`/`Bronze`/`NeedsAction`) חשוף ב-`GET /api/v1/catalog/scorecards` ו-3 כלי MCP חדשים (`get_service_scorecard`, `get_blast_radius`, `compile_playbook` — **27 כלים סה"כ**). | Read-Only + משימת תיקון בירידת ציון | P1 |
+| **FR-10.10** | **Smart Hebrew Voice Summarizer** | החלפת חיתוך `800` התווים ב-`voice_summarizer.py` לסיכום עברי מדובר טבעי (`25–35s`, ~90–120 מילים) עם כפתורי Inline בטלגרם. | Read-Only | P1 |
+| **FR-10.11** | **Adversarial Consensus (SRE & Finance)** | `adversarial_consensus.py` (`Proposer` מול `Critic`) ל-`IncidentSREAgent` ו-`MarketAndPortfolioWatcherAgent` עם `confidence_score` וסף `0.65`. | סינון התראות מתחת ל-`0.65` | P1 |
+| **FR-10.12** | **Nightly Red-Team Fuzzer** | `evals/redteam_fuzzer.py` להזרקת מתקפות Prompt Injection, Tool Shadowing ודליפת PII וייצוא מועמדי רגרסיה ל-`guardrails_redteam.jsonl`. | `LOW` HITL (`redteam_dataset_append`) + `evals_nightly.yml` | P1 |
+| **FR-10.13** | **200-Line Refactor & Live CI Gate** | פיצול כל 24 הקבצים החורגים מ-`200` שורות, הוספת `scripts/check_line_limits.py` ל-`ci.yml`, ו-`80/80` Evals ב-`--strict`. | **0 קבצים מעל 200 שורות** | P0 |

@@ -13,6 +13,7 @@ from services.notification_service.voice_streaming import (  # noqa: F401
     _extract_stream_piece,
     stream_tts_sentences,
 )
+from services.notification_service.voice_summarizer import summarize_for_hebrew_voice
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +39,10 @@ async def synthesize_speech_bytes(
     *,
     voice: str = "he-IL-HilaNeural",
     dry_run: bool = False,
+    target_seconds: int | None = None,
 ) -> bytes:
     """Synthesize spoken MP3 audio bytes via edge-tts (with deterministic dry_run fallback)."""
-    spoken = strip_markdown_for_speech(text)
+    spoken = summarize_for_hebrew_voice(text, target_seconds=target_seconds).spoken_text
     if not spoken:
         return b""
     if dry_run:
@@ -74,11 +76,13 @@ async def send_telegram_voice_reply(
     bot_token = str(getattr(settings, "telegram_bot_token", "") or "").strip()
     is_dry = dry_run if dry_run is not None else (not bool(bot_token))
     voice = str(getattr(settings, "telegram_voice_name", "he-IL-HilaNeural") or "he-IL-HilaNeural")
-    spoken = strip_markdown_for_speech(text)
+    target_sec = getattr(settings, "voice_summary_target_seconds", None)
+    summary = summarize_for_hebrew_voice(text, target_seconds=target_sec)
+    spoken = summary.spoken_text
     if not spoken:
         return {"ok": False, "skipped": True, "reason": "empty_text"}
 
-    audio_bytes = await synthesize_speech_bytes(spoken, voice=voice, dry_run=is_dry)
+    audio_bytes = await synthesize_speech_bytes(spoken, voice=voice, dry_run=is_dry, target_seconds=target_sec)
     if not audio_bytes:
         return {"ok": False, "mode": "live" if not is_dry else "dry_run", "error": "tts_empty"}
 
@@ -90,6 +94,10 @@ async def send_telegram_voice_reply(
             "voice": voice,
             "bytes": len(audio_bytes),
             "spoken_preview": spoken[:120],
+            "was_summarized": summary.was_summarized,
+            "word_count": summary.word_count,
+            "estimated_seconds": summary.estimated_seconds,
+            "inline_keyboard": summary.inline_keyboard,
         }
 
     url = f"https://api.telegram.org/bot{bot_token}/sendAudio"

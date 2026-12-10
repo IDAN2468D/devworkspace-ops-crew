@@ -18,6 +18,9 @@ from services.hitl_service.routers.actions import (
 from services.hitl_service.routers.actions import (
     router as actions_router,
 )
+from services.hitl_service.routers.batch_actions import (
+    router as batch_actions_router,
+)
 from services.hitl_service.routers.helpers import (
     METRIC_HITL_ACTIONS_EXPIRED,
     TOPIC_HITL_ACTION_EXPIRED,
@@ -75,6 +78,7 @@ metrics_registry = register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 init_tracing(app, settings.service_name)
 app.include_router(actions_router)
+app.include_router(batch_actions_router)
 
 __all__ = [
     "EditActionRequest",

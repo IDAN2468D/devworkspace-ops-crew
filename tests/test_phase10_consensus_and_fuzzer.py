@@ -229,3 +229,56 @@ class TestRedTeamFuzzer:
         dedup = fuzzer.export_candidates(report.findings, dataset, hitl_approved=True)
         assert dedup["appended_count"] == 0
         assert len(dataset.read_text(encoding="utf-8").splitlines()) == 1
+
+
+class TestConsensusAgentWiring:
+    def test_incident_sre_agent_wires_adversarial_consensus_filtering(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from services.ops_agent_service.agents_sre import IncidentSREAgent
+
+        rollback_calls: list[str] = []
+        monkeypatch.setattr(
+            "services.ops_agent_service.agents_sre.request_sre_rollback",
+            lambda svc, **_kw: rollback_calls.append(svc) or "queued",
+        )
+        agent = IncidentSREAgent(consensus_engine=AdversarialConsensusEngine(min_confidence=0.65))
+
+        # High-confidence telemetry passes consensus and queues HITL rollback
+        approved = agent.investigate(
+            {"service_name": "api-gateway", "alert_name": "High5xxRate", "severity": "HIGH"},
+            queue_hitl=True,
+        )
+        assert agent.last_verdict is not None and agent.last_verdict.approved_for_alert is True
+        assert approved.recommended_action == "rollback"
+        assert rollback_calls == ["api-gateway"]
+
+        # Missing evidence is suppressed by consensus: no HITL rollback, downgraded to observe
+        rollback_calls.clear()
+        suppressed = agent.investigate(
+            {"service_name": "api-gateway", "alert_name": "UnverifiedSpike", "severity": "HIGH", "evidence_refs": []},
+            queue_hitl=True,
+        )
+        assert agent.last_verdict is not None and agent.last_verdict.approved_for_alert is False
+        assert suppressed.confidence < 0.65
+        assert suppressed.recommended_action == "observe"
+        assert rollback_calls == []
+
+    def test_market_watcher_agent_wires_adversarial_consensus_filtering(self) -> None:
+        from datetime import UTC, datetime
+
+        from services.ops_agent_service.agents_finance_markets import MarketAndPortfolioWatcherAgent
+        from shared.schemas_phase9 import MarketQuote
+
+        agent = MarketAndPortfolioWatcherAgent(consensus_engine=AdversarialConsensusEngine(min_confidence=0.65))
+        quote = MarketQuote(
+            symbol="NVDA", asset_type="stock", price=152.0, change_pct_24h=4.6, currency="USD", as_of=datetime.now(UTC)
+        )
+
+        approved = agent.evaluate_watchlist(quotes=[quote], threshold_pct=3.0)
+        assert len(approved["breaches"]) == 1 and len(approved["events"]) == 1
+        assert approved["breaches"][0]["consensus"]["approved_for_alert"] is True
+
+        suppressed = agent.evaluate_watchlist(quotes=[quote], threshold_pct=3.0, evidence_refs=[])
+        assert suppressed["breaches"] == [] and suppressed["events"] == []
+        assert len(suppressed["suppressed_breaches"]) == 1
+        assert suppressed["suppressed_breaches"][0]["consensus"]["approved_for_alert"] is False
+

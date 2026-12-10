@@ -12,6 +12,8 @@ _ROUTE_ATTRS: tuple[tuple[str, str], ...] = (
     ("/api/v1/hitl", "hitl_service_url"),
     ("/api/v1/rag", "rag_service_url"),
     ("/api/v1/ops", "ops_agent_service_url"),
+    ("/api/v1/playbooks", "ops_agent_service_url"),
+    ("/api/v1/catalog", "ops_agent_service_url"),
     ("/api/v1/mcp-server", "mcp_server_service_url"),
     ("/api/v1/mcp", "ops_agent_service_url"),
     ("/api/v1/search", "search_service_url"),

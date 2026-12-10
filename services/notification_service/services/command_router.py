@@ -11,6 +11,7 @@ from services.notification_service.multimodal import (
     has_photo_message,
     has_voice_message,
 )
+from services.notification_service.services.batch_commands import handle_approve_low_command
 from services.notification_service.services.dispatcher import resolve_hook, settings
 from services.notification_service.services.ops_commands import handle_ops_command
 from services.notification_service.services.schedule_parser import (  # noqa: F401
@@ -129,6 +130,13 @@ async def _dispatch_slash_command(
         return await _handle_delete_job_command(chat_id, args)
     if cmd == "/pending":
         return await _handle_pending_command(chat_id)
+    if cmd == "/approve_low":
+        return await handle_approve_low_command(chat_id, args=args, send_fn=send_safe)
+    if cmd == "/playbook":
+        if not args:
+            await send_safe(chat_id, "⚠️ שימוש: `/playbook <תיאור אוטומציה בשפה טבעית>`")
+            return {"ok": False, "source": "telegram", "type": "playbook", "error": "empty_description"}
+        return await _handle_playbook_command(chat_id, args, send_safe)
 
     if cmd == "/avatar":
         avatar_text, avatar_kb = build_simli_avatar_markup(settings.simli_mini_app_url)
@@ -168,3 +176,23 @@ async def _dispatch_slash_command(
         f"❓ פקודה לא מוכרת '{cmd}'. שלח /help לרשימת הפקודות, או כתוב הודעה חופשית לביצוע משימה.",
     )
     return {"ok": False, "source": "telegram", "type": "unknown_command", "command": cmd}
+
+
+async def _handle_playbook_command(chat_id: str, description: str, send_safe: Any) -> dict[str, Any]:
+    import httpx
+
+    url = f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/playbooks/compile"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(url, json={"description": description, "tenant_id": "default"})
+            resp.raise_for_status()
+            data = resp.json()
+    except Exception:
+        from services.ops_agent_service.playbook_compiler import PlaybookCompiler
+
+        dag = PlaybookCompiler().compile(description, tenant_id="default")
+        data = {"playbook": dag.model_dump(mode="json"), "source": "local_fallback"}
+    pb = data.get("playbook") or data
+    msg = f"🧩 Playbook קומפל: `{pb.get('playbook_id', 'pb')}` ({len(pb.get('steps') or [])} שלבים) — ממתין לאישור HITL."
+    await send_safe(chat_id, msg)
+    return {"ok": True, "source": "telegram", "type": "playbook", "result": data}

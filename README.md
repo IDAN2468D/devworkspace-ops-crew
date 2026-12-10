@@ -2,12 +2,12 @@
 
 # 🚀 DevWorkspace Ops Crew
 
-### מערכת Multi-Agent אוטונומית (10 מיקרוסרוויסים + 29 סוכני Agno 2.5+ + Unified MCP Gateway עם 24 כלים + 26 חיבורי MCP חיצוניים Read-Only + 26 נושאי Kafka + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם Finance Intelligence, Self-Improving HITL Loop, Event-Driven Kafka Swarms, Voice Briefing, Mobile `/ops` Control, Kubernetes, אוואטר Simli ובוט Telegram קולי חי
+### מערכת Multi-Agent אוטונומית ומאומתת (10 מיקרוסרוויסים + 29 סוכני Agno 2.5+ + Unified MCP Gateway עם 27 כלים + 26 חיבורי MCP חיצוניים Read-Only מוגני Firewall + 30 נושאי Kafka + A2A v1.0.1 + DBOS Transact + MongoDB Audit & Replay) עם MCP Security Firewall, Sandboxed CI Healer, Playbook DAG Compiler, Service Catalog, Bilingual RAG, Adversarial Consensus, Nightly Red-Team Fuzzer, אוואטר Simli ובוט Telegram קולי חכם
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-10%20Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Agno Multi-Agent](https://img.shields.io/badge/Agno%202.5%2B-29%20AI%20Agents%20%2B%2024%20MCP%20Tools-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
-[![Phase 9 Finance & Autonomous](https://img.shields.io/badge/Phase%209-29%20Agents%20%2B%2026%20MCPs%20%2B%2026%20Kafka-059669?style=for-the-badge)](#-שלב-9--finance-intelligence--autonomous-self-improving-platform)
+[![Agno Multi-Agent](https://img.shields.io/badge/Agno%202.5%2B-29%20AI%20Agents%20%2B%2027%20MCP%20Tools-6366F1?style=for-the-badge&logo=openai&logoColor=white)](https://github.com/agno-agi/agno)
+[![Phase 10 Hardening & Autonomy](https://img.shields.io/badge/Phase%2010-200--LOC%20Gate%20%2B%2027%20MCP%20%2B%2030%20Kafka-059669?style=for-the-badge)](#-שלב-10--enterprise-hardening-verified-autonomy--intelligence-upgrade)
 [![A2A v1.0.1 + DBOS](https://img.shields.io/badge/A2A%20v1.0.1%20%2B%20DBOS-Durable%200%25%20Dupes-7C3AED?style=for-the-badge)](#-שלב-7--פלטפורמת-autonomous-engineering--ops)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%20%2B%20DLQ-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
 [![Elasticsearch + ChromaDB](https://img.shields.io/badge/Hybrid%20Search-ES%208.15%20%2B%20ChromaDB%20RRF-005571?style=for-the-badge&logo=elasticsearch&logoColor=white)](https://www.elastic.co/)
@@ -18,7 +18,7 @@
 [![Kubernetes & Docker](https://img.shields.io/badge/K8s%20%2B%20Docker-devworkspace--ops--crew-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Simli Avatar & Voice](https://img.shields.io/badge/Telegram-Voice%20%2B%20Simli%20Mini%20App-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](#-אוואטר-simli-ומענה-קולי-בעברית-בטלגרם)
 [![Tests](https://img.shields.io/badge/Pytest-288%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
-[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-67%2F67%20Deterministic%20%2B%20LLM--Judge-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
+[![Evals Gate](https://img.shields.io/badge/Agents%20Evals-80%2F80%20Deterministic%20%2B%20Red--Team%20Fuzzer-8B5CF6?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Runtime & K8s Audit](https://img.shields.io/badge/Runtime%20%26%20K8s%20Audit-22%2F22%20Passing-10B981?style=for-the-badge)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#-הרצת-טסטים-agents-evals-ובדיקות-איכות)
 
@@ -48,6 +48,7 @@
 | 🤖 **שלב 7 — Autonomous Engineering & Ops Platform** | **7 סוכנים אוטונומיים חדשים**, **5 זרימות עבודה פרואקטיביות 24/7**, **Tool Output Budgeting** (`4,000` תווים), **HITL-Gated Agno Learned Memory**, **DBOS Transact Durable Execution** (`0%` כפילות צעדים), שער **A2A v1.0.1** (`/.well-known/agent-card.json` חתום JWS + `/api/v1/a2a/tasks` SSE & `input-required`), **Bi-Temporal Knowledge Graph** ו-**6 מדיניות HITL חדשות**. |
 | 🌍 **שלב 8 — Personal, Business & Lifestyle Ops (+8.6 Tomorrow.io)** | **13 סוכנים חדשים (27 סה"כ)** במצב `route`, חיבורי MCP חיצוניים פעילים ומאומתים (`Notion`, `Slack`, `Todoist`, `YouTube`, `Airbnb` עם `--ignore-robots-txt`, **`Tomorrow.io MCP App`** ב-`streamable-http` ללא מפתח API עם 9 כלי `tio_mcp_apps_*`, `Spotify`), **17 מדיניות HITL חדשות** (`LOW`–`CRITICAL`), **4 עבודות Cron** (`lifeops_jobs.py` מחוברות ל-`runner.py`), **4 כלי MCP Gateway חדשים (21 סה"כ)**, **`57/57` Evals** ו-**13 תיקיות Postman (`66` בקשות)**. |
 | 💹 **שלב 9 — Finance Intelligence & Autonomous Platform** | **29 סוכנים סה"כ** (`MarketAndPortfolioWatcherAgent` + `ExpenseAndCashflowAnalystAgent`), **`Tiingo MCP` חי** (`services/ops_agent_service/tiingo_mcp_server.py`) ו-**`Jira Cloud MCP` חי** (`services/ops_agent_service/jira_mcp_server.py`) מחוברים ל-`FastOpsAgent` בטלגרם וב-`Kubernetes`, **24 כלי MCP Gateway**, **26 נושאי Kafka**, **Self-Improving HITL Loop**, **Event-Driven Kafka Swarms** (`60s` Debounce), **Voice-First Daily Briefing** (`07:30`), פקודות מובייל `/ops status|cost|market|restart`, פאנלי Grafana 21–24 ו-**67/67 Evals**. |
+| 🛡️ **שלב 10 — Enterprise Hardening, Verified Autonomy & Intelligence** | **שער CI קשיח `<=200` שורות** (`scripts/check_line_limits.py`, `0` חריגות), **MCP Security Firewall** (חתימת `SHA-256` וזיהוי Rug Pull), **Sandboxed CI Healer** (`E2B`/`Docker`/`Mock`), **Extended HITL Rollback + `/approve_low`**, **Bilingual RAG & Reranker**, **Dense Semantic Cache** עם בידוד `tenant_id`, **Persistent KG + Multi-Hop BFS** (`Alembic 002`), **ModelRouter Context Caching & EWMA**, **NL-to-Playbook DAG Compiler** (`POST /api/v1/playbooks/compile`), **Service Catalog & Scorecards** (`GET /api/v1/catalog/scorecards`, **27 כלי MCP Gateway**), **Smart Hebrew Voice Summarizer** (`25–35s`), **Adversarial Consensus**, **Nightly Red-Team Fuzzer**, **30 נושאי Kafka**, פאנלי Grafana **25–28**, תיקייה **15** ב-Postman ו-**80/80 Evals**. |
 
 ---
 
@@ -57,7 +58,7 @@
 
 | # | שירות / שרת | אופן חיבור בפועל | כלים פעילים (`Read-Only` + `HITL` לכתיבה) |
 | :---: | :--- | :--- | :--- |
-| `1` | **Unified MCP Gateway** | `HTTP JSON-RPC 2.0` (`http://mcp-server-service:8008`) | `24` כלי MCP פנימיים (RAG, Search, GitHub, SRE, Life-Ops, Finance) |
+| `1` | **Unified MCP Gateway** | `HTTP JSON-RPC 2.0` (`http://mcp-server-service:8008`) | `27` כלי MCP פנימיים (RAG, Search, GitHub, SRE, Life-Ops, Finance, Catalog, Blast Radius, Playbooks) |
 | `2` | **Tiingo Finance MCP** | `stdio` (`services/ops_agent_service/tiingo_mcp_server.py`) | `get_stock_price`, `get_crypto_price`, `get_fx_rate` (`USDILS` חי), `get_financial_news` |
 | `3` | **Jira Cloud MCP** | `stdio` (`services/ops_agent_service/jira_mcp_server.py`) | `list_projects`, `search_issues`, `get_issue` |
 | `4` | **Airbnb MCP** | `stdio` (`@openbnb/mcp-server-airbnb --ignore-robots-txt`) | `airbnb_search`, `airbnb_listing_details` |

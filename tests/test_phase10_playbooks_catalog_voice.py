@@ -286,3 +286,67 @@ class TestVoiceSummarizer:
         callbacks = {b["callback_data"] for row in buttons["inline_keyboard"] for b in row}
         assert "hitl:approve_low" in callbacks
         assert "catalog:summary" in callbacks
+
+
+class TestPhase10Wave2CWiring:
+    def test_ops_catalog_and_playbooks_endpoints(self) -> None:
+        from fastapi.testclient import TestClient
+
+        from services.ops_agent_service.main import app as ops_app
+
+        client = TestClient(ops_app)
+        resp = client.post(
+            "/api/v1/playbooks/compile",
+            json={"description": "כל בוקר ב-8 סרוק התראות ואז שלח סיכום בטלגרם", "fmt": "yaml"},
+            headers={"X-Tenant-ID": "tenant-api", "X-User-Role": "developer"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "compiled"
+        assert data["playbook"]["tenant_id"] == "tenant-api"
+        assert data["hitl_activation"]["risk_level"] == "MEDIUM"
+
+        cards = client.get("/api/v1/catalog/scorecards")
+        assert cards.status_code == 200
+        assert cards.json()["total_services"] == 10
+
+        single = client.get("/api/v1/catalog/scorecards/api-gateway")
+        assert single.status_code == 200
+        assert single.json()["scorecard"]["service_name"] == "api-gateway"
+
+    def test_gateway_routes_and_mcp_27_tools_registry(self) -> None:
+        from types import SimpleNamespace
+
+        from services.api_gateway.security import _resolve_upstream
+        from services.mcp_server_service.tools_registry import (
+            TOOL_REGISTRY,
+            check_tool_role_permission,
+        )
+        from shared.rbac import check_permission
+
+        gw_settings = SimpleNamespace(ops_agent_service_url="http://ops-agent-service:8004")
+        assert _resolve_upstream("/api/v1/playbooks/compile", gw_settings) == "http://ops-agent-service:8004"
+        assert _resolve_upstream("/api/v1/catalog/scorecards", gw_settings) == "http://ops-agent-service:8004"
+        assert check_permission("viewer", "GET", "/api/v1/catalog/scorecards") is True
+        assert check_permission("viewer", "POST", "/api/v1/playbooks/compile") is False
+        assert check_permission("developer", "POST", "/api/v1/playbooks/compile") is True
+
+        assert len(TOOL_REGISTRY) == 27
+        assert check_tool_role_permission("viewer", "get_service_scorecard") is True
+        assert check_tool_role_permission("viewer", "get_blast_radius") is True
+        assert check_tool_role_permission("viewer", "compile_playbook") is False
+        assert check_tool_role_permission("developer", "compile_playbook") is True
+
+    @pytest.mark.asyncio
+    async def test_voice_reply_uses_smart_summarizer(self) -> None:
+        from types import SimpleNamespace
+
+        from services.notification_service.voice_reply import send_telegram_voice_reply
+
+        long_text = " ".join(f"התראה מספר {i} עם פירוט מלא על בדיקות CI ו-HITL." for i in range(1, 35))
+        settings = SimpleNamespace(telegram_voice_reply_enabled=True, telegram_bot_token="", telegram_voice_name="he-IL-HilaNeural")
+        res = await send_telegram_voice_reply("chat-1", long_text, settings, dry_run=True)
+        assert res["ok"] is True
+        assert res["was_summarized"] is True
+        assert res["word_count"] <= 125
+        assert "inline_keyboard" in res

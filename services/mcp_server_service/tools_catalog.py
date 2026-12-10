@@ -74,8 +74,18 @@ async def get_blast_radius(
     depth = max(1, min(5, int(max_depth)))
     kg = graph or knowledge_graph
     if hasattr(kg, "traverse_blast_radius"):
-        raw = kg.traverse_blast_radius(target, max_depth=depth)  # type: ignore[attr-defined]
-        return {"status": "success", "entity": target, "tenant_id": tenant_id, "max_depth": depth, **raw}
+        raw = kg.traverse_blast_radius(tenant_id, target, max_depth=depth)  # type: ignore[attr-defined]
+        data = raw.model_dump(mode="json") if hasattr(raw, "model_dump") else dict(raw)
+        impacted = data.get("impacted_entities", data.get("affected_entities", []))
+        return {
+            "status": "success",
+            "entity": target,
+            "tenant_id": tenant_id,
+            "max_depth": depth,
+            "total_impacted": data.get("total_impacted", len(impacted)),
+            "impacted_entities": impacted,
+            **{k: v for k, v in data.items() if k not in {"entity", "tenant_id", "max_depth", "total_impacted", "impacted_entities"}},
+        }
 
     hops, edges = _bfs_blast_radius(kg, target, depth)
     impacted = [node for lvl in sorted(hops) for node in hops[lvl]]

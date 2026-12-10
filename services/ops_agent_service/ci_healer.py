@@ -12,9 +12,18 @@ from uuid import uuid4
 import httpx
 from pydantic import BaseModel, Field
 
-from shared.events import TOPIC_WEBHOOK_GITHUB_RECEIVED, KafkaEventBus
+from services.ops_agent_service.sandbox_runner import (
+    SandboxRunner,
+    build_pr_verification_comment,
+)
+from shared.events import (
+    TOPIC_CI_SANDBOX_VERIFIED,
+    TOPIC_WEBHOOK_GITHUB_RECEIVED,
+    KafkaEventBus,
+)
 from shared.observability import InMemoryMetricsRegistry
 from shared.schemas import DomainEvent
+from shared.schemas_phase10 import SandboxRunResult
 
 logger = logging.getLogger(__name__)
 TOPIC_CI_DIAGNOSIS_READY = "ci.diagnosis.ready"
@@ -37,6 +46,8 @@ class CIDiagnosis(BaseModel):
     patch_suggestion: str
     related_specs: list[dict[str, Any]] = Field(default_factory=list)
     logs_excerpt: str = ""
+    sandbox_result: SandboxRunResult | None = None
+    pr_verification_comment: str = ""
 
 
 def is_workflow_run_failure(payload: dict[str, Any]) -> bool:
@@ -110,30 +121,20 @@ def synthesize_diagnosis(
         else f"Investigate '{failure_line}' and add regression guard test before re-running CI."
     )
     return CIDiagnosis(
-        repository=repository,
-        workflow_name=workflow_name,
-        run_id=run_id,
-        branch=branch,
+        repository=repository, workflow_name=workflow_name, run_id=run_id, branch=branch,
         root_cause=f"{workflow_name} failed on {repository}@{branch}: {failure_line}{spec_note}",
-        patch_suggestion=patch,
-        related_specs=related_specs,
-        logs_excerpt=logs[:400],
+        patch_suggestion=patch, related_specs=related_specs, logs_excerpt=logs[:400],
     )
 
 
 class CISelfHealer:
-    """Kafka processor turning failed GitHub workflow runs into ci.diagnosis.ready events."""
+    """Kafka processor turning failed GitHub workflow runs into sandbox-verified ci.diagnosis.ready events."""
 
     def __init__(
-        self,
-        event_bus: KafkaEventBus,
-        *,
-        metrics_registry: InMemoryMetricsRegistry | None = None,
-        service_name: str = "ops-agent-service",
-        search_service_url: str | None = None,
-        github_token: str | None = None,
-        github_fetcher: GitHubContextFetcher | None = None,
-        spec_fetcher: SpecLookupFetcher | None = None,
+        self, event_bus: KafkaEventBus, *, metrics_registry: InMemoryMetricsRegistry | None = None,
+        service_name: str = "ops-agent-service", search_service_url: str | None = None,
+        github_token: str | None = None, github_fetcher: GitHubContextFetcher | None = None,
+        spec_fetcher: SpecLookupFetcher | None = None, sandbox_runner: SandboxRunner | None = None,
         dry_run: bool = False,
     ) -> None:
         self.event_bus = event_bus
@@ -143,6 +144,7 @@ class CISelfHealer:
         self.github_token = github_token if github_token is not None else os.getenv("GITHUB_TOKEN", "")
         self._github_fetcher = github_fetcher
         self._spec_fetcher = spec_fetcher
+        self.sandbox_runner = sandbox_runner or SandboxRunner(backend="mock" if dry_run else None)
         self.dry_run = dry_run
         self.diagnoses_count = 0
 
@@ -167,19 +169,22 @@ class CISelfHealer:
         diagnosis = synthesize_diagnosis(
             repository=repo, workflow_name=workflow_name, run_id=run_id, branch=branch, logs=logs, pr_diff=pr_diff, related_specs=specs
         )
+        sbx = await self.sandbox_runner.run_patch_verification(repo=repo, patch_diff=diagnosis.patch_suggestion)
+        diagnosis.sandbox_result = sbx
+        diagnosis.pr_verification_comment = build_pr_verification_comment(sbx)
+        await self.event_bus.publish(
+            topic=TOPIC_CI_SANDBOX_VERIFIED, event_type=TOPIC_CI_SANDBOX_VERIFIED,
+            key=sbx.run_id, payload=sbx.model_dump(mode="json"),
+        )
         self.diagnoses_count += 1
         if self.metrics_registry is not None:
             self.metrics_registry.inc_counter(
-                "ci_healer_diagnoses_total",
-                "Total number of CI failures diagnosed by the event-driven CI Self-Healer.",
-                {"service": self.service_name, "repository": repo, "status": "diagnosed"},
-                1.0,
+                "ci_healer_diagnoses_total", "Total number of CI failures diagnosed by the event-driven CI Self-Healer.",
+                {"service": self.service_name, "repository": repo, "status": "diagnosed"}, 1.0,
             )
         await self.event_bus.publish(
-            topic=TOPIC_CI_DIAGNOSIS_READY,
-            event_type=TOPIC_CI_DIAGNOSIS_READY,
-            key=diagnosis.action_id,
-            payload=diagnosis.model_dump(mode="json"),
+            topic=TOPIC_CI_DIAGNOSIS_READY, event_type=TOPIC_CI_DIAGNOSIS_READY,
+            key=diagnosis.action_id, payload=diagnosis.model_dump(mode="json"),
         )
         return diagnosis
 

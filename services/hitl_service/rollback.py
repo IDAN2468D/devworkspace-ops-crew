@@ -5,6 +5,7 @@ import httpx
 
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.policy_engine import RiskLevel
+from services.hitl_service.rollback_handlers_ext import register_phase10_rollback_handlers
 from shared.google_auth import load_google_access_token, refresh_google_access_token
 from shared.observability import InMemoryMetricsRegistry
 
@@ -89,6 +90,7 @@ ROLLBACK_HANDLERS: dict[str, Callable[[dict[str, Any], dict[str, Any] | None], d
     "gmail_draft": _undo_gmail_draft,
     "calendar_event_create": _undo_calendar_event,
 }
+register_phase10_rollback_handlers(ROLLBACK_HANDLERS)
 
 
 def verify_rollback_ready(

@@ -1,5 +1,6 @@
 from typing import Any
 
+from services.mcp_server_service.tools_catalog import CATALOG_TOOL_SPECS
 from services.mcp_server_service.tools_dev import (
     db_readonly_query,
     index_spec_document,
@@ -80,6 +81,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         {"mode": {"type": "string", "enum": ["deterministic"], "default": "deterministic"}}, [], DEV_ADMIN_ROLES,
     ),
     **EXTENDED_TOOL_SPECS,
+    **CATALOG_TOOL_SPECS,
 }
 
 

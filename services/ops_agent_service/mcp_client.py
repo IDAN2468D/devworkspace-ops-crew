@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from services.mcp_server_service.mcp_firewall import MCPFirewall
 from services.ops_agent_service.config import get_ops_settings
 from shared.observability import CORRELATION_ID_HEADER, get_correlation_id
 from shared.tracing import TRACEPARENT_HEADER, inject_trace_headers
@@ -63,12 +64,14 @@ class UnifiedMCPClient:
         base_url: str | None = None,
         timeout: float = 10.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        firewall: MCPFirewall | None = None,
     ) -> None:
         settings = get_ops_settings()
         resolved = base_url or settings.custom_mcp_url or settings.mcp_server_service_url
         self.base_url = resolved.rstrip("/")
         self.timeout = timeout
         self._transport = transport
+        self.firewall = firewall or MCPFirewall()
 
     def _build_headers(
         self,
@@ -129,9 +132,13 @@ class UnifiedMCPClient:
             resp.raise_for_status()
             body = resp.json()
         if "error" in body:
-            err = body["error"]
-            raise RuntimeError(f"MCP JSON-RPC error: {err}")
-        return body.get("result")
+            raise RuntimeError(f"MCP JSON-RPC error: {body['error']}")
+        result = body.get("result")
+        if method == "tools/list" and isinstance(result, dict) and isinstance(result.get("tools"), list):
+            decisions = self.firewall.verify_tools_list(self.base_url, result["tools"])
+            allowed_tools = [t for t, d in zip(result["tools"], decisions, strict=False) if d.allowed]
+            result = {**result, "tools": allowed_tools, "firewall_blocked": len(result["tools"]) - len(allowed_tools)}
+        return result
 
     async def call_tool(
         self,

@@ -11,6 +11,7 @@ from uuid import uuid4
 import httpx
 from agno.agent import Agent
 
+from services.ops_agent_service.adversarial_consensus import AdversarialConsensusEngine
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.guardrails import AgentGuardrails, wrap_untrusted_data
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
@@ -61,7 +62,10 @@ def read_coupler_expenses_mock(period: str = "2026-12") -> str:
 
 
 class MarketAndPortfolioWatcherAgent:
-    """Monitors watchlist & USD/ILS FX, detects >=3% / target breaches, wraps news in <untrusted_data>."""
+    """Monitors watchlist & USD/ILS FX, detects >=3% / target breaches, filters via AdversarialConsensus."""
+
+    def __init__(self, consensus_engine: AdversarialConsensusEngine | None = None) -> None:
+        self.consensus = consensus_engine or AdversarialConsensusEngine()
 
     @staticmethod
     def sanitize_market_news(news_text: str, source: str = "tiingo_news") -> str:
@@ -72,6 +76,7 @@ class MarketAndPortfolioWatcherAgent:
         self, quotes: list[MarketQuote | dict[str, Any]] | None = None, *,
         watchlist: list[str] | None = None, threshold_pct: float | None = None,
         target_thresholds: dict[str, float] | None = None, news: list[str] | None = None,
+        evidence_refs: list[str] | None = None, contradicting_evidence: list[str] | None = None,
     ) -> dict[str, Any]:
         symbols = [s.strip().upper() for s in (watchlist or os.getenv("MARKET_WATCHLIST", DEFAULT_WATCHLIST).split(",")) if s.strip()]
         pct_limit = float(threshold_pct if threshold_pct is not None else os.getenv("MARKET_ALERT_THRESHOLD_PCT", str(DEFAULT_THRESHOLD_PCT)))
@@ -79,7 +84,7 @@ class MarketAndPortfolioWatcherAgent:
         raw_quotes = quotes if quotes is not None else json.loads(read_tiingo_watchlist_mock(",".join(symbols))).get("quotes", [])
         parsed = [q if isinstance(q, MarketQuote) else MarketQuote.model_validate(q) for q in raw_quotes]
         sanitized_news = [self.sanitize_market_news(item) for item in (news or [])]
-        breaches, usd_ils_rate = [], USD_TO_ILS_FALLBACK
+        breaches, suppressed, usd_ils_rate = [], [], USD_TO_ILS_FALLBACK
         for q in parsed:
             sym, reasons = q.symbol.upper(), []
             if sym in ("USDILS", "USD/ILS"):
@@ -89,9 +94,17 @@ class MarketAndPortfolioWatcherAgent:
             if sym in targets and q.price >= targets[sym]:
                 reasons.append(f"target_crossed ({q.price} >= {targets[sym]})")
             if reasons:
-                breaches.append({"symbol": sym, "asset_type": q.asset_type, "price": q.price, "change_pct_24h": q.change_pct_24h, "currency": q.currency, "reasons": reasons, "as_of": q.as_of.isoformat()})
+                refs = list(evidence_refs) if evidence_refs is not None else [f"tiingo:{sym}:{q.as_of.date().isoformat()}", f"quote:{sym}:{q.price}{q.currency}"]
+                verdict = self.consensus.evaluate(
+                    domain="finance",
+                    hypothesis=f"{sym} moved {q.change_pct_24h:+.2f}% to {q.price} {q.currency}: {'; '.join(reasons)}",
+                    evidence_refs=refs,
+                    context={"contradicting_evidence": contradicting_evidence or []},
+                )
+                entry = {"symbol": sym, "asset_type": q.asset_type, "price": q.price, "change_pct_24h": q.change_pct_24h, "currency": q.currency, "reasons": reasons, "as_of": q.as_of.isoformat(), "consensus": verdict.model_dump(mode="json")}
+                (breaches if verdict.approved_for_alert else suppressed).append(entry)
         events = [{"topic": TOPIC_MARKET_THRESHOLD_BREACHED, "key": b["symbol"], "payload": {**b, "sanitized_news": sanitized_news}} for b in breaches]
-        return {"watchlist": symbols, "threshold_pct": pct_limit, "usd_ils_rate": usd_ils_rate, "quotes": [q.model_dump(mode="json") for q in parsed], "breaches": breaches, "sanitized_news": sanitized_news, "events": events}
+        return {"watchlist": symbols, "threshold_pct": pct_limit, "usd_ils_rate": usd_ils_rate, "quotes": [q.model_dump(mode="json") for q in parsed], "breaches": breaches, "suppressed_breaches": suppressed, "sanitized_news": sanitized_news, "events": events}
 
     async def publish_breaches(self, evaluation: dict[str, Any], event_bus: KafkaEventBus | None = None) -> list[dict[str, Any]]:
         emitted: list[dict[str, Any]] = []

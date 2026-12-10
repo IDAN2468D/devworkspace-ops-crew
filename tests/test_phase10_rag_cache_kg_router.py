@@ -283,3 +283,118 @@ def test_model_router_daily_tenant_budget_and_output_budget_integration() -> Non
     with pytest.raises(TenantBudgetExceededError):
         opt.enforce_tenant_budget("tenant-a", estimated_cost_usd=0.25)
     assert opt.enforce_tenant_budget("tenant-b", estimated_cost_usd=0.25).allowed is True
+
+
+# ---------------------------------------------------------------------------
+# 5. Wave 2B Live Wiring Integration Tests
+# ---------------------------------------------------------------------------
+
+
+def test_query_rewriter_wires_bilingual_expansion() -> None:
+    from services.search_service.query_rewriter import QueryRewriter
+
+    rewriter = QueryRewriter()
+    he_res = rewriter.rewrite("בבקשה תבדוק שגיאה בפריסה של בסיס נתונים")
+    lowered = he_res.rewritten_query.lower()
+    assert "error" in lowered and "deployment" in lowered and "database" in lowered
+    assert any(t.lower() == "deployment" for t in he_res.expanded_terms)
+
+    en_res = rewriter.rewrite("high latency incident in cache service", expand_english_to_hebrew=True)
+    assert "תקלה" in en_res.rewritten_query and "מטמון" in en_res.rewritten_query
+    # Pure English queries remain clean by default (backwards compatible with legacy search tests)
+    assert rewriter.rewrite("Kafka architecture").rewritten_query == "Kafka architecture"
+
+
+def test_reranker_modes_gemini_cross_encoder_and_lexical_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.search_service.reranker import PostRRFReranker
+
+    candidates = [
+        {"doc_id": "d1", "title": "Auth Spec", "snippet": "OAuth2 token flow", "rrf_score": 0.9},
+        {"doc_id": "d2", "title": "Cache Spec", "snippet": "Redis semantic cache", "rrf_score": 0.8},
+    ]
+
+    # Gemini live scorer overrides ranking
+    monkeypatch.setenv("RERANKER_MODE", "gemini")
+    gemini_reranker = PostRRFReranker(llm_scorer=lambda _q, _c: {"d1": 0.25, "d2": 0.95})
+    assert gemini_reranker.mode == "gemini"
+    selected, citations = gemini_reranker.rerank("semantic cache", candidates)
+    assert selected[0]["doc_id"] == "d2" and citations[0].score == pytest.approx(0.95)
+
+    # Cross-Encoder scorer overrides ranking
+    ce_reranker = PostRRFReranker(mode="cross_encoder", cross_encoder_scorer=lambda _q, _c: {"d1": 0.91, "d2": 0.12})
+    sel_ce, _ = ce_reranker.rerank("semantic cache", candidates)
+    assert sel_ce[0]["doc_id"] == "d1"
+
+    # Missing API key / error cleanly falls back to deterministic lexical formula
+    fallback_reranker = PostRRFReranker(mode="gemini", api_key="")
+    sel_fb, cit_fb = fallback_reranker.rerank("Redis semantic cache", candidates)
+    assert sel_fb[0]["doc_id"] == "d2" and cit_fb[0].score > 0.0
+
+
+def test_semantic_cache_wires_embedder_and_strict_tenant_isolation() -> None:
+    from services.ops_agent_service.semantic_cache import SemanticCache
+
+    cache = SemanticCache(embedder_mode="local", similarity_threshold=0.75)
+    assert cache.embedder.mode == "local"
+    cache.set("check kubernetes pod latency", "tenant-a-answer", namespace="ops", tenant_id="tenant-a")
+    cache.set("check kubernetes pod latency", "tenant-b-answer", namespace="ops", tenant_id="tenant-b")
+
+    hit_a = cache.get("check kubernetes pod latency", namespace="ops", tenant_id="tenant-a")
+    hit_b = cache.get("check kubernetes pod latency", namespace="ops", tenant_id="tenant-b")
+    miss_c = cache.get("check kubernetes pod latency", namespace="ops", tenant_id="tenant-c")
+
+    assert hit_a.hit is True and hit_a.value == "tenant-a-answer"
+    assert hit_b.hit is True and hit_b.value == "tenant-b-answer"
+    assert miss_c.hit is False
+
+
+def test_knowledge_graph_wires_kg_store_and_traverse_blast_radius() -> None:
+    from services.ops_agent_service.knowledge_graph import BiTemporalKnowledgeGraph
+
+    kg = BiTemporalKnowledgeGraph(database_url="")
+    assert kg.backend == "memory"
+    t0 = datetime(2026, 12, 10, tzinfo=UTC)
+    kg.add_edge("svc:db", "impacts", "svc:api", valid_from=t0, tenant_id="tenant-x")
+    kg.add_edge("svc:api", "impacts", "svc:gateway", valid_from=t0, tenant_id="tenant-x")
+    kg.add_edge("svc:db", "impacts", "svc:other", valid_from=t0, tenant_id="tenant-y")
+
+    blast_x = kg.traverse_blast_radius("tenant-x", "svc:db", max_depth=3, as_of=t0)
+    assert blast_x.depths == {"svc:api": 1, "svc:gateway": 2}
+    assert "svc:other" not in blast_x.affected_entities
+
+
+@pytest.mark.asyncio
+async def test_model_router_wires_context_cache_ewma_failover_and_tenant_budget() -> None:
+    from services.ops_agent_service.model_router import ModelRouter
+
+    now = [100.0]
+    opt = ModelRouterOptimizer(
+        context_cache_enabled=True,
+        ewma_latency_ms_limit=5000.0,
+        daily_budget_usd=0.50,
+        clock=lambda: now[0],
+        day_provider=lambda: "2026-12-10",
+    )
+    router = ModelRouter(models=["model-a", "model-b"], optimizer=opt, clock=lambda: now[0])
+    sys_prompt = "You are OpsSupervisor managing production SRE. " * 10
+
+    async def _invoke(model_id: str) -> str:
+        return f"ok:{model_id}"
+
+    # 1. Context cache miss then hit + spend tracking
+    r1 = await router.execute(_invoke, tenant_id="t1", estimated_cost_usd=0.20, system_prompt=sys_prompt)
+    r2 = await router.execute(_invoke, tenant_id="t1", estimated_cost_usd=0.20, system_prompt=sys_prompt)
+    assert r1.model_used == "model-a" and r1.context_cache_id is not None and r1.context_cache_hit is False
+    assert r2.context_cache_hit is True and r2.context_cache_id == r1.context_cache_id
+
+    # 2. EWMA latency proactive failover moves slow model-a behind healthy model-b
+    for _ in range(4):
+        opt.record_latency("model-a", 9200.0)
+    opt.record_latency("model-b", 400.0)
+    r3 = await router.execute(_invoke, tenant_id="t1", estimated_cost_usd=0.05)
+    assert r3.model_used == "model-b"
+
+    # 3. Daily tenant budget exceeded blocks execution
+    with pytest.raises(TenantBudgetExceededError):
+        await router.execute(_invoke, tenant_id="t1", estimated_cost_usd=0.20)
+

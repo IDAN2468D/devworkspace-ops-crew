@@ -1,10 +1,17 @@
-"""Phase 7 Bi-Temporal Knowledge Graph (`valid_from` / `valid_to`) for Ops topology."""
+"""Phase 7/10.2 Bi-Temporal Knowledge Graph (`valid_from` / `valid_to`) backed by `kg_store.py`."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
 
+from services.ops_agent_service.kg_store import (
+    BlastRadiusResult,
+    InMemoryKGStore,
+    PostgresKGStore,
+    TraversalDirection,
+    create_kg_store,
+)
 from shared.schemas_phase7 import BiTemporalEdge, GraphNeighborsResponse
 
 
@@ -15,10 +22,27 @@ def _to_utc(dt: datetime | None) -> datetime:
 
 
 class BiTemporalKnowledgeGraph:
-    """In-memory bi-temporal graph linking Service <-> Repo <-> Owner <-> SPEC <-> Incident."""
+    """Bi-temporal graph linking Service <-> Repo <-> Owner <-> SPEC <-> Incident with Postgres/InMemory store."""
 
-    def __init__(self) -> None:
-        self._edges: list[BiTemporalEdge] = []
+    def __init__(
+        self,
+        store: PostgresKGStore | InMemoryKGStore | None = None,
+        *,
+        database_url: str | None = None,
+        default_tenant_id: str = "default",
+    ) -> None:
+        self._store: PostgresKGStore | InMemoryKGStore = (
+            store if store is not None else create_kg_store(database_url=database_url)
+        )
+        self.default_tenant_id = default_tenant_id
+
+    @property
+    def backend(self) -> str:
+        return self._store.backend
+
+    @property
+    def store(self) -> PostgresKGStore | InMemoryKGStore:
+        return self._store
 
     def add_edge(
         self,
@@ -29,18 +53,18 @@ class BiTemporalKnowledgeGraph:
         valid_from: datetime | None = None,
         valid_to: datetime | None = None,
         metadata: dict[str, Any] | None = None,
+        tenant_id: str | None = None,
     ) -> BiTemporalEdge:
         """Append a bi-temporal edge with normalized UTC validity timestamps."""
-        edge = BiTemporalEdge(
-            source_entity=source,
-            relation=relation,
-            target_entity=target,
-            valid_from=_to_utc(valid_from),
-            valid_to=_to_utc(valid_to) if valid_to is not None else None,
-            metadata=dict(metadata or {}),
+        return self._store.add_edge(
+            tenant_id or self.default_tenant_id,
+            source,
+            relation,
+            target,
+            valid_from=valid_from,
+            valid_to=valid_to,
+            metadata=metadata,
         )
-        self._edges.append(edge)
-        return edge
 
     def expire_edge(
         self,
@@ -49,42 +73,49 @@ class BiTemporalKnowledgeGraph:
         target: str,
         *,
         valid_to: datetime | None = None,
+        tenant_id: str | None = None,
     ) -> bool:
         """Close active edge(s) matching (source, relation, target) at `valid_to`."""
-        ts = _to_utc(valid_to)
-        expired = False
-        for idx, edge in enumerate(self._edges):
-            if (
-                edge.source_entity == source
-                and edge.relation == relation
-                and edge.target_entity == target
-                and edge.valid_to is None
-            ):
-                self._edges[idx] = edge.model_copy(update={"valid_to": ts})
-                expired = True
-        return expired
+        return self._store.expire_edge(
+            tenant_id or self.default_tenant_id,
+            source,
+            relation,
+            target,
+            valid_to=valid_to,
+        )
 
     def get_neighbors(
         self,
         entity: str,
         *,
         as_of: datetime | None = None,
+        tenant_id: str | None = None,
     ) -> GraphNeighborsResponse:
         """Return edges incident to `entity` active at timestamp `as_of`."""
-        ts = _to_utc(as_of)
-        matched = [
-            edge
-            for edge in self._edges
-            if (edge.source_entity == entity or edge.target_entity == entity)
-            and _to_utc(edge.valid_from) <= ts
-            and (edge.valid_to is None or ts < _to_utc(edge.valid_to))
-        ]
-        return GraphNeighborsResponse(entity=entity, as_of=ts, edges=matched)
+        return self._store.get_neighbors(tenant_id or self.default_tenant_id, entity, as_of=as_of)
 
-    def clear(self) -> None:
-        self._edges.clear()
+    def traverse_blast_radius(
+        self,
+        tenant_id: str,
+        root_entity: str,
+        max_depth: int = 3,
+        *,
+        as_of: datetime | None = None,
+        direction: TraversalDirection = "outgoing",
+    ) -> BlastRadiusResult:
+        """Run tenant-isolated multi-hop BFS blast-radius traversal up to `max_depth`."""
+        return self._store.traverse_blast_radius(
+            tenant_id,
+            root_entity,
+            max_depth=max_depth,
+            as_of=as_of,
+            direction=direction,
+        )
 
-    def seed_default_topology(self, *, valid_from: datetime | None = None) -> int:
+    def clear(self, tenant_id: str | None = None) -> None:
+        self._store.clear(tenant_id=tenant_id)
+
+    def seed_default_topology(self, *, valid_from: datetime | None = None, tenant_id: str | None = None) -> int:
         """Populate default DevWorkspace Ops Crew Service/Repo/Owner/SPEC/Incident links."""
         ts = _to_utc(valid_from) if valid_from is not None else datetime(2026, 1, 1, tzinfo=UTC)
         defaults = [
@@ -99,7 +130,7 @@ class BiTemporalKnowledgeGraph:
             ("incident:inc_baseline_001", "impacts", "service:ops-agent-service"),
         ]
         for src, rel, dst in defaults:
-            self.add_edge(src, rel, dst, valid_from=ts, metadata={"seeded": True})
+            self.add_edge(src, rel, dst, valid_from=ts, metadata={"seeded": True}, tenant_id=tenant_id)
         return len(defaults)
 
 
