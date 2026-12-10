@@ -1,3 +1,38 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudflared-url-sync
+  namespace: devworkspace-ops-crew
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloudflared-url-sync
+  namespace: devworkspace-ops-crew
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["devworkspace-secrets"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["notification-service"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloudflared-url-sync
+  namespace: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: cloudflared-url-sync
+    namespace: devworkspace-ops-crew
+roleRef:
+  kind: Role
+  name: cloudflared-url-sync
+  apiGroup: rbac.authorization.k8s.io
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,6 +52,7 @@ spec:
         app: cloudflared
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      serviceAccountName: cloudflared-url-sync
       containers:
         - name: cloudflared
           image: cloudflare/cloudflared:latest
@@ -43,3 +79,55 @@ spec:
             limits:
               cpu: "200m"
               memory: "128Mi"
+        - name: url-sync
+          image: python:3.12-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -u
+            - -c
+            - |
+              import base64, json, ssl, time, urllib.request
+              NS = "devworkspace-ops-crew"
+              API = "https://kubernetes.default.svc"
+              CA = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+              TOK_PATH = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+              ctx = ssl.create_default_context(cafile=CA)
+              def k8s(method, path, body=None):
+                  tok = open(TOK_PATH).read().strip()
+                  data = json.dumps(body).encode() if body is not None else None
+                  hdrs = {"Authorization": f"Bearer {tok}"}
+                  if data is not None:
+                      hdrs["Content-Type"] = "application/merge-patch+json"
+                  req = urllib.request.Request(f"{API}{path}", data=data, headers=hdrs, method=method)
+                  with urllib.request.urlopen(req, context=ctx, timeout=10) as r:
+                      return json.loads(r.read().decode())
+              print("cloudflared url-sync sidecar started", flush=True)
+              last_synced = ""
+              while True:
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:20241/quicktunnel", timeout=5) as r:
+                          host = (json.loads(r.read().decode()).get("hostname") or "").strip()
+                      if host and host != last_synced:
+                          target = f"https://{host}/avatar"
+                          sec = k8s("GET", f"/api/v1/namespaces/{NS}/secrets/devworkspace-secrets")
+                          cur_b64 = (sec.get("data") or {}).get("SIMLI_MINI_APP_URL", "")
+                          cur = base64.b64decode(cur_b64).decode() if cur_b64 else ""
+                          if cur != target:
+                              new_b64 = base64.b64encode(target.encode()).decode()
+                              k8s("PATCH", f"/api/v1/namespaces/{NS}/secrets/devworkspace-secrets", {"data": {"SIMLI_MINI_APP_URL": new_b64}})
+                              k8s("PATCH", f"/apis/apps/v1/namespaces/{NS}/deployments/notification-service", {"spec": {"template": {"metadata": {"annotations": {"devworkspace.io/tunnel-hostname": host}}}}})
+                              print(f"Synced SIMLI_MINI_APP_URL -> {target} and triggered notification-service rollout", flush=True)
+                          else:
+                              print(f"SIMLI_MINI_APP_URL already up-to-date: {target}", flush=True)
+                          last_synced = host
+                  except Exception as exc:
+                      print(f"url-sync retry: {exc}", flush=True)
+                  time.sleep(15)
+          resources:
+            requests:
+              cpu: "5m"
+              memory: "24Mi"
+            limits:
+              cpu: "50m"
+              memory: "64Mi"

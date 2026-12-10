@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import os
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,11 @@ _AVATAR_HTML_PATH = Path(__file__).with_name("avatar_ui.html")
 class AvatarTTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
     voice: str = DEFAULT_VOICE_NAME
+
+
+class AvatarSTTRequest(BaseModel):
+    audio_base64: str = Field(..., min_length=16, max_length=8_000_000)
+    mime_type: str = "audio/webm"
 
 
 async def _synthesize_mp3(text: str, voice: str = DEFAULT_VOICE_NAME) -> bytes:
@@ -38,7 +45,10 @@ def create_simli_avatar_router(settings: Any) -> APIRouter:
     @router.get("/avatar", response_class=HTMLResponse)
     async def avatar_mini_app() -> HTMLResponse:
         html_content = _AVATAR_HTML_PATH.read_text(encoding="utf-8")
-        return HTMLResponse(content=html_content)
+        return HTMLResponse(
+            content=html_content,
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+        )
 
     @router.post("/api/v1/avatar/simli/token")
     async def create_simli_session_token() -> dict[str, Any]:
@@ -56,8 +66,14 @@ def create_simli_avatar_router(settings: Any) -> APIRouter:
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
-                    "https://api.simli.ai/startAudioToVideoSession",
-                    json={"apiKey": api_key, "faceId": face_id, "syncAudio": True},
+                    "https://api.simli.ai/compose/token",
+                    headers={"x-simli-api-key": api_key, "Content-Type": "application/json"},
+                    json={
+                        "faceId": face_id,
+                        "handleSilence": True,
+                        "maxSessionLength": 600,
+                        "maxIdleTime": 180,
+                    },
                 )
                 resp.raise_for_status()
                 payload = resp.json()
@@ -103,5 +119,49 @@ def create_simli_avatar_router(settings: Any) -> APIRouter:
         if not audio_bytes:
             raise HTTPException(status_code=502, detail="TTS returned empty audio")
         return Response(content=audio_bytes, media_type="audio/mpeg")
+
+    @router.post("/api/v1/avatar/stt")
+    async def transcribe_avatar_audio(req: AvatarSTTRequest) -> dict[str, Any]:
+        api_key = str(getattr(settings, "google_api_key", "") or os.getenv("GOOGLE_API_KEY", "")).strip()
+        if not api_key:
+            raise HTTPException(status_code=503, detail="GOOGLE_API_KEY is not configured for STT")
+        try:
+            base64.b64decode(req.audio_base64, validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid base64 audio: {exc}") from exc
+
+        model = (
+            os.getenv("GEMINI_STT_MODEL_ID")
+            or os.getenv("GEMINI_MODEL_ID")
+            or "gemini-3.5-flash-lite"
+        ).strip()
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        mime = (req.mime_type or "audio/webm").split(";")[0].strip()
+        body = {
+            "contents": [
+                {
+                    "parts": [
+                        {
+                            "text": (
+                                "תמלל במדויק את ההקלטה הקולית בעברית (או אנגלית אם נאמרה). "
+                                "החזר אך ורק את הטקסט המתומלל ללא הסברים או מרכאות."
+                            )
+                        },
+                        {"inline_data": {"mime_type": mime, "data": req.audio_base64}},
+                    ]
+                }
+            ]
+        }
+        try:
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                resp = await client.post(url, json=body)
+                resp.raise_for_status()
+                data = resp.json()
+            candidates = data.get("candidates") or []
+            parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
+            transcript = " ".join(str(p.get("text", "")).strip() for p in parts if p.get("text")).strip()
+            return {"text": transcript}
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"STT transcription failed: {exc}") from exc
 
     return router

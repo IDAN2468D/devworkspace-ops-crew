@@ -2,36 +2,43 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
 <title>DevWorkspace Ops Crew — Simli Live Avatar</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh;align-items:center;padding:14px;box-sizing:border-box}
-  .card{width:100%;max-width:520px;background:#1e293b;border-radius:18px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
-  .stage{position:relative;height:300px;border-radius:14px;background:radial-gradient(circle at 50% 35%,#1d4ed8,#0f172a 75%);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
-  video{width:100%;height:100%;object-fit:cover;display:none}
-  .badge{position:absolute;top:10px;right:10px;z-index:3;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.85);border:1px solid #38bdf8;color:#7dd3fc}
-  .start-overlay{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(15,23,42,.45)}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh;align-items:center;padding:12px;box-sizing:border-box}
+  .card{width:100%;max-width:520px;background:#1e293b;border-radius:18px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+  .badge{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.9);border:1px solid #38bdf8;color:#7dd3fc}
+  .ext-btn{font-size:12px;padding:5px 10px;border-radius:999px;background:#334155;color:#e2e8f0;border:1px solid #475569;cursor:pointer}
+  .stage{position:relative;width:100%;height:300px;border-radius:14px;background:radial-gradient(circle at 50% 35%,#1d4ed8,#0f172a 75%);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
+  video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;background:#0f172a;transform:translateZ(0)}
+  .start-overlay{position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(15,23,42,.55)}
   .start-btn{padding:12px 20px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(14,165,233,.4)}
   .mouth{transition:transform .09s ease;transform-origin:center}
   .speaking .mouth{animation:talk .22s infinite alternate}
   @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.35)}}
-  .log{max-height:170px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;font-size:14px;line-height:1.5;margin-bottom:12px;white-space:pre-wrap}
+  .log{max-height:165px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;font-size:14px;line-height:1.5;margin-bottom:12px;white-space:pre-wrap}
   .row{display:flex;gap:8px}
   input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:14px}
   button{padding:10px 14px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
   button.mic{background:#0ea5e9}
+  button.mic.recording{background:#ef4444;animation:pulse 1s infinite}
+  @keyframes pulse{0%{opacity:1}50%{opacity:.6}100%{opacity:1}}
   button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
 <body>
 <div class="card">
-  <div class="stage" id="stage">
+  <div class="topbar">
     <span class="badge" id="modeBadge">מוכן לחיבור Simli</span>
-    <video id="simliVideo" autoplay playsinline></video>
-    <audio id="simliAudio" autoplay></audio>
+    <button class="ext-btn" id="openBrowserBtn" title="פתח בדפדפן חיצוני">🌐 פתח בדפדפן</button>
+  </div>
+  <div class="stage" id="stage">
+    <video id="simliVideo" autoplay playsinline webkit-playsinline muted></video>
+    <audio id="simliAudio" autoplay playsinline></audio>
     <div class="start-overlay" id="overlay">
-      <svg id="fallbackAvatar" width="130" height="130" viewBox="0 0 160 160">
+      <svg id="fallbackAvatar" width="120" height="120" viewBox="0 0 160 160">
         <circle cx="80" cy="80" r="68" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/>
         <circle cx="58" cy="68" r="7" fill="#f8fafc"/>
         <circle cx="102" cy="68" r="7" fill="#f8fafc"/>
@@ -40,10 +47,10 @@
       <button class="start-btn" id="startSimliBtn">🎭 הפעל אוואטר חי (Simli)</button>
     </div>
   </div>
-  <div class="log" id="chatLog">👋 שלום! לחץ על "הפעל אוואטר חי (Simli)" כדי להפעיל את הדמות האמיתית, ואז דבר או כתוב משימה למטה.</div>
+  <div class="log" id="chatLog">👋 שלום! לחץ על "הפעל אוואטר חי (Simli)" כדי להפעיל את הדמות האמיתית, ואז דבר במיקרופון או כתוב משימה למטה.</div>
   <div class="row">
     <input id="promptInput" placeholder="בקש משימה (למשל: מה יש לי היום ביומן?)..." />
-    <button class="mic" id="micBtn" title="דיבור בעברית">🎙️</button>
+    <button class="mic" id="micBtn" title="הקלטה קולית בעברית">🎙️</button>
     <button id="sendBtn">שלח</button>
   </div>
 </div>
@@ -56,22 +63,112 @@ const videoEl = document.getElementById("simliVideo");
 const audioEl = document.getElementById("simliAudio");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("startSimliBtn");
+const openBrowserBtn = document.getElementById("openBrowserBtn");
 const badge = document.getElementById("modeBadge");
 const logEl = document.getElementById("chatLog");
 const input = document.getElementById("promptInput");
 const sendBtn = document.getElementById("sendBtn");
 const micBtn = document.getElementById("micBtn");
 
+openBrowserBtn.onclick = () => {
+  const url = window.location.href;
+  if (tg && typeof tg.openLink === "function") tg.openLink(url);
+  else window.open(url, "_blank");
+};
+
 let simliClient = null;
 let simliConnected = false;
 
+function ensureVideoPlaying() {
+  videoEl.muted = true;
+  videoEl.playsInline = true;
+  videoEl.play().catch(() => {});
+  if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+    overlay.style.display = "none";
+    badge.textContent = "🟢 Simli Live";
+  }
+}
+videoEl.addEventListener("loadedmetadata", ensureVideoPlaying);
+videoEl.addEventListener("canplay", ensureVideoPlaying);
+videoEl.addEventListener("playing", ensureVideoPlaying);
+
+async function startSimliWithTransport(SimliClient, LogLevel, token, iceServers, transport) {
+  return new Promise(async (resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error(`Timeout waiting for ${transport} video`));
+      }
+    }, 18000);
+
+    try {
+      const client = new SimliClient(
+        token,
+        videoEl,
+        audioEl,
+        transport === "p2p" ? iceServers : null,
+        LogLevel.INFO,
+        transport
+      );
+      simliClient = client;
+      client.on("start", () => {
+        simliConnected = true;
+        overlay.style.display = "none";
+        ensureVideoPlaying();
+        audioEl.play().catch(() => {});
+        badge.textContent = "🟢 Simli Live";
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(client);
+        }
+      });
+      client.on("stop", () => {
+        simliConnected = false;
+        badge.textContent = "מנותק — לחץ להפעלה";
+        overlay.style.display = "flex";
+        startBtn.disabled = false;
+        startBtn.textContent = "🔄 התחבר מחדש ל-Simli";
+      });
+      client.on("startup_error", (msg) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error(String(msg || "startup_error")));
+        }
+      });
+      await client.start();
+    } catch (e) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(e);
+      }
+    }
+  });
+}
+
 async function connectSimli() {
   startBtn.disabled = true;
-  startBtn.textContent = "⏳ מתחבר ל-Simli WebRTC...";
+  startBtn.textContent = "⏳ מתחבר ל-Simli...";
+  badge.textContent = "⏳ מתחבר ל-Simli...";
   try {
+    // Unlock playback inside user-gesture turn (required for Telegram iOS/Android WebView)
+    videoEl.muted = true;
+    videoEl.playsInline = true;
+    audioEl.play().catch(() => {});
+    const unlockCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (unlockCtx.state === "suspended") unlockCtx.resume().catch(() => {});
+    unlockCtx.close().catch(() => {});
+
+    // Hide overlay so video element is 100% visible to LiveKit adaptiveStream IntersectionObserver
+    overlay.style.display = "none";
+
     const r = await fetch("/api/v1/avatar/simli/token", { method: "POST" });
     const data = await r.json();
     if (data.mode !== "live" || !data.session_token) {
+      overlay.style.display = "flex";
       badge.textContent = "אוואטר קולי מובנה";
       startBtn.style.display = "none";
       return;
@@ -81,41 +178,45 @@ async function connectSimli() {
     const LogLevel = mod.LogLevel || { INFO: 1 };
     const iceServers = Array.isArray(data.ice_servers) && data.ice_servers.length ? data.ice_servers : null;
 
-    simliClient = new SimliClient(data.session_token, videoEl, audioEl, iceServers, LogLevel.INFO);
-    simliClient.on("start", () => {
-      simliConnected = true;
-      overlay.style.display = "none";
-      videoEl.style.display = "block";
-      badge.textContent = "🟢 Simli Live";
-      speakThroughAvatar("שלום עידן! האוואטר החי של סימלי מחובר ומוכן למשימות שלך.");
-    });
-    simliClient.on("stop", () => {
-      simliConnected = false;
-      badge.textContent = "מנותק — לחץ להפעלה";
-      overlay.style.display = "flex";
-      videoEl.style.display = "none";
-      startBtn.disabled = false;
-      startBtn.textContent = "🔄 התחבר מחדש ל-Simli";
-    });
-    await simliClient.start();
+    try {
+      await startSimliWithTransport(SimliClient, LogLevel, data.session_token, iceServers, "livekit");
+    } catch (lkErr) {
+      console.warn("LiveKit failed, retrying P2P TURN:", lkErr);
+      badge.textContent = "⏳ מנסה חיבור P2P TURN...";
+      const r2 = await fetch("/api/v1/avatar/simli/token", { method: "POST" });
+      const d2 = await r2.json();
+      await startSimliWithTransport(SimliClient, LogLevel, d2.session_token, d2.ice_servers || iceServers, "p2p");
+    }
+
+    speakThroughAvatar("שלום עידן! האוואטר החי של סימלי מחובר ומוכן למשימות שלך.");
   } catch (err) {
-    console.warn("Simli WebRTC failed, using fallback:", err);
-    badge.textContent = "אוואטר קולי מובנה";
+    console.warn("Simli WebRTC failed:", err);
+    overlay.style.display = "flex";
+    badge.textContent = "⚠️ WebView חסם וידאו — פתח בדפדפן";
+    logEl.textContent = "⚠️ ה-WebView של טלגרם לא הצליח להציג את זרם ה-WebRTC (" + (err.message || err) + ").\nלחץ למעלה על '🌐 פתח בדפדפן' להפעלה מלאה ב-Chrome/Safari.";
     startBtn.disabled = false;
     startBtn.textContent = "🔄 נסה שוב Simli";
   }
 }
 
 async function mp3ToPcm16(arrayBuffer) {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-  const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
-  const channel = decoded.getChannelData(0);
+  const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await decodeCtx.decodeAudioData(arrayBuffer.slice(0));
+  await decodeCtx.close();
+  const targetRate = 16000;
+  const targetLen = Math.max(1, Math.ceil(decoded.duration * targetRate));
+  const offline = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, targetLen, targetRate);
+  const src = offline.createBufferSource();
+  src.buffer = decoded;
+  src.connect(offline.destination);
+  src.start(0);
+  const resampled = await offline.startRendering();
+  const channel = resampled.getChannelData(0);
   const pcm = new Int16Array(channel.length);
   for (let i = 0; i < channel.length; i++) {
     const s = Math.max(-1, Math.min(1, channel[i]));
     pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
   }
-  await ctx.close();
   return new Uint8Array(pcm.buffer);
 }
 
@@ -226,17 +327,86 @@ async function sendPrompt() {
   }
 }
 
+// Universal Microphone: MediaRecorder -> /api/v1/avatar/stt (works in Telegram WebView & all browsers), fallback to SpeechRecognition
+let mediaRecorder = null;
+let audioChunks = [];
+let activeStream = null;
+
+async function blobToBase64(blob) {
+  const buf = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+async function toggleMicRecording() {
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    micBtn.classList.remove("recording");
+    micBtn.textContent = "⏳";
+    return;
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") {
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "audio/webm");
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(activeStream, { mimeType: mime });
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
+        try {
+          const blob = new Blob(audioChunks, { type: mime });
+          const b64 = await blobToBase64(blob);
+          logEl.textContent = "🎙️ מתמלל הקלטה בעברית...";
+          const resp = await fetch("/api/v1/avatar/stt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ audio_base64: b64, mime_type: mime })
+          });
+          const rawText = await resp.text();
+          let data = {};
+          try { data = JSON.parse(rawText); } catch (_) {}
+          if (resp.ok && data.text) {
+            input.value = data.text;
+            await sendPrompt();
+          } else {
+            logEl.textContent = "⚠️ לא הצלחתי לתמלל את ההקלטה: " + (data.detail || `HTTP ${resp.status}`);
+          }
+        } catch (err) {
+          logEl.textContent = "⚠️ שגיאת תמלול: " + err.message;
+        } finally {
+          micBtn.textContent = "🎙️";
+        }
+      };
+      mediaRecorder.start();
+      micBtn.classList.add("recording");
+      micBtn.textContent = "⏹️";
+      logEl.textContent = "🔴 מקליט... לחץ שוב על ⏹️ כדי לשלוח.";
+      return;
+    } catch (err) {
+      logEl.textContent = "⚠️ אין הרשאת מיקרופון ב-WebView של טלגרם (" + (err.name || err.message) + ").\nלחץ למעלה על '🌐 פתח בדפדפן' כדי לדבר במיקרופון.";
+      return;
+    }
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    const rec = new SR();
+    rec.lang = "he-IL";
+    rec.onresult = (e) => { input.value = e.results[0][0].transcript; sendPrompt(); };
+    rec.start();
+  } else {
+    logEl.textContent = "⚠️ המיקרופון לא נתמך ב-WebView זה. לחץ על '🌐 פתח בדפדפן' למעלה.";
+  }
+}
+
 startBtn.onclick = connectSimli;
 sendBtn.onclick = sendPrompt;
+micBtn.onclick = toggleMicRecording;
 input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendPrompt(); });
-
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR) {
-  const rec = new SR();
-  rec.lang = "he-IL";
-  rec.onresult = (e) => { input.value = e.results[0][0].transcript; sendPrompt(); };
-  micBtn.onclick = () => rec.start();
-} else { micBtn.disabled = true; }
 </script>
 </body>
 </html>

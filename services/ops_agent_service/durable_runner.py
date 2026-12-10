@@ -130,7 +130,7 @@ class DurableExecutionRunner(InMemoryDurableRunner):
     def __init__(self, *, enabled: bool | None = None, postgres_url: str | None = None) -> None:
         super().__init__()
         flag = os.getenv("DBOS_ENABLED", "false").lower() == "true" if enabled is None else enabled
-        self.postgres_url = postgres_url or os.getenv("POSTGRES_URL", "")
+        self.postgres_url = postgres_url or os.getenv("POSTGRES_URL") or os.getenv("DATABASE_URL", "")
         self._dbos: Any = None
         if flag and self.postgres_url:
             self._init_dbos()

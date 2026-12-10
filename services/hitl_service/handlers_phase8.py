@@ -66,7 +66,7 @@ def _call_live_canva_mcp(operation: str, payload: dict[str, Any]) -> dict[str, A
         return None
     ops_url = os.getenv("OPS_AGENT_SERVICE_URL", "http://ops-agent-service:8004").rstrip("/")
     try:
-        resp = httpx.post(f"{ops_url}/api/v1/ops/canva/execute", json={"operation": operation, "payload": payload}, timeout=90.0)
+        resp = httpx.post(f"{ops_url}/api/v1/ops/canva/execute", json={"operation": operation, "payload": payload}, timeout=115.0)
         if resp.status_code == 200:
             return dict(resp.json())
     except Exception:

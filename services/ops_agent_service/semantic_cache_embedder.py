@@ -113,7 +113,7 @@ class SemanticCacheEmbedder:
         mode: str | None = None,
         *,
         api_key: str | None = None,
-        gemini_model: str = "text-embedding-004",
+        gemini_model: str = "gemini-embedding-001",
         local_dim: int = 128,
         timeout_seconds: float = 5.0,
         gemini_embed_fn: Callable[[str], list[float]] | None = None,
