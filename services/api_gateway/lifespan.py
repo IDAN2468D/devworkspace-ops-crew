@@ -1,0 +1,80 @@
+"""API Gateway settings, path-normalization middleware, and lifespan factory."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from functools import lru_cache
+
+from fastapi import FastAPI
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from shared.events import KafkaEventBus
+
+
+class GatewaySettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    service_name: str = "api-gateway"
+    auth_service_url: str = "http://auth-service:8001"
+    hitl_service_url: str = "http://hitl-service:8002"
+    rag_service_url: str = "http://rag-service:8003"
+    ops_agent_service_url: str = "http://ops-agent-service:8004"
+    search_service_url: str = "http://search-service:8005"
+    scheduler_service_url: str = "http://scheduler-service:8006"
+    notification_service_url: str = "http://notification-service:8007"
+    mcp_server_service_url: str = "http://mcp-server-service:8008"
+    audit_service_url: str = "http://audit-service:8009"
+
+    github_webhook_secret: str = ""
+    gmail_webhook_token: str = ""
+    alertmanager_webhook_secret: str = ""
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "kafka:9092"
+    webhook_auto_triage: bool = False
+
+    jwt_secret_key: str = "dev-insecure-change-in-production"
+    jwt_algorithm: str = "HS256"
+    auth_required: bool = False
+
+    rate_limit_enabled: bool = True
+    rate_limit_requests: int = 120
+    rate_limit_window_seconds: int = 60
+    redis_enabled: bool = False
+    redis_url: str = "redis://redis:6379/0"
+
+    simli_api_key: str = ""
+    simli_face_id: str = "tmp9i8bbq7c"
+    a2a_enabled: bool = True
+
+
+@lru_cache
+def get_gateway_settings() -> GatewaySettings:
+    return GatewaySettings()
+
+
+class NormalizePathMiddleware:
+    """Collapse accidental double slashes (e.g. //health when gateway_url has a trailing /)."""
+
+    def __init__(self, asgi_app: ASGIApp) -> None:
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and "//" in scope.get("path", ""):
+            scope = dict(scope)
+            scope["path"] = re.sub(r"/{2,}", "/", scope["path"])
+        await self.asgi_app(scope, receive, send)
+
+
+def create_lifespan(event_bus: KafkaEventBus):
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        await event_bus.start_producer()
+        try:
+            yield
+        finally:
+            await event_bus.stop()
+
+    return lifespan

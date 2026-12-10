@@ -7,11 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 class ConversationMemoryStore:
-    """Conversation history & HITL decision preference store.
-
-    Uses Redis when ``enabled=True`` and Redis is reachable, with automatic
-    fallback to in-memory storage when ``enabled=False`` or Redis is unavailable.
-    """
+    """Conversation history & HITL decision preference store with Redis + in-memory fallback."""
 
     def __init__(
         self,
@@ -27,7 +23,6 @@ class ConversationMemoryStore:
         self._redis: Any = None
         self._sessions: dict[str, list[dict[str, Any]]] = {}
         self._preferences: list[dict[str, Any]] = []
-
         if self.enabled:
             self._connect_redis()
 
@@ -82,7 +77,6 @@ class ConversationMemoryStore:
         """Return up to ``limit`` most recent turns for a session in chronological order."""
         if limit <= 0:
             return []
-
         if self._redis is not None:
             try:
                 raw_items = self._redis.lrange(self._session_key(session_id), -limit, -1)
@@ -90,28 +84,20 @@ class ConversationMemoryStore:
             except Exception as exc:
                 logger.warning("Redis get_history failed (%s); falling back to memory", exc)
                 self._redis = None
-
-        turns = self._sessions.get(session_id, [])
-        return list(turns[-limit:])
+        return list(self._sessions.get(session_id, [])[-limit:])
 
     def clear_session(self, session_id: str) -> bool:
         """Delete all stored turns for ``session_id``."""
         if self._redis is not None:
             try:
-                deleted = self._redis.delete(self._session_key(session_id))
-                return bool(deleted)
+                return bool(self._redis.delete(self._session_key(session_id)))
             except Exception as exc:
                 logger.warning("Redis clear_session failed (%s); falling back to memory", exc)
                 self._redis = None
-
         return self._sessions.pop(session_id, None) is not None
 
     def record_hitl_decision(
-        self,
-        action_type: str,
-        status: str,
-        summary: str,
-        note: str | None = None,
+        self, action_type: str, status: str, summary: str, note: str | None = None
     ) -> dict[str, Any]:
         """Record an approved/rejected HITL decision or manual feedback for preference learning."""
         entry: dict[str, Any] = {
@@ -128,9 +114,7 @@ class ConversationMemoryStore:
                 self._redis.ltrim(key, -self.max_preferences, -1)
                 return entry
             except Exception as exc:
-                logger.warning(
-                    "Redis record_hitl_decision failed (%s); falling back to memory", exc
-                )
+                logger.warning("Redis record_hitl_decision failed (%s); falling back to memory", exc)
                 self._redis = None
 
         self._preferences.append(entry)
@@ -142,7 +126,6 @@ class ConversationMemoryStore:
         """Return up to ``limit`` most recent learned HITL decisions/preferences."""
         if limit <= 0:
             return []
-
         if self._redis is not None:
             try:
                 raw_items = self._redis.lrange(self._preferences_key(), -limit, -1)
@@ -150,52 +133,39 @@ class ConversationMemoryStore:
             except Exception as exc:
                 logger.warning("Redis get_preferences failed (%s); falling back to memory", exc)
                 self._redis = None
-
         return list(self._preferences[-limit:])
 
     def build_context_block(
-        self,
-        session_id: str,
-        history_limit: int = 10,
-        preferences_limit: int = 20,
+        self, session_id: str, history_limit: int = 10, preferences_limit: int = 20
     ) -> str:
         """Build a context block combining learned HITL preferences and recent session history."""
         preferences = self.get_preferences(limit=preferences_limit)
         history = self.get_history(session_id, limit=history_limit)
-
         if not preferences and not history:
             return ""
 
         sections: list[str] = []
-
         if preferences:
             pref_lines = [
                 "[העדפות משתמש שנלמדו מהחלטות HITL קודמות — התחשב בהן לפני הצעת פעולות]:"
             ]
             for pref in preferences:
                 status = str(pref.get("status", "")).upper()
-                action_type = pref.get("action_type", "general")
-                summary = pref.get("summary", "")
-                note = pref.get("note", "")
-                line = f"- [{status}] ({action_type}) {summary}".strip()
-                if note:
-                    line += f" | הערת משתמש: {note}"
+                line = f"- [{status}] ({pref.get('action_type', 'general')}) {pref.get('summary', '')}".strip()
+                if pref.get("note"):
+                    line += f" | הערת משתמש: {pref['note']}"
                 pref_lines.append(line)
             sections.append("\n".join(pref_lines))
 
         if history:
             clean_turns = [
-                t
-                for t in history
+                t for t in history
                 if "RESOURCE_EXHAUSTED" not in str(t.get("content", ""))
                 and "QuotaFailure" not in str(t.get("content", ""))
             ]
             if clean_turns:
                 hist_lines = [f"[היסטוריית שיחה אחרונה עבור session '{session_id}']:"]
-                for turn in clean_turns:
-                    role = turn.get("role", "user")
-                    content = turn.get("content", "")
-                    hist_lines.append(f"{role}: {content}")
+                hist_lines.extend(f"{t.get('role', 'user')}: {t.get('content', '')}" for t in clean_turns)
                 sections.append("\n".join(hist_lines))
 
         return "\n\n".join(sections)

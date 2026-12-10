@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from typing import Any
 
 from services.notification_service.multimodal import (
@@ -14,6 +13,9 @@ from services.notification_service.multimodal import (
 )
 from services.notification_service.services.dispatcher import resolve_hook, settings
 from services.notification_service.services.ops_commands import handle_ops_command
+from services.notification_service.services.schedule_parser import (  # noqa: F401
+    parse_telegram_schedule_args,
+)
 from services.notification_service.services.telegram_client import (
     _build_help_text,
     _extract_hitl_action_id_from_reply,
@@ -35,65 +37,6 @@ from services.notification_service.voice_reply import build_simli_avatar_markup
 
 logger = logging.getLogger(__name__)
 
-_CRON_TOKEN_RE = re.compile(r"^[\d\*,/\-]+$")
-_DAILY_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})\s+(.+)$", re.DOTALL)
-_INTERVAL_RE = re.compile(r"^(?:every\s+)?(\d+)\s*([mh]?)\s+(.+)$", re.IGNORECASE | re.DOTALL)
-
-
-def parse_telegram_schedule_args(raw_args: str) -> dict[str, Any]:
-    """Parse '/schedule <HH:MM | Nm | Nh | 5-field-cron> <prompt>' into scheduler parameters."""
-    cleaned = raw_args.strip()
-    if not cleaned:
-        raise ValueError(
-            "חסרים פרמטרים. דוגמאות:\n"
-            "• /schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן\n"
-            "• /schedule 60m בדוק מיילים דחופים ותכין טיוטות\n"
-            "• /schedule 0 9 * * 0-4 סקור PRs פתוחים ב-GitHub"
-        )
-
-    cron_parts = cleaned.split(None, 5)
-    if len(cron_parts) == 6 and all(_CRON_TOKEN_RE.match(tok) for tok in cron_parts[:5]):
-        prompt = cron_parts[5].strip()
-        if prompt:
-            return {
-                "cron_expression": " ".join(cron_parts[:5]),
-                "interval_minutes": 60,
-                "prompt": prompt,
-            }
-
-    daily_match = _DAILY_TIME_RE.match(cleaned)
-    if daily_match:
-        hour, minute, prompt = int(daily_match.group(1)), int(daily_match.group(2)), daily_match.group(3).strip()
-        if not (0 <= hour <= 23 and 0 <= minute <= 59):
-            raise ValueError("שעה לא תקינה — יש להזין בפורמט HH:MM (למשל 08:30).")
-        if not prompt:
-            raise ValueError("יש להזין תיאור משימה אחרי השעה.")
-        return {
-            "cron_expression": f"{minute} {hour} * * *",
-            "interval_minutes": 1440,
-            "prompt": prompt,
-        }
-
-    interval_match = _INTERVAL_RE.match(cleaned)
-    if interval_match:
-        amount = int(interval_match.group(1))
-        unit = interval_match.group(2).lower()
-        prompt = interval_match.group(3).strip()
-        minutes = amount * 60 if unit == "h" else amount
-        if minutes < 1:
-            raise ValueError("מרווח הזמן חייב להיות דקה אחת לפחות.")
-        if not prompt:
-            raise ValueError("יש להזין תיאור משימה אחרי מרווח הזמן.")
-        return {"cron_expression": None, "interval_minutes": minutes, "prompt": prompt}
-
-    raise ValueError(
-        "פורמט תזמון לא זוהה. דוגמאות לשימוש:\n"
-        "• /schedule 08:30 הכן לי בריף בוקר מהמיילים והיומן\n"
-        "• /schedule 60m בדוק מיילים דחופים ותכין טיוטות\n"
-        "• /schedule 2h בדוק PRs חדשים ב-GitHub\n"
-        "• /schedule 0 9 * * 0-4 הכן בריף בוקר לימי עבודה"
-    )
-
 
 async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
     """Process an incoming Telegram text, voice, photo, reply-to-edit, or slash command."""
@@ -106,7 +49,6 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
 
     send_safe = resolve_hook("_telegram_send_safe", _telegram_send_safe)
-
     if not _is_authorized_telegram_chat(chat_id):
         logger.warning("Rejected unauthorized Telegram message from chat_id='%s'", chat_id)
         await send_safe(chat_id, "⛔ צ'אט זה אינו מורשה להפעיל משימות ב-DevWorkspace Ops Crew.")
@@ -114,10 +56,8 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
 
     if has_voice_message(message):
         return await handle_voice_message(message, settings=settings, send_reply=send_safe)
-
     if has_photo_message(message):
         return await handle_photo_message(message, settings=settings, send_reply=send_safe)
-
     if not text:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
 
@@ -161,7 +101,6 @@ async def _dispatch_slash_command(
 
     if cmd == "/weather":
         return await handle_weather_command(chat_id, args)
-
     if cmd == "/ops":
         return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
 

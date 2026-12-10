@@ -46,14 +46,13 @@ def _split_tokens(text: str, max_tokens: int, overlap_tokens: int = 0) -> list[s
 def _is_python_document(title: str, content: str) -> bool:
     if title.lower().endswith(".py"):
         return True
-    stripped = content.lstrip()
-    return stripped.startswith(("def ", "async def ", "class ", "import ", "from "))
+    return content.lstrip().startswith(("def ", "async def ", "class ", "import ", "from "))
 
 
 def _is_markdown_document(title: str, content: str) -> bool:
-    if title.lower().endswith(".md"):
-        return True
-    return any(_MD_HEADER_RE.match(line) for line in content.splitlines())
+    return title.lower().endswith(".md") or any(
+        _MD_HEADER_RE.match(line) for line in content.splitlines()
+    )
 
 
 def _split_markdown_parents(content: str) -> list[tuple[str, str]]:
@@ -61,7 +60,6 @@ def _split_markdown_parents(content: str) -> list[tuple[str, str]]:
     sections: list[tuple[str, str]] = []
     current_title = "Document"
     buffer: list[str] = []
-
     for line in content.splitlines():
         match = _MD_HEADER_RE.match(line)
         if match:
@@ -71,10 +69,7 @@ def _split_markdown_parents(content: str) -> list[tuple[str, str]]:
                     sections.append((current_title, body))
                 buffer = []
             current_title = match.group(2).strip()
-            buffer.append(line)
-        else:
-            buffer.append(line)
-
+        buffer.append(line)
     if buffer:
         body = "\n".join(buffer).strip()
         if body:
@@ -101,7 +96,6 @@ def _split_python_parents(content: str) -> list[tuple[str, str]]:
     lines = content.splitlines()
     parents: list[tuple[str, str]] = []
     covered_lines: set[int] = set()
-
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             start = max(1, node.lineno)
@@ -114,31 +108,25 @@ def _split_python_parents(content: str) -> list[tuple[str, str]]:
                     suffix = f" (part {idx + 1})" if idx > 0 else ""
                     parents.append((f"{kind} {node.name}{suffix}", part))
 
-    preamble_lines = [
-        line for idx, line in enumerate(lines, start=1) if idx not in covered_lines and line.strip()
-    ]
+    preamble_lines = [ln for i, ln in enumerate(lines, start=1) if i not in covered_lines and ln.strip()]
     if preamble_lines and not parents:
-        for part in _split_tokens("\n".join(preamble_lines), PARENT_MAX_TOKENS, overlap_tokens=50):
-            parents.append(("Module", part))
+        parents.extend(("Module", part) for part in _split_tokens("\n".join(preamble_lines), PARENT_MAX_TOKENS, 50))
     elif preamble_lines:
         preamble = "\n".join(preamble_lines).strip()
         if estimate_tokens(preamble) >= 10:
             parents.insert(0, ("Module Preamble", preamble))
-
     return parents
 
 
 def _split_parent_into_children(parent_text: str) -> list[str]:
     """Split a parent block into 250-400 token child chunks."""
-    total_tokens = estimate_tokens(parent_text)
-    if total_tokens <= CHILD_MAX_TOKENS:
+    if estimate_tokens(parent_text) <= CHILD_MAX_TOKENS:
         return [parent_text.strip()]
 
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", parent_text) if p.strip()]
     children: list[str] = []
     current_parts: list[str] = []
     current_tokens = 0
-
     for para in paragraphs:
         para_tokens = estimate_tokens(para)
         if para_tokens > CHILD_MAX_TOKENS:
@@ -147,20 +135,13 @@ def _split_parent_into_children(parent_text: str) -> list[str]:
                 current_parts, current_tokens = [], 0
             children.extend(_split_tokens(para, CHILD_MAX_TOKENS, overlap_tokens=CHILD_OVERLAP_TOKENS))
             continue
-
-        if current_tokens + para_tokens > CHILD_MAX_TOKENS and current_tokens >= CHILD_MIN_TOKENS:
-            children.append("\n\n".join(current_parts))
-            current_parts = [para]
-            current_tokens = para_tokens
-        elif current_tokens + para_tokens > CHILD_MAX_TOKENS:
+        if current_tokens + para_tokens > CHILD_MAX_TOKENS:
             if current_parts:
                 children.append("\n\n".join(current_parts))
-            current_parts = [para]
-            current_tokens = para_tokens
+            current_parts, current_tokens = [para], para_tokens
         else:
             current_parts.append(para)
             current_tokens += para_tokens
-
     if current_parts:
         children.append("\n\n".join(current_parts))
     return children
@@ -171,23 +152,18 @@ def build_parent_child_chunks(doc_id: str, title: str, content: str) -> list[Chi
     cleaned = content.strip()
     if not cleaned:
         return []
-
     if _is_python_document(title, cleaned):
         parents = _split_python_parents(cleaned)
     elif _is_markdown_document(title, cleaned):
         parents = _split_markdown_parents(cleaned)
     else:
-        parents = [
-            (title or "Document", part)
-            for part in _split_tokens(cleaned, PARENT_MAX_TOKENS, overlap_tokens=50)
-        ]
+        parents = [(title or "Document", part) for part in _split_tokens(cleaned, PARENT_MAX_TOKENS, 50)]
 
     result: list[ChildChunk] = []
     global_idx = 0
     for p_idx, (sec_title, parent_text) in enumerate(parents):
         parent_id = f"{doc_id}::parent_{p_idx}"
-        child_texts = _split_parent_into_children(parent_text)
-        for child_text in child_texts:
+        for child_text in _split_parent_into_children(parent_text):
             result.append(
                 ChildChunk(
                     chunk_id=f"{doc_id}::chunk_{global_idx}",

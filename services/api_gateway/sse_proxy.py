@@ -106,9 +106,7 @@ async def iter_sse_sentences(byte_stream: AsyncIterator[bytes]) -> AsyncIterator
 
 
 def _default_client_factory() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        timeout=httpx.Timeout(connect=10.0, read=None, write=30.0, pool=10.0),
-    )
+    return httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=None, write=30.0, pool=10.0))
 
 
 async def proxy_sse_stream(
@@ -122,9 +120,7 @@ async def proxy_sse_stream(
 ) -> StreamingResponse:
     """Unbuffered async SSE proxy from API Gateway to an upstream streaming endpoint."""
     body = await request.body()
-    factory = client_factory or _default_client_factory
-    client = factory()
-
+    client = (client_factory or _default_client_factory)()
     if emit_sentence_events is None:
         voice_hdr = str(request.headers.get("x-voice-stream") or "").strip().lower()
         query_flag = str(request.query_params.get("sentence_stream") or "").strip().lower()
@@ -134,11 +130,8 @@ async def proxy_sse_stream(
 
     try:
         stream_ctx = client.stream(
-            method=request.method,
-            url=upstream_url,
-            params=request.query_params,
-            headers=forwarded_headers,
-            content=body,
+            method=request.method, url=upstream_url,
+            params=request.query_params, headers=forwarded_headers, content=body,
         )
         upstream_resp = await stream_ctx.__aenter__()
     except httpx.RequestError as exc:
@@ -150,9 +143,7 @@ async def proxy_sse_stream(
 
     async def _chunk_generator() -> AsyncIterator[bytes]:
         sentence_buf = SentenceStreamBuffer() if sentence_mode else None
-        raw_acc = ""
-        sentence_idx = 0
-        saw_token = False
+        raw_acc, sentence_idx, saw_token = "", 0, False
         try:
             async for chunk in upstream_resp.aiter_bytes():
                 if not chunk:
@@ -187,16 +178,11 @@ async def proxy_sse_stream(
             await client.aclose()
 
     excluded = {"content-encoding", "transfer-encoding", "connection", "content-length"}
-    headers = {
-        k: v for k, v in upstream_resp.headers.items() if k.lower() not in excluded
-    }
+    headers = {k: v for k, v in upstream_resp.headers.items() if k.lower() not in excluded}
     headers.update(SSE_RESPONSE_HEADERS)
     if extra_response_headers:
         headers.update(extra_response_headers)
-
     return StreamingResponse(
-        _chunk_generator(),
-        status_code=upstream_resp.status_code,
-        headers=headers,
-        media_type="text/event-stream",
+        _chunk_generator(), status_code=upstream_resp.status_code,
+        headers=headers, media_type="text/event-stream",
     )

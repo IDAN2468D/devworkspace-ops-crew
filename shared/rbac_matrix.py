@@ -1,0 +1,117 @@
+"""RBAC permission matrices, tool allowlists, and role/trigger enums."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+from shared.auth_utils import DEFAULT_TENANT_ID
+
+
+class Role(StrEnum):
+    ADMIN = "admin"
+    DEVELOPER = "developer"
+    VIEWER = "viewer"
+
+
+class TriggerSource(StrEnum):
+    USER = "user"
+    API = "api"
+    WEBHOOK = "webhook"
+    SCHEDULER = "scheduler"
+    MCP = "mcp"
+
+
+class TenantContext(BaseModel):
+    tenant_id: str = DEFAULT_TENANT_ID
+    role: Role = Role.DEVELOPER
+    user_id: str | None = None
+    email: str | None = None
+
+
+_READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_VIEWER_ALLOWED_POST_PREFIXES = (
+    "/api/v1/rag/query",
+    "/api/v1/search",
+    "/api/v1/auth/logout",
+)
+_PHASE7_READ_ONLY_MCP_TOOLS = frozenset({
+    "query_prometheus_instant",
+    "query_tempo_traces",
+    "check_service_graph",
+    "scan_dependencies_osv",
+    "check_ingress_reachability",
+    "verify_spec_drift",
+})
+_PHASE9_READ_ONLY_MCP_TOOLS = frozenset({
+    "get_market_snapshot",
+    "get_fx_rate_ils",
+    "analyze_cashflow_variance",
+})
+_ADMIN_ONLY_TOOLS = frozenset({
+    "ops_service_restart",
+})
+_VIEWER_ALLOWED_MCP_TOOLS = (
+    frozenset({"search_workspace_hybrid", "db_readonly_query"})
+    | _PHASE7_READ_ONLY_MCP_TOOLS
+    | _PHASE9_READ_ONLY_MCP_TOOLS
+)
+PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
+    "MarketAndPortfolioWatcherAgent": frozenset({
+        "get_market_snapshot",
+        "get_fx_rate_ils",
+        "get_stock_price",
+        "get_fx_rate",
+        "get_crypto_price",
+        "get_financial_news",
+        "market_alert_rule_update",
+    }),
+    "ExpenseAndCashflowAnalystAgent": frozenset({
+        "analyze_cashflow_variance",
+        "list_datasets",
+        "query_financial_report",
+        "get_expense_summary",
+        "finance_budget_adjustment",
+    }),
+}
+_VIEWER_ALLOWED_OPS_TOOLS = frozenset({
+    "fetch_unread_emails_mock",
+    "list_drive_inbox_mock",
+    "list_upcoming_calendar_events_mock",
+    "list_open_github_items_mock",
+    "get_github_pr_diff",
+    "search_hybrid_specs",
+    "search_project_specs_rag",
+    "search_specs_elasticsearch",
+})
+_WEBHOOK_RESTRICTED_TOOLS = frozenset({
+    "gmail_send",
+    "request_gmail_send",
+    "send_email",
+    "delete",
+    "delete_email",
+    "delete_repo",
+    "drive_move",
+    "request_drive_organize",
+    "github_pr_review",
+    "request_github_pr_review",
+    "shell_exec",
+    "sql_drop",
+    "raw_sql_write",
+    "save_learning",
+    "sre_deployment_rollback",
+    "security_cve_patch_pr",
+    "finops_router_policy_update",
+    "docs_drift_pr",
+    "release_publish_tag",
+    "market_alert_rule_update",
+    "finance_budget_adjustment",
+    "ops_service_restart",
+})
+_VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
+    "workspace://specs/",
+    "workspace://hitl/",
+    "workspace://metrics/",
+)
+_ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/admin", "/api/v1/tenants", "/api/v1/ops/restart")
