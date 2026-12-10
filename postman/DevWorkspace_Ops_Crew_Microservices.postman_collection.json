@@ -1258,6 +1258,157 @@
           }
         }
       ]
+    },
+    {
+      "name": "15 - Enterprise Hardening & Verified Autonomy (Phase 10)",
+      "item": [
+        {
+          "name": "MCP Gateway — Service Production-Readiness Scorecard",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"p10-scorecard-1\",\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_service_scorecard\",\n    \"arguments\": {\n      \"service_name\": \"ops-agent-service\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp/rpc",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "rpc"
+              ]
+            },
+            "description": "קריאה לכלי MCP get_service_scorecard לחישוב ציון בשלות (Gold/Silver/Bronze), DORA ו-200-Line Compliance."
+          }
+        },
+        {
+          "name": "MCP Gateway — Multi-Hop Blast Radius (Knowledge Graph)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"p10-blast-1\",\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_blast_radius\",\n    \"arguments\": {\n      \"entity\": \"ops-agent-service\",\n      \"max_depth\": 3\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp/rpc",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "rpc"
+              ]
+            },
+            "description": "חישוב Multi-Hop BFS Blast Radius מתוך BiTemporalKnowledgeGraph המתמיד ב-PostgreSQL."
+          }
+        },
+        {
+          "name": "Playbook DAG Compiler — Compile NL to PlaybookDAG",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"כל יום ראשון ב-09:00 סרוק CVEs ב-requirements.txt ושלח דוח מסוכם לטלגרם\",\n  \"tenant_id\": \"default\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/playbooks/compile",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "playbooks",
+                "compile"
+              ]
+            },
+            "description": "קומפילציית בקשה בשפה טבעית ל-PlaybookDAG מאומת ב-Pydantic (שער HITL MEDIUM: playbook_activate)."
+          }
+        },
+        {
+          "name": "HITL Batch Approve — Approve Pending LOW Risk Actions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"default\",\n  \"approved_by\": \"developer\",\n  \"max_risk_level\": \"LOW\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/hitl/actions/batch-approve",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "actions",
+                "batch-approve"
+              ]
+            },
+            "description": "אישור קבוצתי לפעולות LOW risk בלבד עם בידוד tenant_id (מקביל לפקודת /approve_low בטלגרם)."
+          }
+        },
+        {
+          "name": "HITL CRITICAL — MCP Pin Override Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_type\": \"mcp_pin_override\",\n  \"title\": \"Approve updated SHA-256 tool pin for github MCP\",\n  \"payload\": {\n    \"server_name\": \"github\",\n    \"tool_name\": \"get_github_pr_diff\",\n    \"new_schema_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n    \"tenant_id\": \"default\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/hitl/actions",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "actions"
+              ]
+            },
+            "description": "בקשת CRITICAL HITL לעדכון חתימת SHA-256 לאחר זיהוי שינוי סכמה ב-MCP Firewall (TTL 600s, allow_auto_approve=false)."
+          }
+        }
+      ]
     }
   ]
 }

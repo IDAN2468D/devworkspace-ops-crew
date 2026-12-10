@@ -231,3 +231,33 @@ cmd /c docker compose config -q
 - [x] הוספת פאנלים 21–24 ב-`ops_crew_overview.json` ו-4 כללי התראה ב-`alert_rules.yml`.
 - [x] הוספת תיקייה `14 - Finance, Markets & Autonomous Platform (Phase 9)` ל-Postman (`72` בקשות סה"כ).
 - [x] הרחבת `evals/datasets/` ב-10 תרחישים דטרמיניסטיים חדשים (**67/67** ב-`--strict`) ועדכון `STATE.md`, `PRD.md`, `SPEC.md`, `PLAN.md` ו-`README.md`.
+
+---
+
+# PLAN — תוכנית ביצוע שלב 10: Enterprise Hardening, Verified Autonomy & Intelligence Upgrade
+
+ענף עבודה: `feat/phase10-hardening-verified-autonomy` (אכיפת `<=200` שורות לכל קובץ Python תחת `services/`, `shared/`, `evals/` עם שער CI, אפס שינויים ב-`app/`, ו-`In-Memory Fallback` מלא).
+
+## שלב 10.0: פיצול 24 קבצים חורגים ושער CI (`<= 200 LOC`)
+- [x] יצירת `scripts/check_line_limits.py` וחיבורו ל-`.github/workflows/ci.yml`.
+- [x] פיצול כל 24 הקבצים החורגים מ-`200` שורות למודולים ממוקדים (`0` חריגות תחת `services/`, `shared/`, `evals/`).
+- [x] יצירת `shared/schemas_phase10.py` ופיצול `shared/events.py` + `shared/events_topics.py` עם 4 נושאי Kafka חדשים (`30` נושאים ב-`ALL_TOPICS`).
+
+## שלב 10.1: MCP Security Firewall, Sandboxed CI Healer ו-HITL Rollback + Batch Approve
+- [x] יצירת `services/mcp_server_service/mcp_firewall.py` וחיבורו ב-`ops_agent_service/mcp_client.py` (`MCP_FIREWALL_MODE`).
+- [x] יצירת `services/ops_agent_service/sandbox_runner.py` (`E2B`/`Docker`/`Mock`) וחיבורו ב-`ci_healer.py`.
+- [x] יצירת `services/hitl_service/rollback_handlers_ext.py`, `routers/batch_actions.py`, `notification_service/services/batch_commands.py` (`/approve_low`) והוספת 4 מדיניות HITL ל-`policies.yaml`.
+
+## שלב 10.2: Bilingual RAG, Dense Semantic Cache, Persistent KG + BFS ו-ModelRouter Cache/EWMA
+- [x] יצירת `services/search_service/bilingual_terms.py` ועדכון `query_rewriter.py` ו-`reranker.py` (`RERANKER_MODE`).
+- [x] יצירת `services/ops_agent_service/semantic_cache_embedder.py` ו-`kg_store.py` ועדכון `semantic_cache.py` (בידוד `tenant_id`) ו-`knowledge_graph.py` (`traverse_blast_radius`).
+- [x] יצירת `services/ops_agent_service/model_router_cache.py` ועדכון `model_router.py` (Context Caching, EWMA Latency, Budget Check).
+
+## שלב 10.3: Playbook Compiler, Service Catalog (27 MCP Tools), Voice Summarizer ו-Alembic
+- [x] יצירת `playbook_compiler.py`, `service_catalog.py`, `scheduler_service/playbook_runner.py`, `mcp_server_service/tools_catalog.py` ו-`notification_service/voice_summarizer.py`.
+- [x] חשיפת `POST /api/v1/playbooks/compile` ו-`GET /api/v1/catalog/scorecards` ב-`ops_catalog.py`, ניתובם ב-`api_gateway/security.py`, רישום 3 כלי MCP ב-`tools_registry.py` (**27 כלים סה"כ**), חיבור `voice_summarizer` ב-`voice_reply.py` ו-`voice_briefing.py`, ומיגרציית Alembic `002_phase10_tables.py` (`kg_edges`, `playbooks`, `mcp_tool_pins`).
+
+## שלב 10.4: Adversarial Consensus, Nightly Red-Team Fuzzer, 80 Evals, Grafana 25–28, Postman 15 ותיעוד
+- [x] יצירת `adversarial_consensus.py` וחיבורו ל-`IncidentSREAgent` ו-`MarketAndPortfolioWatcherAgent` (`CONSENSUS_MIN_CONFIDENCE=0.65`).
+- [x] יצירת `evals/redteam_fuzzer.py` וחיבורו ל-`.github/workflows/evals_nightly.yml`.
+- [x] הרחבת `evals/datasets/` ל-**80 תרחישים דטרמיניסטיים** (`80/80` ב-`--strict`), פאנלי Grafana **25–28**, תיקייה **15** ב-Postman ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md`.

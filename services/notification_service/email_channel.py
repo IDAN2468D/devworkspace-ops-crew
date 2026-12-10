@@ -38,7 +38,6 @@ def parse_retry_after_seconds(resp_text: str, retry_after_header: str | None = N
             return min(max(delta + 2.0, 5.0), _MAX_RETRY_DELAY_SECONDS)
         except ValueError:
             pass
-
     return min(60.0 * (3 ** max(0, attempt - 1)), _MAX_RETRY_DELAY_SECONDS)
 
 
@@ -51,16 +50,12 @@ def _resolve_recipient_email_sync(settings: NotificationSettings) -> str:
     token_path = settings.google_user_token_path
     if token_path in _cached_profile_emails:
         return _cached_profile_emails[token_path]
-
     if not settings.use_real_mcp:
         return ""
 
     try:
         resp = google_api_request(
-            "GET",
-            "https://gmail.googleapis.com/gmail/v1/users/me/profile",
-            token_path,
-            timeout=10.0,
+            "GET", "https://gmail.googleapis.com/gmail/v1/users/me/profile", token_path, timeout=10.0
         )
         if resp is not None and resp.status_code == 200:
             addr = str(resp.json().get("emailAddress") or "").strip()
@@ -98,11 +93,7 @@ def _build_rtl_email_message(to_addr: str, subject: str, body: str) -> EmailMess
 
 
 def _send_gmail_sync(
-    settings: NotificationSettings,
-    to_addr: str,
-    subject: str,
-    body: str,
-    attempt: int = 1,
+    settings: NotificationSettings, to_addr: str, subject: str, body: str, attempt: int = 1
 ) -> tuple[str, bool, str | None, str | None, float | None]:
     """Send an email via Gmail REST API; returns (mode, delivered, message_id, error, retry_after)."""
     if not settings.use_real_mcp or not to_addr:

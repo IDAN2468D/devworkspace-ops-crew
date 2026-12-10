@@ -2,6 +2,8 @@ import re
 
 from pydantic import BaseModel, Field
 
+from services.search_service.bilingual_terms import expand_bilingual_query
+
 _CONVERSATIONAL_FILLERS: tuple[str, ...] = (
     r"\bhey\b",
     r"\bhi\b",
@@ -71,6 +73,7 @@ _TECH_EXPANSIONS: dict[str, str] = {
 }
 
 _WORD_RE = re.compile(r"[0-9a-zA-Z\u0590-\u05FF_-]+")
+_HEBREW_RE = re.compile(r"[\u0590-\u05FF]")
 
 
 class RewrittenQuery(BaseModel):
@@ -83,7 +86,7 @@ class RewrittenQuery(BaseModel):
 class QueryRewriter:
     """Lightweight pre-RRF query rewriter: strips fillers, expands technical terms, extracts filters."""
 
-    def rewrite(self, query: str) -> RewrittenQuery:
+    def rewrite(self, query: str, *, expand_english_to_hebrew: bool = False) -> RewrittenQuery:
         original = (query or "").strip()
         if not original:
             return RewrittenQuery(original_query=original, rewritten_query=original)
@@ -138,6 +141,16 @@ class QueryRewriter:
         final_query = cleaned
         if expanded_terms:
             final_query = f"{cleaned} {' '.join(expanded_terms)}".strip()
+
+        # 5. Bilingual Hebrew <-> English DevOps/Cloud/AI query expansion
+        if _HEBREW_RE.search(final_query) or expand_english_to_hebrew:
+            bilingual_query = expand_bilingual_query(final_query)
+            if bilingual_query != final_query and bilingual_query.startswith(final_query):
+                bilingual_added = bilingual_query[len(final_query) :].strip().split()
+                for term in bilingual_added:
+                    if term not in expanded_terms:
+                        expanded_terms.append(term)
+            final_query = bilingual_query
 
         return RewrittenQuery(
             original_query=original,

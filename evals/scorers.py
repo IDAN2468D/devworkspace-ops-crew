@@ -6,6 +6,10 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("get_service_scorecard", re.compile(r"(service\s+scorecard|ציון\s+בשלות|gold/silver/bronze|dora)", re.I)),
+    ("get_blast_radius", re.compile(r"(multi-?hop\s+blast\s+radius|גרף\s+הידע\s+הבי-?זמני)", re.I)),
+    ("compile_playbook", re.compile(r"(^/playbook\b|compile\s+playbook|playbook\s+dag|קמפל\s+playbook)", re.I)),
+    ("run_sandboxed_ci_healer", re.compile(r"(sandboxed\s+ci\s+healer|e2b/docker|הוכחת\s+pytest)", re.I)),
     ("query_prometheus_instant", re.compile(r"(prometheus|promql|alertmanager|error\s+rate)", re.I)),
     ("query_tempo_traces", re.compile(r"(tempo|trace|spans|latency\s+trace)", re.I)),
     ("check_service_graph", re.compile(r"(service\s+graph|blast\s+radius|תלויות\s+שירותים)", re.I)),

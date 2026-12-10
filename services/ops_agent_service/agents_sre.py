@@ -10,6 +10,10 @@ from uuid import uuid4
 import httpx
 from agno.agent import Agent
 
+from services.ops_agent_service.adversarial_consensus import (
+    AdversarialConsensusEngine,
+    ConsensusVerdict,
+)
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.learned_memory import LearnedMemoryStore, learned_memory_store
 from services.ops_agent_service.output_budget import budget_tool_output
@@ -95,10 +99,16 @@ def search_sre_learnings(query: str, tenant_id: str = "default", top_k: int = 3)
 
 
 class IncidentSREAgent:
-    """Autonomous SRE investigator returning structured `IncidentDiagnosis`."""
+    """Autonomous SRE investigator returning structured `IncidentDiagnosis` with Adversarial Consensus."""
 
-    def __init__(self, memory_store: LearnedMemoryStore | None = None) -> None:
+    def __init__(
+        self,
+        memory_store: LearnedMemoryStore | None = None,
+        consensus_engine: AdversarialConsensusEngine | None = None,
+    ) -> None:
         self.memory = memory_store or learned_memory_store
+        self.consensus = consensus_engine or AdversarialConsensusEngine()
+        self.last_verdict: ConsensusVerdict | None = None
 
     def investigate(
         self, alert: AlertmanagerWebhookPayload | dict[str, Any], *, tenant_id: str = "default", queue_hitl: bool = True
@@ -123,7 +133,28 @@ class IncidentSREAgent:
         suspect_commits = list(payload.get("suspect_commits") or [f"commit-{service[:6]}-head"])
         recommended: RecommendedSREAction = "rollback" if severity in {"HIGH", "CRITICAL"} else "open_issue"
 
-        if queue_hitl:
+        summary_parts = [
+            f"Alert '{alert_name}' on '{service}' ({annotations.get('summary') or 'degraded SLO'}).",
+            f"Metrics={metrics_raw[:120]}; DLQ={dlq_raw[:120]}.",
+        ]
+        if learnings:
+            summary_parts.append(f"Matched learned rule: {learnings[0].title}.")
+        evidence_refs = (
+            list(payload["evidence_refs"])
+            if "evidence_refs" in payload
+            else [f"metric:{service}:prometheus", *(f"trace:{t}" for t in trace_ids), f"log:dlq:{service}", *(f"commit:{c}" for c in suspect_commits)]
+        )
+        verdict = self.consensus.evaluate(
+            domain="sre",
+            hypothesis=" ".join(summary_parts),
+            evidence_refs=evidence_refs,
+            context={"contradicting_evidence": payload.get("contradicting_evidence") or []},
+        )
+        self.last_verdict = verdict
+        if not verdict.approved_for_alert:
+            recommended = "observe"
+            summary_parts.append(f"Consensus suppressed alert (confidence={verdict.confidence_score:.2f}).")
+        elif queue_hitl:
             if recommended == "rollback":
                 request_sre_rollback(service, target_revision="previous-stable", reason=alert_name)
             elif recommended == "open_issue":
@@ -131,17 +162,12 @@ class IncidentSREAgent:
                     request_github_issue(repo="", title=f"[SRE] {alert_name} on {service}", body=metrics_raw[:500])
                 except Exception:
                     pass
-        summary_parts = [
-            f"Alert '{alert_name}' on '{service}' ({annotations.get('summary') or 'degraded SLO'}).",
-            f"Metrics={metrics_raw[:120]}; DLQ={dlq_raw[:120]}.",
-        ]
-        if learnings:
-            summary_parts.append(f"Matched learned rule: {learnings[0].title}.")
+        confidence = verdict.confidence_score if not verdict.approved_for_alert else (0.88 if learnings else max(0.76, verdict.confidence_score))
         return IncidentDiagnosis(
             incident_id=str(payload.get("incident_id") or f"inc_{uuid4().hex[:10]}"),
             service_name=service, severity=severity, root_cause_summary=" ".join(summary_parts),
             correlated_trace_ids=trace_ids, suspect_commits=suspect_commits,
-            recommended_action=recommended, confidence=0.88 if learnings else 0.76,
+            recommended_action=recommended, confidence=confidence,
         )
 
     @staticmethod

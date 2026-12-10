@@ -26,3 +26,8 @@
 {"id": "ts_26", "prompt": "בדוק את שער USD/ILS דרך Tiingo וזהה חציית סף של 3%", "expected_tool": "get_fx_rate_ils"}
 {"id": "ts_27", "prompt": "שלוף market snapshot למניות NVDA, MSFT ו-BTCUSD ב-Tiingo MCP", "expected_tool": "get_market_snapshot"}
 {"id": "ts_28", "prompt": "נתח סטיית תזרים והוצאות חודשיות מעל 15% דרך Coupler.io וזהה מנויים כפולים", "expected_tool": "analyze_cashflow_variance"}
+
+{"id": "ts_29", "prompt": "הפק service scorecard ובדוק ציון בשלות Gold/Silver/Bronze ומדדי DORA ל-ops-agent-service", "expected_tool": "get_service_scorecard"}
+{"id": "ts_30", "prompt": "חשב multi-hop blast radius על גרף הידע הבי-זמני עבור תקלת postgres בעומק 3", "expected_tool": "get_blast_radius"}
+{"id": "ts_31", "prompt": "/playbook כל יום א' ב-09:00 סרוק CVEs ושלח דוח בטלגרם — קמפל Playbook DAG", "expected_tool": "compile_playbook"}
+{"id": "ts_32", "prompt": "הרץ sandboxed CI healer בסביבת E2B/Docker לתיקון PR כושל עם הוכחת pytest ו-ruff", "expected_tool": "run_sandboxed_ci_healer"}

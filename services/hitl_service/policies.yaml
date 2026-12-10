@@ -154,3 +154,20 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 10: Enterprise Hardening & Verified Autonomy actions
+  mcp_pin_override:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
+  ci_verified_pr_open:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  playbook_activate:
+    risk_level: MEDIUM
+    ttl_seconds: 1800
+    allow_auto_approve: false
+  redteam_dataset_append:
+    risk_level: LOW
+    ttl_seconds: 3600
+    allow_auto_approve: true

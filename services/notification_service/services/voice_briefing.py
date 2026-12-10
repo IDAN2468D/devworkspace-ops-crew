@@ -12,8 +12,8 @@ from services.notification_service.channels import build_telegram_payload
 from services.notification_service.voice_reply import (
     build_simli_avatar_markup,
     send_telegram_voice_reply,
-    strip_markdown_for_speech,
 )
+from services.notification_service.voice_summarizer import summarize_for_hebrew_voice
 from services.ops_agent_service.guardrails import AgentGuardrails, wrap_untrusted_data
 from shared.schemas_phase9 import VoiceBriefingPayload
 
@@ -84,7 +84,7 @@ def build_morning_briefing_payload(
         open_prs_count=open_prs_count,
         usd_ils_rate=round(float(usd_ils_rate), 4),
         pending_hitl_count=pending_hitl_count,
-        script_he=strip_markdown_for_speech(raw_script),
+        script_he=summarize_for_hebrew_voice(raw_script).spoken_text,
     )
 
 

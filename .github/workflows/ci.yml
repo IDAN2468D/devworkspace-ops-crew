@@ -15,6 +15,41 @@ jobs:
     name: Ruff, 200-Line Ceiling, Pytest & Evals Gate
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ops
+          POSTGRES_PASSWORD: ops
+          POSTGRES_DB: ops_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,40 +66,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Ruff lint
-        run: ruff check app shared services evals tests
+        run: ruff check app shared services evals tests scripts
 
-      - name: Enforce 200-line ceiling on new modular files
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import sys
-          targets = [
-              "services/ops_agent_service/guardrails.py",
-              "services/ops_agent_service/context_manager.py",
-              "services/ops_agent_service/telemetry.py",
-              "services/mcp_server_service/config.py",
-              "services/mcp_server_service/server.py",
-              "services/mcp_server_service/tools_ops.py",
-              "services/mcp_server_service/tools_dev.py",
-              "services/audit_service/config.py",
-              "services/audit_service/counterfactual.py",
-              "services/audit_service/mongo_store.py",
-              "services/audit_service/replay.py",
-              "services/audit_service/main.py",
-              "evals/runner.py",
-              "evals/scorers.py",
-              "evals/report.py",
-          ]
-          failed = []
-          for t in targets:
-              lines = len(Path(t).read_text(encoding="utf-8").splitlines())
-              print(f"{t}: {lines} lines")
-              if lines > 200:
-                  failed.append((t, lines))
-          if failed:
-              print(f"ERROR: Files exceed 200-line ceiling: {failed}")
-              sys.exit(1)
-          PY
+      - name: Line-Count Gate (<=200 LOC across services/, shared/, evals/)
+        run: python scripts/check_line_limits.py
 
       - name: Validate Docker Compose config
         run: docker compose config -q
@@ -76,6 +81,9 @@ jobs:
           ELASTICSEARCH_ENABLED: "false"
           MONGO_ENABLED: "false"
           GOOGLE_API_KEY: "test-placeholder-key"
+          CI_POSTGRES_URL: "postgresql://ops:ops@localhost:5432/ops_test"
+          CI_REDIS_URL: "redis://localhost:6379/0"
+          CI_MONGO_URL: "mongodb://localhost:27017"
         run: pytest -v
 
       - name: Run Deterministic Agents Evals Gate

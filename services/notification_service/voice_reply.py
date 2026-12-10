@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import re
-from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
+
+from services.notification_service.voice_streaming import (  # noqa: F401
+    _SENTENCE_BOUNDARY_RE,
+    _extract_stream_piece,
+    stream_tts_sentences,
+)
+from services.notification_service.voice_summarizer import summarize_for_hebrew_voice
 
 logger = logging.getLogger(__name__)
 
 _URL_RE = re.compile(r"https?://\S+")
 _MD_SYMBOLS_RE = re.compile(r"[*_`~#>]+")
 _WHITESPACE_RE = re.compile(r"\s+")
-_SENTENCE_BOUNDARY_RE = re.compile(r"(?<=[.!?。؟])\s+|\n+")
 _DRY_RUN_AUDIO_BYTES = b"ID3\x03\x00\x00\x00\x00\x00\x00DRY_RUN_VOICE_AUDIO"
 
 
@@ -35,9 +39,10 @@ async def synthesize_speech_bytes(
     *,
     voice: str = "he-IL-HilaNeural",
     dry_run: bool = False,
+    target_seconds: int | None = None,
 ) -> bytes:
     """Synthesize spoken MP3 audio bytes via edge-tts (with deterministic dry_run fallback)."""
-    spoken = strip_markdown_for_speech(text)
+    spoken = summarize_for_hebrew_voice(text, target_seconds=target_seconds).spoken_text
     if not spoken:
         return b""
     if dry_run:
@@ -71,11 +76,13 @@ async def send_telegram_voice_reply(
     bot_token = str(getattr(settings, "telegram_bot_token", "") or "").strip()
     is_dry = dry_run if dry_run is not None else (not bool(bot_token))
     voice = str(getattr(settings, "telegram_voice_name", "he-IL-HilaNeural") or "he-IL-HilaNeural")
-    spoken = strip_markdown_for_speech(text)
+    target_sec = getattr(settings, "voice_summary_target_seconds", None)
+    summary = summarize_for_hebrew_voice(text, target_seconds=target_sec)
+    spoken = summary.spoken_text
     if not spoken:
         return {"ok": False, "skipped": True, "reason": "empty_text"}
 
-    audio_bytes = await synthesize_speech_bytes(spoken, voice=voice, dry_run=is_dry)
+    audio_bytes = await synthesize_speech_bytes(spoken, voice=voice, dry_run=is_dry, target_seconds=target_sec)
     if not audio_bytes:
         return {"ok": False, "mode": "live" if not is_dry else "dry_run", "error": "tts_empty"}
 
@@ -87,6 +94,10 @@ async def send_telegram_voice_reply(
             "voice": voice,
             "bytes": len(audio_bytes),
             "spoken_preview": spoken[:120],
+            "was_summarized": summary.was_summarized,
+            "word_count": summary.word_count,
+            "estimated_seconds": summary.estimated_seconds,
+            "inline_keyboard": summary.inline_keyboard,
         }
 
     url = f"https://api.telegram.org/bot{bot_token}/sendAudio"
@@ -102,13 +113,7 @@ async def send_telegram_voice_reply(
                 files={"audio": ("reply.mp3", audio_bytes, "audio/mpeg")},
             )
             resp.raise_for_status()
-            return {
-                "ok": True,
-                "mode": "live",
-                "chat_id": chat_id,
-                "voice": voice,
-                "bytes": len(audio_bytes),
-            }
+            return {"ok": True, "mode": "live", "chat_id": chat_id, "voice": voice, "bytes": len(audio_bytes)}
     except Exception as exc:
         logger.warning("Telegram sendAudio failed for chat '%s': %s", chat_id, exc)
         return {"ok": False, "mode": "live", "chat_id": chat_id, "error": str(exc)}
@@ -136,93 +141,3 @@ def build_simli_avatar_markup(mini_app_url: str) -> tuple[str, dict[str, Any] | 
         "והגדר ב-`.env` את `SIMLI_MINI_APP_URL=https://<your-url>/avatar`."
     )
     return text, None
-
-
-def _extract_stream_piece(item: str | bytes | dict[str, Any]) -> tuple[str, bool]:
-    """Extract (text_piece, is_complete_sentence) from an SSE chunk, JSON frame, or dict."""
-    if isinstance(item, bytes):
-        item = item.decode("utf-8", errors="ignore")
-    if isinstance(item, dict):
-        ev = str(item.get("event") or "").lower()
-        data = item.get("data") if isinstance(item.get("data"), dict) else item
-        if ev == "sentence" and isinstance(data.get("sentence"), str):
-            return data["sentence"], True
-        for key in ("text", "token", "delta", "content", "chunk", "supervisor_output"):
-            val = data.get(key)
-            if isinstance(val, str) and val:
-                return val, False
-        return "", False
-
-    raw = str(item)
-    stripped = raw.strip()
-    if "data:" in raw:
-        data_lines = [ln[5:].strip() for ln in raw.splitlines() if ln.startswith("data:")]
-        joined = "\n".join(data_lines)
-        if not joined or joined == "[DONE]":
-            return "", False
-        try:
-            parsed = json.loads(joined)
-            if isinstance(parsed, dict):
-                return _extract_stream_piece(parsed)
-        except json.JSONDecodeError:
-            return joined, False
-    if stripped.startswith("{") and stripped.endswith("}"):
-        try:
-            parsed = json.loads(stripped)
-            if isinstance(parsed, dict):
-                return _extract_stream_piece(parsed)
-        except json.JSONDecodeError:
-            pass
-    return raw, False
-
-
-async def stream_tts_sentences(
-    sse_stream: AsyncIterator[str | bytes | dict[str, Any]],
-    *,
-    voice: str = "he-IL-HilaNeural",
-    dry_run: bool = False,
-) -> AsyncIterator[dict[str, Any]]:
-    """Consume an SSE stream and yield synthesized TTS audio immediately after each sentence completes."""
-    buffer = ""
-    index = 0
-
-    async def _emit(sentence: str) -> dict[str, Any] | None:
-        nonlocal index
-        spoken = strip_markdown_for_speech(sentence)
-        if not spoken:
-            return None
-        audio = await synthesize_speech_bytes(spoken, voice=voice, dry_run=dry_run)
-        chunk_out = {
-            "index": index,
-            "sentence": spoken,
-            "audio_bytes": audio,
-            "bytes": len(audio),
-            "voice": voice,
-            "mode": "dry_run" if dry_run else "live",
-        }
-        index += 1
-        return chunk_out
-
-    async for item in sse_stream:
-        piece, is_sentence = _extract_stream_piece(item)
-        if not piece:
-            continue
-        if is_sentence:
-            emitted = await _emit(piece)
-            if emitted is not None:
-                yield emitted
-            continue
-
-        buffer += piece
-        parts = _SENTENCE_BOUNDARY_RE.split(buffer)
-        if len(parts) > 1:
-            for finished in parts[:-1]:
-                emitted = await _emit(finished)
-                if emitted is not None:
-                    yield emitted
-            buffer = parts[-1]
-
-    if buffer.strip():
-        emitted = await _emit(buffer)
-        if emitted is not None:
-            yield emitted
