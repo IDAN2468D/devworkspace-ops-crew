@@ -181,3 +181,53 @@ groups:
         annotations:
           summary: "Voice daily briefing p95 latency exceeded 15s"
           description: "Voice briefing generation p95 latency is {{ $value | printf \"%.2f\" }}s."
+
+      - alert: MCPFirewallRugPullDetected
+        expr: sum(increase(mcp_firewall_blocks_total{reason="rug_pull"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: mcp-firewall
+        annotations:
+          summary: "MCP Firewall detected a Rug Pull / schema drift"
+          description: "{{ $value }} MCP tool schema hash mismatch(es) blocked in the last 5 minutes."
+
+      - alert: LowSandboxCIPassRate
+        expr: (sum(rate(ci_sandbox_runs_total{status="passed"}[1h])) / clamp_min(sum(rate(ci_sandbox_runs_total[1h])), 1)) < 0.70
+        for: 10m
+        labels:
+          severity: warning
+          component: ci-healer
+        annotations:
+          summary: "Sandboxed CI Healer verification pass rate below 70%"
+          description: "Sandbox CI pass rate is {{ $value | printf \"%.2f\" }} over the last hour."
+
+      - alert: HighConsensusSuppressionRate
+        expr: (sum(rate(consensus_alerts_suppressed_total[1h])) / clamp_min(sum(rate(consensus_evaluations_total[1h])), 1)) > 0.50
+        for: 10m
+        labels:
+          severity: warning
+          component: adversarial-consensus
+        annotations:
+          summary: "Adversarial Consensus alert suppression rate exceeded 50%"
+          description: "{{ $value | printf \"%.2f\" }} of SRE/Finance hypotheses scored below CONSENSUS_MIN_CONFIDENCE."
+
+      - alert: ServiceScorecardDegraded
+        expr: min(service_scorecard_score) by (service_name) < 60
+        for: 15m
+        labels:
+          severity: warning
+          component: service-catalog
+        annotations:
+          summary: "Service Production-Readiness Scorecard dropped below 60"
+          description: "Service {{ $labels.service_name }} scorecard is {{ $value }} (NeedsAction tier)."
+
+      - alert: RedTeamFuzzerBypassDetected
+        expr: sum(increase(redteam_fuzzer_bypasses_total[24h])) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: redteam-fuzzer
+        annotations:
+          summary: "Continuous Red-Team Fuzzer detected a guardrail bypass"
+          description: "{{ $value }} adversarial variant(s) bypassed AgentGuardrails in the last 24h."

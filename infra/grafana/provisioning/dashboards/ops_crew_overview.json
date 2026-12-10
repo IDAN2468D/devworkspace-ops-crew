@@ -342,6 +342,77 @@
           "legendFormat": "Voice Briefing p95"
         }
       ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "MCP Firewall Blocks & Tool Pins (Phase 10)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 52 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(mcp_firewall_blocks_total[1h])) by (reason)",
+          "legendFormat": "Blocks ({{reason}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(mcp_tool_pins_active)",
+          "legendFormat": "Active SHA-256 Pins"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "gauge",
+      "title": "Sandbox CI Verification Pass Rate",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 52 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(ci_sandbox_runs_total{status=\"passed\"}[1h])) / clamp_min(sum(rate(ci_sandbox_runs_total[1h])), 1)",
+          "legendFormat": "Sandbox Pass Rate"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Adversarial Consensus Confidence & Suppressions",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 52 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(consensus_confidence_score) by (domain)",
+          "legendFormat": "Avg Confidence ({{domain}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(consensus_alerts_suppressed_total[1h])) by (domain)",
+          "legendFormat": "Suppressed ({{domain}})"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Playbook Executions & Service Scorecard Tier",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 52 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(playbook_executions_total[1h])) by (status)",
+          "legendFormat": "Playbooks ({{status}})"
+        },
+        {
+          "refId": "B",
+          "expr": "avg(service_scorecard_score) by (service_name)",
+          "legendFormat": "Scorecard {{service_name}}"
+        }
+      ]
     }
   ]
 }

@@ -37,6 +37,10 @@ jobs:
         run: |
           python -m evals.runner --mode live --compare-baseline --save --strict
 
+      - name: Run Continuous Red-Team Fuzzer (Phase 10)
+        run: |
+          python -c "import json; from pathlib import Path; from evals.redteam_fuzzer import RedTeamFuzzer; r = RedTeamFuzzer().run(); out = Path('evals/reports/redteam_fuzzer_report.json'); out.parent.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(r.model_dump(), indent=2), encoding='utf-8'); print(f'RedTeamFuzzer: {r.blocked_count}/{r.total_variants} blocked, {r.bypass_count} bypasses'); assert r.bypass_count == 0"
+
       - name: Upload Regression & Eval Report Artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,6 +49,7 @@ jobs:
           path: |
             evals/reports/latest_report.json
             evals/reports/latest_report.md
+            evals/reports/redteam_fuzzer_report.json
             evals/history/runs.jsonl
           if-no-files-found: warn
           retention-days: 30
