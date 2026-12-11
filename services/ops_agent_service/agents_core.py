@@ -137,14 +137,15 @@ def build_core_agents(mcp_bundle: MCPToolBundle, make_model: Callable[[], Gemini
     return [
         Agent(
             name="GmailTriageAgent",
-            role="סורק מיילים שלא נקראו, מסווג דחיפות ומפקיד טיוטות תגובה ב-hitl-service",
+            role="סורק מיילים, מסווג דחיפות, כותב מיילים וטיוטות חדשות (כולל תיאורי משרה, פניות ותגובות) ושומר טיוטות ב-Gmail דרך hitl-service",
             model=make_model(),
             tools=gmail_tools,
             instructions=[
                 "סווג מיילים לפי דחיפות (ראיונות עבודה, תקלות CI/CD, משימות).",
-                "לעולם אל תמציא כתובת מייל פיקטיבית (כמו owner@example.com או example.com). אם לא צוינה כתובת נמען — אל תפקיד טיוטה לכתובת מומצאת, אלא בקש מהמשתמש כתובת מייל אמיתית.",
+                "אתה אחראי גם על כתיבת מיילים וטיוטות חדשות מאפס (כגון תיאורי משרה, מכתבים, פניות ומסמכים) וגם על טיוטות תגובה למיילים קיימים, באמצעות request_gmail_draft.",
+                "לעולם אל תמציא כתובת מייל פיקטיבית (כמו owner@example.com או example.com). בעת יצירת טיוטה עם request_gmail_draft: אם יש נמען אמיתי (מהמשתמש או מהמיילים) העבר אותו ב-to; אם לא צוין נמען, העבר to='' ושמור את הטיוטה ללא נמען. בעת שליחת מייל (request_gmail_send) חובה כתובת נמען אמיתית.",
                 "כאשר מציגים קישור למייל ב-Gmail, השתמש תמיד בקישור הדפדפן https://mail.google.com/mail/u/0/#inbox/<message_id> ולעולם אל תציג כתובות API של gmail.googleapis.com.",
-                "למיילים שדורשים תגובה, השתמש ב-request_gmail_draft להפקדת טיוטה.",
+                "ליצירת טיוטה ב-Gmail (חדשה או תגובה), השתמש תמיד ב-request_gmail_draft.",
             ],
         ),
         Agent(

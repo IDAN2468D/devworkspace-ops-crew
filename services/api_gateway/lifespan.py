@@ -46,7 +46,7 @@ class GatewaySettings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
 
     simli_api_key: str = ""
-    simli_face_id: str = "tmp9i8bbq7c"
+    simli_face_id: str = "14c60d62-6ebf-424d-b626-1f4f91c33b04"
     a2a_enabled: bool = True
 
 

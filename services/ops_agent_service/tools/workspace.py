@@ -23,6 +23,10 @@ class GmailMessageArgs(BaseModel):
     body: str = Field(..., min_length=1, max_length=20000)
 
 
+class GmailDraftArgs(GmailMessageArgs):
+    to: str = Field(default="", max_length=320, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class DriveOrganizeArgs(BaseModel):
     file_id: str = Field(..., min_length=1, max_length=200)
     target_folder: str = Field(..., min_length=1, max_length=200)
@@ -135,13 +139,14 @@ def list_upcoming_calendar_events_mock() -> str:
     }, ensure_ascii=False)
 
 
-def request_gmail_draft(to: str, subject: str, body: str) -> str:
-    """Queue a Gmail draft in hitl-service for human approval."""
+def request_gmail_draft(to: str = "", subject: str = "", body: str = "") -> str:
+    """Queue a Gmail draft in hitl-service (supports optional recipient 'to=""' for standalone drafts)."""
     enforce_tool_rbac("request_gmail_draft")
-    args = validate_tool_args(GmailMessageArgs, to=to, subject=subject, body=body)
+    args = validate_tool_args(GmailDraftArgs, to=(to or "").strip(), subject=subject, body=body)
+    target = f"אל {args.to}" if args.to else "(ללא נמען)"
     return _enqueue_hitl(
         "GmailTriageAgent", "gmail_draft",
-        f"יצירת טיוטת מייל אל {args.to} בנושא '{args.subject}'",
+        f"יצירת טיוטת מייל {target} בנושא '{args.subject}'",
         {"to": args.to, "subject": args.subject, "body": args.body},
     )
 
@@ -150,22 +155,14 @@ def request_gmail_send(to: str, subject: str, body: str) -> str:
     """Queue sending an actual Gmail email via hitl-service (executed immediately in Auto-Execute mode)."""
     enforce_tool_rbac("request_gmail_send")
     args = validate_tool_args(GmailMessageArgs, to=to, subject=subject, body=body)
-    return _enqueue_hitl(
-        "GmailTriageAgent", "gmail_send",
-        f"שליחת מייל אל {args.to} בנושא '{args.subject}'",
-        {"to": args.to, "subject": args.subject, "body": args.body},
-    )
+    return _enqueue_hitl("GmailTriageAgent", "gmail_send", f"שליחת מייל אל {args.to} בנושא '{args.subject}'", args.model_dump())
 
 
 def request_drive_organize(file_id: str, target_folder: str) -> str:
     """Queue moving a Google Drive file in hitl-service for human approval."""
     enforce_tool_rbac("request_drive_organize")
     args = validate_tool_args(DriveOrganizeArgs, file_id=file_id, target_folder=target_folder)
-    return _enqueue_hitl(
-        "DriveLibrarianAgent", "drive_move",
-        f"העברת קובץ {args.file_id} לתיקייה '{args.target_folder}'",
-        {"file_id": args.file_id, "target_folder": args.target_folder},
-    )
+    return _enqueue_hitl("DriveLibrarianAgent", "drive_move", f"העברת קובץ {args.file_id} לתיקייה '{args.target_folder}'", args.model_dump())
 
 
 def request_drive_upload_pdf(filename: str, title: str, content: str) -> str:
@@ -173,8 +170,7 @@ def request_drive_upload_pdf(filename: str, title: str, content: str) -> str:
     enforce_tool_rbac("request_drive_upload_pdf")
     args = validate_tool_args(DriveUploadPdfArgs, filename=filename, title=title, content=content)
     safe_name = args.filename.strip() or "DevWorkspace-Report.pdf"
-    if not safe_name.lower().endswith(".pdf"):
-        safe_name += ".pdf"
+    safe_name = safe_name if safe_name.lower().endswith(".pdf") else f"{safe_name}.pdf"
     return _enqueue_hitl(
         "DriveLibrarianAgent", "drive_upload_pdf",
         f"העלאת דוח PDF '{safe_name}' אל Google Drive ({args.title})",
