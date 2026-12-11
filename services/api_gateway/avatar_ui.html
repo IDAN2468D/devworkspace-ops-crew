@@ -19,6 +19,18 @@
   .speaking .mouth{animation:talk .22s infinite alternate}
   @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.35)}}
   .log{max-height:165px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;font-size:14px;line-height:1.5;margin-bottom:12px;white-space:pre-wrap}
+  .hitl-wrap{display:none;flex-direction:column;gap:8px;margin-bottom:12px}
+  .hitl-wrap.has-items{display:flex}
+  .hitl-card{background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+  .hitl-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;font-weight:700;color:#fbbf24}
+  .hitl-type{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.16);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+  .hitl-summary{color:#f8fafc;margin-bottom:6px}
+  .hitl-preview{background:#1e293b;border-radius:8px;padding:7px 9px;font-size:12px;color:#cbd5e1;margin-bottom:8px;white-space:pre-wrap;max-height:90px;overflow-y:auto}
+  .hitl-actions{display:flex;gap:8px}
+  .hitl-approve{flex:1;background:#16a34a;color:#fff;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
+  .hitl-reject{flex:1;background:#dc2626;color:#fff;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
+  .hitl-done{border-color:#22c55e;color:#86efac}
+  .hitl-rejected{border-color:#ef4444;color:#fca5a5}
   .row{display:flex;gap:8px}
   input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:14px}
   button{padding:10px 14px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
@@ -48,6 +60,7 @@
     </div>
   </div>
   <div class="log" id="chatLog">👋 שלום! לחץ על "הפעל אוואטר חי (Simli)" כדי להפעיל את הדמות האמיתית, ואז דבר במיקרופון או כתוב משימה למטה.</div>
+  <div class="hitl-wrap" id="hitlContainer" aria-live="polite"></div>
   <div class="row">
     <input id="promptInput" placeholder="בקש משימה (למשל: מה יש לי היום ביומן?)..." />
     <button class="mic" id="micBtn" title="הקלטה קולית בעברית">🎙️</button>
@@ -66,6 +79,7 @@ const startBtn = document.getElementById("startSimliBtn");
 const openBrowserBtn = document.getElementById("openBrowserBtn");
 const badge = document.getElementById("modeBadge");
 const logEl = document.getElementById("chatLog");
+const hitlContainer = document.getElementById("hitlContainer");
 const input = document.getElementById("promptInput");
 const sendBtn = document.getElementById("sendBtn");
 const micBtn = document.getElementById("micBtn");
@@ -259,10 +273,124 @@ function enqueueSentence(sentence) {
   speechQueue = speechQueue.then(() => speakThroughAvatar(sentence, { queueSpeech: true })).catch(() => {});
 }
 
+const pendingHitlActions = new Map();
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function buildHitlPreviewText(action) {
+  const p = action && action.payload ? action.payload : {};
+  const lines = [];
+  if (action.action_type === "gmail_draft" || action.action_type === "gmail_send") {
+    lines.push("נמען: " + (p.to ? p.to : "(ללא נמען)"));
+    if (p.subject) lines.push("נושא: " + p.subject);
+    if (p.body) lines.push("תוכן: " + String(p.body).slice(0, 220));
+  } else if (action.dry_run_preview && action.dry_run_preview.summary_line) {
+    lines.push(action.dry_run_preview.summary_line);
+  }
+  return lines.join("\n");
+}
+
+async function decideHitlAction(actionId, approve, cardEl) {
+  const btns = cardEl ? cardEl.querySelectorAll("button") : [];
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    const resp = await fetch(`/api/v1/hitl/${encodeURIComponent(actionId)}/decide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        approve,
+        note: approve ? "Approved via Simli Live Avatar" : "Rejected via Simli Live Avatar",
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const msg = data.detail || `HTTP ${resp.status}`;
+      logEl.textContent = "⚠️ שגיאה בעדכון אישור HITL: " + msg;
+      btns.forEach((b) => { b.disabled = false; });
+      return;
+    }
+    pendingHitlActions.delete(actionId);
+    if (approve) {
+      const res = data.execution_result || {};
+      const extra = res.draft_id ? ` (מזהה טיוטה: ${res.draft_id})` : "";
+      if (cardEl) {
+        cardEl.classList.add("hitl-done");
+        cardEl.innerHTML = `✅ הפעולה <b>${escapeHtml(actionId)}</b> אושרה ובוצעה בהצלחה!${escapeHtml(extra)}`;
+      }
+      const spoken = data.action_type === "gmail_draft"
+        ? "אישרת את הפעולה! הטיוטה נשמרה בהצלחה ב-Gmail."
+        : "הפעולה אושרה ובוצעה בהצלחה!";
+      logEl.textContent = "✅ " + spoken + extra;
+      await speakThroughAvatar(spoken);
+    } else {
+      if (cardEl) {
+        cardEl.classList.add("hitl-rejected");
+        cardEl.innerHTML = `❌ הפעולה <b>${escapeHtml(actionId)}</b> נדחתה ולא בוצעה.`;
+      }
+      logEl.textContent = "❌ הפעולה נדחתה.";
+      await speakThroughAvatar("הפעולה נדחתה ולא בוצעה.");
+    }
+    setTimeout(() => {
+      if (cardEl && cardEl.parentNode) cardEl.remove();
+      if (!hitlContainer.children.length) hitlContainer.classList.remove("has-items");
+    }, 4500);
+  } catch (err) {
+    logEl.textContent = "⚠️ שגיאת תקשורת ב-HITL: " + err.message;
+    btns.forEach((b) => { b.disabled = false; });
+  }
+}
+
+function renderHitlActions(actions) {
+  if (!Array.isArray(actions) || !actions.length) return;
+  for (const act of actions) {
+    if (!act || !act.action_id || (act.status && act.status !== "pending")) continue;
+    if (pendingHitlActions.has(act.action_id)) continue;
+    pendingHitlActions.set(act.action_id, act);
+    const card = document.createElement("div");
+    card.className = "hitl-card";
+    card.dataset.actionId = act.action_id;
+    const preview = buildHitlPreviewText(act);
+    card.innerHTML =
+      `<div class="hitl-head"><span>🛡️ ממתין לאישור (HITL)</span><span class="hitl-type">${escapeHtml(act.action_type || "action")} · ${escapeHtml(act.action_id)}</span></div>` +
+      `<div class="hitl-summary">${escapeHtml(act.summary || "פעולה ממתינה לאישור")}</div>` +
+      (preview ? `<div class="hitl-preview">${escapeHtml(preview)}</div>` : "") +
+      `<div class="hitl-actions"><button type="button" class="hitl-approve">✅ אשר ובצע</button><button type="button" class="hitl-reject">❌ דחה</button></div>`;
+    card.querySelector(".hitl-approve").onclick = () => decideHitlAction(act.action_id, true, card);
+    card.querySelector(".hitl-reject").onclick = () => decideHitlAction(act.action_id, false, card);
+    hitlContainer.appendChild(card);
+  }
+  if (hitlContainer.children.length) hitlContainer.classList.add("has-items");
+}
+
+async function refreshPendingHitl() {
+  try {
+    const r = await fetch("/api/v1/hitl/pending");
+    if (r.ok) {
+      const items = await r.json();
+      renderHitlActions(items);
+    }
+  } catch (_) {}
+}
+
 async function sendPrompt() {
   const prompt = input.value.trim();
   if (!prompt) return;
   input.value = "";
+  const normalized = prompt.replace(/[.!?״"']/g, "").trim().toLowerCase();
+  if (pendingHitlActions.size > 0) {
+    const latestId = Array.from(pendingHitlActions.keys()).pop();
+    const cardEl = hitlContainer.querySelector(`[data-action-id="${latestId}"]`);
+    if (/^(אשר|מאשר|תאשר|אישור|כן אשר|approve|yes)$/.test(normalized)) {
+      await decideHitlAction(latestId, true, cardEl);
+      return;
+    }
+    if (/^(דחה|בטל|תבטל|לא|reject|cancel|no)$/.test(normalized)) {
+      await decideHitlAction(latestId, false, cardEl);
+      return;
+    }
+  }
   sendBtn.disabled = true;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   speechQueue = Promise.resolve();
@@ -283,6 +411,9 @@ async function sendPrompt() {
       const data = await fallback.json();
       const answer = data.supervisor_output || data.detail || "המשימה הושלמה.";
       logEl.textContent = "🤖 " + answer;
+      if (Array.isArray(data.pending_actions) && data.pending_actions.length) {
+        renderHitlActions(data.pending_actions);
+      }
       await speakThroughAvatar(answer);
       return;
     }
@@ -309,9 +440,14 @@ async function sendPrompt() {
             streamedSentences.push(parsed.data.sentence);
             logEl.textContent = "🤖 " + streamedSentences.join(" ");
             enqueueSentence(parsed.data.sentence);
-          } else if (parsed.event === "final_answer" && parsed.data && parsed.data.supervisor_output) {
-            finalAnswer = parsed.data.supervisor_output;
-            logEl.textContent = "🤖 " + finalAnswer;
+          } else if (parsed.event === "final_answer" && parsed.data) {
+            if (parsed.data.supervisor_output) {
+              finalAnswer = parsed.data.supervisor_output;
+              logEl.textContent = "🤖 " + finalAnswer;
+            }
+            if (Array.isArray(parsed.data.pending_actions) && parsed.data.pending_actions.length) {
+              renderHitlActions(parsed.data.pending_actions);
+            }
           }
         } catch (_) {}
       }
@@ -320,6 +456,7 @@ async function sendPrompt() {
       enqueueSentence(finalAnswer);
     }
     await speechQueue;
+    await refreshPendingHitl();
   } catch (e) {
     logEl.textContent = "⚠️ שגיאה: " + e.message;
   } finally {
@@ -407,6 +544,7 @@ startBtn.onclick = connectSimli;
 sendBtn.onclick = sendPrompt;
 micBtn.onclick = toggleMicRecording;
 input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendPrompt(); });
+refreshPendingHitl();
 </script>
 </body>
 </html>
