@@ -148,7 +148,7 @@ semantic_cache = SemanticCache(
     registry=metrics_registry,
 )
 model_router = ModelRouter(
-    models=[settings.gemini_model_id, "gemini-2.5-flash", "gemini-2.0-flash"],
+    models=[settings.gemini_model_id, "gemini-3.5-flash-lite", "gemini-3.5-flash"],
     service_name=settings.service_name,
     registry=metrics_registry,
 )

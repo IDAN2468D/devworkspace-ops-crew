@@ -88,7 +88,7 @@ class SSEEvent(BaseModel):
   - מפתח Cache כולל `tenant_id`, `agent_mode` ו-`normalized_prompt_hash` + חיפוש דמיון וקטורי (Cosine Similarity >= `0.94` ב-Redis/ChromaDB).
   - מופעל רק על שאילתות Read-Only (`SPEC`/`RAG`/סיכומים) עם `TTL` ברירת מחדל של `300s`; עוקף אוטומטית כל בקשה המכילה כוונת כתיבה או `bypass_cache: true`.
 - **Model Fallback Router:**
-  - שרשרת מודלים מוגדרת ב-`config.py` (למשל `OPS_PRIMARY_MODEL=gemini-3.5-flash-lite` → `OPS_FALLBACK_MODELS=gemini-2.5-flash`).
+  - שרשרת מודלים מוגדרת ב-`config.py` (למשל `OPS_PRIMARY_MODEL=gemini-3.5-flash-lite` → `OPS_FALLBACK_MODELS=gemini-3.5-flash`).
   - מעבר אוטומטי על שגיאות `429`, `503` או `TimeoutError` עם Exponential Backoff (מקסימום 2 ניסיונות למודל) וחשיפת מדד `agent_model_fallbacks_total` ב-Prometheus.
 
 ### 3.3 HITL v2: Policy Engine, Edit, TTL, Idempotency & Undo (`hitl_service/`)

@@ -15,9 +15,9 @@ from services.ops_agent_service.model_router_cache import (
 from shared.observability import InMemoryMetricsRegistry
 
 logger = logging.getLogger(__name__)
-DEFAULT_FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash")
-LIGHT_COMPLEXITY_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash")
-COMPLEX_COMPLEXITY_MODELS: tuple[str, ...] = ("gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite")
+DEFAULT_FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
+LIGHT_COMPLEXITY_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
+COMPLEX_COMPLEXITY_MODELS: tuple[str, ...] = ("gemini-2.5-pro", "gemini-3.5-flash", "gemini-3.5-flash-lite")
 
 
 class TaskComplexity(StrEnum):
@@ -54,15 +54,17 @@ def is_rate_limit_text(text: str) -> bool:
 
 
 def classify_retryable_exception(exc: BaseException) -> str | None:
-    """Return a short reason string if exc is a 429/5xx/Timeout retryable error, else None."""
+    """Return a short reason string if exc is a 429/5xx/Timeout/404-unavailable error, else None."""
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException)):
         return "timeout"
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
-        return "http_429" if code == 429 else (f"http_{code}" if 500 <= code < 600 else None)
+        return "http_429" if code == 429 else ("http_404" if code == 404 else (f"http_{code}" if 500 <= code < 600 else None))
     msg = str(exc).lower()
     if any(k in msg for k in ("429", "resource_exhausted", "rate limit", "quota")):
         return "http_429"
+    if "no longer available" in msg or ("not_found" in msg and "models/" in msg):
+        return "http_404"
     if "timeout" in msg or "timed out" in msg:
         return "timeout"
     if any(c in msg for c in ("500", "502", "503", "504", "server error", "service unavailable")):

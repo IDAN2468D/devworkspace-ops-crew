@@ -39,13 +39,13 @@ class LLMJudge:
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "gemini-2.0-flash",
+        model: str | None = None,
         timeout_seconds: float = 10.0,
     ) -> None:
         raw_key = api_key if api_key is not None else os.getenv("GOOGLE_API_KEY", "")
         cleaned = raw_key.strip()
         self.api_key = cleaned if cleaned.lower() not in _PLACEHOLDER_KEYS else ""
-        self.model = model
+        self.model = (model or os.getenv("GEMINI_MODEL_ID") or "gemini-3.5-flash-lite").strip()
         self.timeout_seconds = timeout_seconds
 
     @property
