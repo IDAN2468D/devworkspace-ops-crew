@@ -51,7 +51,7 @@ class PostRRFReranker:
         *,
         mode: str | None = None,
         api_key: str | None = None,
-        gemini_model: str = "gemini-2.5-flash",
+        gemini_model: str | None = None,
         timeout_seconds: float = 5.0,
         llm_scorer: RerankScorer | None = None,
         cross_encoder_scorer: RerankScorer | None = None,
@@ -60,7 +60,8 @@ class PostRRFReranker:
         raw_mode = (mode or os.getenv("RERANKER_MODE", "lexical")).strip().lower()
         self.mode: RerankerMode = raw_mode if raw_mode in _VALID_RERANKER_MODES else "lexical"  # type: ignore[assignment]
         self.api_key = api_key if api_key is not None else (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "")
-        self.gemini_model, self.timeout_seconds = gemini_model, max(0.5, float(timeout_seconds))
+        resolved_model = (gemini_model or os.getenv("GEMINI_MODEL_ID") or "gemini-3.5-flash-lite").strip()
+        self.gemini_model, self.timeout_seconds = resolved_model, max(0.5, float(timeout_seconds))
         self._llm_scorer, self._cross_encoder_scorer = llm_scorer, cross_encoder_scorer
 
     def _score_with_gemini(self, query: str, rrf_pool: list[dict[str, Any]]) -> dict[str, float]:
