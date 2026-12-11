@@ -36,7 +36,7 @@ def post_google_json(url: str, body: dict[str, Any], access_token: str) -> dict[
 
 
 def execute_gmail_draft(payload: dict[str, Any]) -> dict[str, Any]:
-    to_addr = payload["to"]
+    to_addr = (payload.get("to") or "").strip()
     subject = payload["subject"]
     body = payload.get("body", "")
 

@@ -150,7 +150,8 @@ def build_styled_email_message(to_addr: str, subject: str, body: str) -> EmailMe
     """Create a multipart/alternative EmailMessage with plain-text fallback + Executive Light HTML."""
     plain_clean = _BOLD_RE.sub(r"\1", body)
     msg = EmailMessage()
-    msg["To"] = to_addr
+    if to_addr and to_addr.strip():
+        msg["To"] = to_addr.strip()
     msg["Subject"] = subject
     msg.set_content(f"{plain_clean}\n\n--\nעידן כזם | DevWorkspace Ops Crew")
     msg.add_alternative(render_executive_email_html(subject=subject, body=body), subtype="html")

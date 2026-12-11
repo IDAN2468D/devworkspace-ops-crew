@@ -23,6 +23,12 @@ class GmailMessageArgs(BaseModel):
     body: str = Field(..., min_length=1, max_length=20000)
 
 
+class GmailDraftArgs(BaseModel):
+    to: str = Field(default="", max_length=320, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    subject: str = Field(..., min_length=1, max_length=300)
+    body: str = Field(..., min_length=1, max_length=20000)
+
+
 class DriveOrganizeArgs(BaseModel):
     file_id: str = Field(..., min_length=1, max_length=200)
     target_folder: str = Field(..., min_length=1, max_length=200)
@@ -135,13 +141,14 @@ def list_upcoming_calendar_events_mock() -> str:
     }, ensure_ascii=False)
 
 
-def request_gmail_draft(to: str, subject: str, body: str) -> str:
-    """Queue a Gmail draft in hitl-service for human approval."""
+def request_gmail_draft(to: str = "", subject: str = "", body: str = "") -> str:
+    """Queue a Gmail draft in hitl-service (supports optional recipient 'to=""' for standalone drafts)."""
     enforce_tool_rbac("request_gmail_draft")
-    args = validate_tool_args(GmailMessageArgs, to=to, subject=subject, body=body)
+    args = validate_tool_args(GmailDraftArgs, to=(to or "").strip(), subject=subject, body=body)
+    target = f"אל {args.to}" if args.to else "(ללא נמען)"
     return _enqueue_hitl(
         "GmailTriageAgent", "gmail_draft",
-        f"יצירת טיוטת מייל אל {args.to} בנושא '{args.subject}'",
+        f"יצירת טיוטת מייל {target} בנושא '{args.subject}'",
         {"to": args.to, "subject": args.subject, "body": args.body},
     )
 

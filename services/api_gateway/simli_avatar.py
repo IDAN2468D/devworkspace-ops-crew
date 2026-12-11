@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
-DEFAULT_SIMLI_FACE_ID = "tmp9i8bbq7c"
+DEFAULT_SIMLI_FACE_ID = "14c60d62-6ebf-424d-b626-1f4f91c33b04"
 DEFAULT_VOICE_NAME = "he-IL-HilaNeural"
 _AVATAR_HTML_PATH = Path(__file__).with_name("avatar_ui.html")
 
