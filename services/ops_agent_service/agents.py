@@ -152,6 +152,9 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         mcp_bundle.lifestyle.weather, mcp_bundle.lifestyle.spotify, mcp_bundle.lifestyle.airbnb,
         mcp_bundle.finance.tiingo, mcp_bundle.finance.coupler,
         *mcp_bundle.devops.active_tools(),
+        *mcp_bundle.social_product.active_tools(),
+        mcp_bundle.travel_health.flights, mcp_bundle.travel_health.strava,
+        mcp_bundle.travel_health.garmin, mcp_bundle.travel_health.rss,
     ):
         if extra is not None:
             for fn in getattr(extra, "functions", {}).values():
@@ -160,7 +163,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
 
     return Agent(
         name="FastOpsAgent",
-        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub, Jira, PostgreSQL, Todoist, Canva, Weather, Notion, Slack, YouTube, Airbnb, Spotify ו-Tiingo (מניות, קריפטו ומט\"ח)",
+        role="סוכן אחוד מהיר לניהול Gmail, Google Calendar, Google Drive, GitHub, Jira, PostgreSQL, Todoist, Canva, Figma, Weather, Notion, Slack, YouTube, Airbnb, Spotify, Tiingo וכלי Phase 11 (DevOps, Social/Product, Travel/Health)",
         model=model,
         tools=tools,
         instructions=[
@@ -175,6 +178,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
             "בכל בקשת פלייליסט, שיר או מוזיקה, החזר תמיד קישורי YouTube חינמיים כברירת מחדל (והשתמש ב-Spotify רק אם המשתמש ביקש Spotify במפורש).",
             "כאשר המשתמש מבקש ליצור עיצוב חדש ב-Canva או לייצא עיצוב קיים ל-PDF/PNG/JPG/PPTX, השתמש תמיד ב-request_canva_create_design או request_canva_export_design כדי לשלוח כרטיס אישור (HITL Approve/Reject) לטלגרם.",
             f"בבקשות מזג אוויר/איכות אוויר (Tomorrow.io MCP), המר תמיד שם עיר ל-latitude/longitude עם units='metric'; אם לא צוינה עיר השתמש בברירת המחדל ראשון לציון ({settings.default_weather_city}: {settings.default_weather_lat:.4f}, {settings.default_weather_lng:.4f}), והדגש בראש ההודעה בעברית התראות פעולה (גשם >= 40%, עומס חום/קור, AQI חריג, אבקנים).",
+            "כאשר המשתמש שולח קישור Figma (figma.com/design/<fileKey>/... או figma.com/file/<fileKey>/...), חלץ את ה-fileKey (ואת node-id אם קיים ב-URL) וקרא ישירות ל-get_figma_data כדי לנתח עיצוב, צבעים, טיפוגרפיה וקומפוננטות.",
             "ענה תמיד בעברית ברורה ותמציתית. אם הפעולות בוצעו אוטומטית (Auto-executed), ציין בבירור שהן כבר בוצעו בפועל.",
         ],
         markdown=True,
