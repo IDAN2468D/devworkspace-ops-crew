@@ -12,6 +12,7 @@ from agno.models.google import Gemini
 
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
+from services.ops_agent_service.mcp_connectors_social_product import read_linear_issues_mock
 from services.ops_agent_service.tools import (
     fetch_unread_emails_mock,
     get_github_pr_diff,
@@ -83,9 +84,7 @@ def search_hybrid_specs(query: str, project: str | None = None, top_k: int = 5) 
         parsed = json.loads(raw) if isinstance(raw, str) else raw
     except Exception:
         return raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
-    if isinstance(parsed, dict) and (
-        parsed.get("confidence") == "low" or parsed.get("fallback_recommended") is True
-    ):
+    if isinstance(parsed, dict) and (parsed.get("confidence") == "low" or parsed.get("fallback_recommended") is True):
         return json.dumps(run_crag_fallback(query=query, search_payload=parsed), ensure_ascii=False)
     return raw if isinstance(raw, str) else json.dumps(parsed, ensure_ascii=False)
 
@@ -131,8 +130,11 @@ def build_core_agents(mcp_bundle: MCPToolBundle, make_model: Callable[[], Gemini
     ])
     calendar_tools: list[Any] = [mcp_bundle.calendar] if mcp_bundle.calendar else [list_upcoming_calendar_events_mock]
     calendar_tools.append(request_calendar_event)
-    github_tools: list[Any] = [mcp_bundle.github] if mcp_bundle.github else [list_open_github_items_mock]
-    github_tools.append(request_github_issue)
+    github_tools: list[Any] = [
+        mcp_bundle.github if mcp_bundle.github else list_open_github_items_mock,
+        mcp_bundle.social_product.linear or read_linear_issues_mock,
+        request_github_issue,
+    ]
 
     return [
         Agent(

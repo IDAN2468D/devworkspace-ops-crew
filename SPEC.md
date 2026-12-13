@@ -503,3 +503,24 @@ flowchart LR
 - **`services/notification_service/{voice_summarizer.py,voice_reply.py,services/voice_briefing.py}`:** סיכום עברי מדובר טבעי (`VOICE_SUMMARY_TARGET_SECONDS=30`, ~90–120 מילים) עם כפתורי המשך אינטראקטיביים בטלגרם.
 - **`services/ops_agent_service/adversarial_consensus.py` + `evals/redteam_fuzzer.py`:** קונצנזוס יריב (`Proposer` vs `Critic`, `CONSENSUS_MIN_CONFIDENCE=0.65`) ו-Nightly Red-Team Fuzzer ב-`.github/workflows/evals_nightly.yml`.
 - **Observability, Postman & Evals:** פאנלי Grafana **25–28** ב-`ops_crew_overview.json`, תיקייה **15** ב-Postman, ו-**80 תרחישי Evals דטרמיניסטיים** (`100%` מעבר ב-`--strict`).
+
+---
+
+# SPEC — שלב 11: MCP Expansion — DevOps, Social/Product & Travel/Health (`devworkspace-ops-crew`)
+
+כלל המודולים החדשים והמעודכנים תחת `services/ops_agent_service/` עומדים בתקרת **<=200 שורות קוד** (`AGENTS.md`), עם `include_tools` לקריאה בלבד, `is_*_tool_allowed` + `enforce_*_tool_allowlist` (`PermissionError`), עטיפת `<untrusted_data>` ותקצוב `@budget_tool_output()`.
+
+## 1. חבילות מחברי MCP חדשות (14 מחברים — 40 סה"כ)
+- **`services/ops_agent_service/mcp_connectors_devops.py` (`DevOpsMCPBundle` — Phase 11A):** `context7`, `playwright`, `sentry`, `docker` (`MCP_CONTEXT7_URL/CMD`, `MCP_PLAYWRIGHT_CMD`, `MCP_SENTRY_URL`, `SENTRY_AUTH_TOKEN`, `MCP_DOCKER_CMD`).
+- **`services/ops_agent_service/mcp_connectors_social_product.py` (`SocialProductMCPBundle` — Phase 11B):** `figma`, `linear`, `telegram`, `threads`, `discord`, `reddit` (`MCP_FIGMA_URL`, `MCP_LINEAR_URL`, `MCP_TELEGRAM_CMD`, `TELEGRAM_API_ID/HASH`, `MCP_META_CMD`, `MCP_DISCORD_CMD`, `MCP_REDDIT_CMD`).
+- **`services/ops_agent_service/mcp_connectors_travel_health.py` (`TravelHealthMCPBundle` — Phase 11C):** `flights`, `strava`, `garmin`, `rss` (`MCP_FLIGHTS_CMD`, `AMADEUS_API_KEY/SECRET`, `MCP_STRAVA_CMD`, `STRAVA_CLIENT_ID/SECRET`, `MCP_GARMIN_CMD`, `MCP_RSS_CMD`).
+- **`services/ops_agent_service/mcp_connectors.py`:** שילוב `devops`, `social_product` ו-`travel_health` בתוך `MCPToolBundle` ו-`__all__` וחיבורם ב-`connect()`.
+
+## 2. חיווט סוכנים (`services/ops_agent_service/agents*.py`)
+- **`agents.py`:** הזרקת כלי 11A הפעילים ל-`FastOpsAgent` והעברת `mcp_bundle` אל `build_incident_sre_agent`.
+- **`agents_sre.py`:** הזרקת `mcp_bundle.devops.sentry` ו-`mcp_bundle.devops.docker` ל-`IncidentSREAgent`.
+- **`agents_creative_sales.py`:** חיווט `figma` ו-`threads` ל-`CreativeAndBrandStudioAgent`.
+- **`agents_core.py`:** חיווט `linear` ל-`GitHubDevOpsAgent`.
+- **`agents_personal.py`:** חיווט `telegram`, `discord`, `reddit`, `strava`, `garmin` ו-`rss` לסוכנים האישיים (`ExecutiveChiefOfStaffAgent` / `KnowledgeAndStudyCoachAgent`).
+- **`agents_business.py`:** חיווט `telegram`, `discord`, `reddit` ל-`CRMAndFollowUpAgent` / `DeepResearchAndMarketAgent`.
+- **`agents_lifestyle.py`:** חיווט `flights` לצד `airbnb`, `gmaps` ו-`weather` ב-`VacationAndStayPlannerAgent`.

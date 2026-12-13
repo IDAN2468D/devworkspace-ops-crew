@@ -8,15 +8,21 @@ from typing import Any
 
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.mcp_client import UnifiedMCPClient
+from services.ops_agent_service.mcp_connectors_devops import DevOpsMCPBundle
 from services.ops_agent_service.mcp_connectors_finance import FinanceMCPBundle
 from services.ops_agent_service.mcp_connectors_lifeops import LifeOpsMCPBundle
 from services.ops_agent_service.mcp_connectors_lifestyle import LifestyleMCPBundle
+from services.ops_agent_service.mcp_connectors_social_product import SocialProductMCPBundle
+from services.ops_agent_service.mcp_connectors_travel_health import TravelHealthMCPBundle
 
 __all__ = [
+    "DevOpsMCPBundle",
     "FinanceMCPBundle",
     "LifeOpsMCPBundle",
     "LifestyleMCPBundle",
     "MCPToolBundle",
+    "SocialProductMCPBundle",
+    "TravelHealthMCPBundle",
     "UnifiedMCPClient",
     "build_mcp_bundle",
 ]
@@ -44,6 +50,9 @@ class MCPToolBundle:
     lifeops: LifeOpsMCPBundle = field(default_factory=LifeOpsMCPBundle)
     lifestyle: LifestyleMCPBundle = field(default_factory=LifestyleMCPBundle)
     finance: FinanceMCPBundle = field(default_factory=FinanceMCPBundle)
+    devops: DevOpsMCPBundle = field(default_factory=DevOpsMCPBundle)
+    social_product: SocialProductMCPBundle = field(default_factory=SocialProductMCPBundle)
+    travel_health: TravelHealthMCPBundle = field(default_factory=TravelHealthMCPBundle)
     custom_mcp_url: str = ""
     unified_client: UnifiedMCPClient | None = None
     _stack: AsyncExitStack = field(default_factory=AsyncExitStack, repr=False)
@@ -129,6 +138,9 @@ class MCPToolBundle:
         await self.lifeops.connect(self._stack, settings)
         await self.lifestyle.connect(self._stack, settings)
         await self.finance.connect(self._stack, settings)
+        await self.devops.connect(self._stack, settings)
+        await self.social_product.connect(self._stack, settings)
+        await self.travel_health.connect(self._stack, settings)
 
     async def close(self) -> None:
         await self._stack.aclose()

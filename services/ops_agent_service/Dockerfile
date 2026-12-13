@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
        @modelcontextprotocol/server-postgres \
     && rm -rf /var/lib/apt/lists/*
 
+RUN npm install -g figma-developer-mcp
 WORKDIR /app
 COPY services/ops_agent_service/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt

@@ -16,6 +16,11 @@ from services.ops_agent_service.adversarial_consensus import (
 )
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.learned_memory import LearnedMemoryStore, learned_memory_store
+from services.ops_agent_service.mcp_connectors import MCPToolBundle
+from services.ops_agent_service.mcp_connectors_devops import (
+    docker_inspect_containers_mock,
+    sentry_search_issues_mock,
+)
 from services.ops_agent_service.output_budget import budget_tool_output
 from services.ops_agent_service.tools.github import request_github_issue
 from shared.schemas_phase7 import (
@@ -33,47 +38,30 @@ settings = get_ops_settings()
 def fetch_prometheus_snapshot(service_name: str, query: str = "up") -> str:
     """Query Prometheus metrics via MCP gateway with offline in-memory fallback."""
     try:
-        resp = httpx.post(
-            f"{settings.mcp_server_service_url}/mcp/tools/query_prometheus_instant",
-            json={"query": query, "service": service_name},
-            timeout=3.0,
-        )
+        resp = httpx.post(f"{settings.mcp_server_service_url}/mcp/tools/query_prometheus_instant", json={"query": query, "service": service_name}, timeout=3.0)
         if resp.status_code == 200:
             return resp.text
     except Exception:
         pass
-    return json.dumps(
-        {"mode": "in_memory_fallback", "service": service_name, "query": query, "error_rate_5xx": 0.14, "p95_latency_ms": 1820, "status": "degraded"},
-        ensure_ascii=False,
-    )
+    return json.dumps({"mode": "in_memory_fallback", "service": service_name, "query": query, "error_rate_5xx": 0.14, "p95_latency_ms": 1820, "status": "degraded"}, ensure_ascii=False)
 
 
 @budget_tool_output()
 def fetch_tempo_traces(service_name: str, limit: int = 5) -> str:
     """Fetch recent failing traces from Tempo via MCP gateway with offline fallback."""
     try:
-        resp = httpx.post(
-            f"{settings.mcp_server_service_url}/mcp/tools/query_tempo_traces",
-            json={"service": service_name, "limit": limit},
-            timeout=3.0,
-        )
+        resp = httpx.post(f"{settings.mcp_server_service_url}/mcp/tools/query_tempo_traces", json={"service": service_name, "limit": limit}, timeout=3.0)
         if resp.status_code == 200:
             return resp.text
     except Exception:
         pass
-    return json.dumps(
-        {"mode": "in_memory_fallback", "service": service_name, "traces": [{"trace_id": f"tr_{service_name[:6]}_001", "status": "ERROR", "duration_ms": 1950}]},
-        ensure_ascii=False,
-    )
+    return json.dumps({"mode": "in_memory_fallback", "service": service_name, "traces": [{"trace_id": f"tr_{service_name[:6]}_001", "status": "ERROR", "duration_ms": 1950}]}, ensure_ascii=False)
 
 
 @budget_tool_output()
 def fetch_dlq_summary(service_name: str) -> str:
     """Inspect recent `ops.dlq` events related to a service (in-memory fallback offline)."""
-    return json.dumps(
-        {"mode": "in_memory_fallback", "topic": "ops.dlq", "service": service_name, "dlq_count": 2, "sample_error": f"TimeoutException in {service_name}"},
-        ensure_ascii=False,
-    )
+    return json.dumps({"mode": "in_memory_fallback", "topic": "ops.dlq", "service": service_name, "dlq_count": 2, "sample_error": f"TimeoutException in {service_name}"}, ensure_ascii=False)
 
 
 def request_sre_rollback(service_name: str, target_revision: str, reason: str) -> str:
@@ -102,9 +90,7 @@ class IncidentSREAgent:
     """Autonomous SRE investigator returning structured `IncidentDiagnosis` with Adversarial Consensus."""
 
     def __init__(
-        self,
-        memory_store: LearnedMemoryStore | None = None,
-        consensus_engine: AdversarialConsensusEngine | None = None,
+        self, memory_store: LearnedMemoryStore | None = None, consensus_engine: AdversarialConsensusEngine | None = None
     ) -> None:
         self.memory = memory_store or learned_memory_store
         self.consensus = consensus_engine or AdversarialConsensusEngine()
@@ -179,18 +165,21 @@ class IncidentSREAgent:
             return []
 
 
-def build_incident_sre_agent(model: Any) -> Agent:
+def build_incident_sre_agent(model: Any, mcp_bundle: MCPToolBundle | None = None) -> Agent:
     """Build the Agno `IncidentSREAgent` member for `OpsSupervisor`."""
+    devops = mcp_bundle.devops if mcp_bundle is not None else None
+    sentry_tool = (devops.sentry if devops else None) or sentry_search_issues_mock
+    docker_tool = (devops.docker if devops else None) or docker_inspect_containers_mock
     return Agent(
         name="IncidentSREAgent",
-        role="חוקר תקלות SRE אוטונומי: מתאם התראות Prometheus/Alertmanager, עקבות Tempo, תור ops.dlq ו-Learned Memory",
+        role="חוקר תקלות SRE אוטונומי: מתאם התראות Prometheus/Alertmanager, עקבות Tempo, Sentry, Docker, תור ops.dlq ו-Learned Memory",
         model=model,
         tools=[
             fetch_prometheus_snapshot, fetch_tempo_traces, fetch_dlq_summary,
-            search_sre_learnings, request_sre_rollback, request_github_issue,
+            sentry_tool, docker_tool, search_sre_learnings, request_sre_rollback, request_github_issue,
         ],
         instructions=[
-            "תאם בין מדדי Prometheus, עקבות Tempo, אירועי ops.dlq ו-Learned Memory לפני קביעת שורש תקלה.",
+            "תאם בין מדדי Prometheus, עקבות Tempo, שגיאות Sentry, קונטיינרי Docker, אירועי ops.dlq ו-Learned Memory לפני קביעת שורש תקלה.",
             "החזר אבחנה מובנית הכוללת service_name, severity, correlated_trace_ids, suspect_commits ו-recommended_action.",
             "כל פעולה משנת-מצב (Rollback או פתיחת Issue) חייבת לעבור דרך HITL בלבד.",
         ],
