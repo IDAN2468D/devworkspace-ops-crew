@@ -3,20 +3,21 @@
 # 🚀 DevWorkspace Ops Crew
 
 **פלטפורמת Multi-Agent אוטונומית ומאומתת לניהול הנדסה, סביבת עבודה, פיננסים ו-Life-Ops**
-`10 מיקרוסרוויסים` · `29 סוכני Agno 2.5+` · `27 כלי MCP Gateway` · `26 מחברי MCP Read-Only` · `30 נושאי Kafka` · `A2A v1.0.1 + DBOS`
+`10 מיקרוסרוויסים` · `29 סוכני Agno 2.5+` · `27 כלי MCP Gateway` · `40 מחברי MCP Read-Only` · `30 נושאי Kafka` · `A2A v1.0.1 + DBOS`
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-10%20Microservices-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Agno 2.5+](https://img.shields.io/badge/Agno%202.5%2B-29%20Agents%20%2B%2027%20MCP%20Tools-6366F1?style=for-the-badge)](https://github.com/agno-agi/agno)
+[![Phase 11](https://img.shields.io/badge/Phase%2011-40%20Read--Only%20MCPs-0284C7?style=for-the-badge)](#phase-11)
 [![Phase 10](https://img.shields.io/badge/Phase%2010-Verified%20Autonomy-059669?style=for-the-badge)](#phase-10)
-[![Pytest](https://img.shields.io/badge/Pytest-349%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#verification)
+[![Pytest](https://img.shields.io/badge/Pytest-382%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#verification)
 [![Evals](https://img.shields.io/badge/Evals-80%2F80%20Strict%20%2B%20Red--Team-8B5CF6?style=for-the-badge)](#verification)
 [![200-LOC Gate](https://img.shields.io/badge/200--LOC%20Gate-0%20Violations-10B981?style=for-the-badge)](#verification)
 [![Ruff](https://img.shields.io/badge/Lint-Ruff%20Clean-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](#verification)
 [![Grafana](https://img.shields.io/badge/Grafana-28%20Panels%20%2B%20Tempo-E6522C?style=for-the-badge&logo=grafana&logoColor=white)](#architecture)
 [![Kubernetes](https://img.shields.io/badge/Docker%20%26%20K8s-Kustomize%20Ready-2496ED?style=for-the-badge&logo=kubernetes&logoColor=white)](#quickstart)
 
-[סקירה כללית](#overview) • [שלב 10](#phase-10) • [ארכיטקטורה](#architecture) • [מיקרוסרוויסים](#services) • [סוכנים ו-MCP](#agents-mcp) • [Telegram וקול](#telegram) • [הפעלה מהירה](#quickstart) • [אימות ו-Evals](#verification)
+[סקירה כללית](#overview) • [שלב 11](#phase-11) • [שלב 10](#phase-10) • [ארכיטקטורה](#architecture) • [מיקרוסרוויסים](#services) • [סוכנים ו-MCP](#agents-mcp) • [Telegram וקול](#telegram) • [הפעלה מהירה](#quickstart) • [אימות ו-Evals](#verification)
 
 </div>
 
@@ -30,14 +31,28 @@
 
 כל פעולת קריאה עוברת דרך **MCP Read-Only Allowlists + MCP Security Firewall**, וכל פעולת כתיבה מנותבת דרך שער אישורים אנושי (**`HITL v2`**) עם Policy Engine (`LOW` / `MEDIUM` / `HIGH` / `CRITICAL`), תיעוד בלתי-משתנה ב-`MongoDB 7` ו-`PostgreSQL 16`, ואישור בלחיצת כפתור או בהודעה קולית מ-**Telegram**, **WhatsApp Cloud API** או **Slack**.
 
-| מדד פלטפורמה | ערך מאומת (Phase 10) |
+| מדד פלטפורמה | ערך מאומת (Phase 11) |
 | :--- | :--- |
 | **מיקרוסרוויסים** | **`10`** (`api-gateway` + `9` שירותי ליבה ב-`FastAPI`) |
 | **צוות סוכנים (`Agno 2.5+`)** | **`29` סוכנים** (`OpsSupervisor` במצבי `route`/`tasks` + `FastOpsAgent` + `27` סוכנים מומחים) |
 | **Unified MCP Gateway** | **`27` כלי MCP פנימיים** (`JSON-RPC 2.0`, MCP Prompts, Dynamic Resources, RBAC) |
-| **מחברי MCP חיצוניים** | **`26` מחברי Read-Only** מוגני `MCPFirewall` (`SHA-256` Pinning & Rug-Pull Detection) |
+| **מחברי MCP חיצוניים** | **`40` מחברי Read-Only** (`26` ליבה + `14` חדשים ב-Phase 11) מוגני Allowlists, `MCPFirewall` ו-`<untrusted_data>` |
 | **אפיק אירועים (`Kafka KRaft`)** | **`30` נושאי Kafka** (`ALL_TOPICS`) + `ops.dlq` + `W3C traceparent` |
-| **איכות, אבטחה וניטור** | **`349` טסטים** · **`80/80` Evals** (`--strict`) · **`0` חריגות `200 LOC`** · **`28` פאנלי Grafana** · **`15` תיקיות Postman** |
+| **איכות, אבטחה וניטור** | **`382` טסטים** · **`80/80` Evals** (`--strict`) · **`0` חריגות `200 LOC`** · **`28` פאנלי Grafana** · **`15` תיקיות Postman** |
+
+---
+
+<a id="phase-11"></a>
+
+## 🔌 שלב 11 — הרחבת מערך ה-MCP (Tracks 1–4: 14 מחברי Read-Only חדשים)
+
+שלב 11 מרחיב את יכולות הצוות ל-**`40` מחברי MCP חיצוניים** בארבעה מסלולים מודולריים (`<= 200 LOC` למודול), עם אכיפת `Read-Only` קשיחה (`PermissionError` על כל כלי כתיבה), בידוד `<untrusted_data>`, תקציב פלט `@budget_tool_output()`, ו-Offline Fallbacks דטרמיניסטיים ל-CI:
+
+| מסלול | מודול (`<= 200 LOC`) | מחברים נכללים | חיווט סוכנים ותמיכה חיה |
+| :--- | :--- | :--- | :--- |
+| **Phase 11A — DevOps, Browser & SRE** | `mcp_connectors_devops.py` (`DevOpsMCPBundle`) | `Context7`, `Playwright`, `Sentry`, `Docker` | `FastOpsAgent`, `IncidentSREAgent` (`sentry` + `docker` stacktraces & logs) |
+| **Phase 11B — Design, Product & Social** | `mcp_connectors_social_product.py` (`SocialProductMCPBundle`) | `Figma` (`OAuth HTTP` + `PAT stdio` מותקן מראש ב-Docker), `Linear`, `Telegram`, `Threads`, `Discord`, `Reddit` | `FastOpsAgent`, `CreativeAndBrandStudioAgent`, `GitHubDevOpsAgent`, `ExecutiveChiefOfStaffAgent`, `CRMAndFollowUpAgent`, `DeepResearchAndMarketAgent` |
+| **Phase 11C — Travel, Health & News** | `mcp_connectors_travel_health.py` (`TravelHealthMCPBundle`) | `Flights` (`Amadeus`/`Kiwi`), `Strava`, `Garmin`, `RSS`/`HN`/`ArXiv` | `FastOpsAgent`, `VacationAndStayPlannerAgent` (ליד `Airbnb`/`Maps`/`Weather`), `ExecutiveChiefOfStaffAgent` |
 
 ---
 
@@ -189,7 +204,8 @@ flowchart TB
 | **Tiingo Finance & Jira Cloud** | `stdio` (`tiingo_mcp_server.py`, `jira_mcp_server.py`) | מניות, קריפטו, `USD/ILS` חי, חדשות פיננסיות, ושאילתות פרויקטים/Issues ב-Jira Cloud |
 | **Tomorrow.io Weather MCP App** | `streamable-http` (ללא מפתח API) | `9` כלי `tio_mcp_apps_*` (תחזית, `AQI`, מזהמים, אבקנים, סיכון שריפות `FWI`) + מטמון Redis (`15m`) |
 | **Notion · Slack · Todoist · Airbnb · Postgres** | `stdio` (Read-Only + `MCPFirewall`) | חיפוש דפי Notion, ערוצי Slack, משימות Todoist, חיפוש לינה ב-Airbnb ושאילתות `SELECT` בלבד ב-PostgreSQL |
-| **GitHub · Canva · Spotify · YouTube · Google** | `stdio` / `OAuth 2.0` / `REST` | קריאה חיה + פעולות כתיבה מוגנות `HITL` (כולל קישורי Canva/PDF אוטומטיים באישור בטלגרם) |
+| **GitHub · Canva · Figma · Spotify · YouTube · Google** | `stdio` / `OAuth 2.0` / `PAT` / `REST` | קריאה חיה (כולל `figma-developer-mcp` מותקן מראש ב-Image) + פעולות כתיבה מוגנות `HITL` (קישורי Canva/PDF בטלגרם) |
+| **Phase 11 Tracks (DevOps · Social · Travel/Health)** | `stdio` / `streamable-http` (Read-Only Allowlists) | `Context7`, `Playwright`, `Sentry`, `Docker`, `Linear`, `Telegram`, `Threads`, `Discord`, `Reddit`, `Flights`, `Strava`, `Garmin`, `RSS` |
 
 <details>
 <summary><b>🌐 נקודות קצה מרכזיות ב-API Gateway (:8000)</b></summary>
