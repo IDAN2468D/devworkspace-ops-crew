@@ -16,15 +16,9 @@ from services.ops_agent_service.output_budget import budget_tool_output
 logger = logging.getLogger(__name__)
 
 # Strict Read-Only allowlists (agents CANNOT bypass HITL via MCP write tools)
-FIGMA_READ_TOOLS = [
-    "get_design_context",
-    "get_variable_defs",
-    "get_comments",
-    "get_screenshot",
-    "get_metadata",
-    "get_figma_data",
-    "download_figma_images",
-]
+FIGMA_HTTP_READ_TOOLS = ["get_design_context", "get_variable_defs", "get_comments", "get_screenshot", "get_metadata"]
+FIGMA_STDIO_READ_TOOLS = ["get_figma_data", "download_figma_images"]
+FIGMA_READ_TOOLS = [*FIGMA_HTTP_READ_TOOLS, *FIGMA_STDIO_READ_TOOLS]
 LINEAR_READ_TOOLS = ["list_issues", "get_issue", "list_projects"]
 TELEGRAM_READ_TOOLS = ["list_chats", "search_messages", "get_messages"]
 THREADS_READ_TOOLS = ["threads_get_posts", "threads_get_replies", "threads_get_insights"]
@@ -67,7 +61,7 @@ class SocialProductMCPBundle:
         from agno.tools.mcp import MCPTools
 
         http_specs = (
-            ("figma", getattr(settings, "mcp_figma_url", "") or os.getenv("MCP_FIGMA_URL", ""), FIGMA_READ_TOOLS),
+            ("figma", getattr(settings, "mcp_figma_url", "") or os.getenv("MCP_FIGMA_URL", ""), FIGMA_HTTP_READ_TOOLS),
             ("linear", getattr(settings, "mcp_linear_url", "") or os.getenv("MCP_LINEAR_URL", ""), LINEAR_READ_TOOLS),
         )
         for attr, url, allowlist in http_specs:
@@ -85,6 +79,8 @@ class SocialProductMCPBundle:
         figma_api_key = getattr(settings, "figma_api_key", "") or os.getenv("FIGMA_API_KEY", "")
         if figma_api_key:
             env["FIGMA_API_KEY"] = str(figma_api_key)
+            env.setdefault("DO_NOT_TRACK", "1")
+            env.setdefault("IMAGE_DIR", "/tmp/figma")
         telegram_api_id = getattr(settings, "telegram_api_id", "") or os.getenv("TELEGRAM_API_ID", "")
         telegram_api_hash = getattr(settings, "telegram_api_hash", "") or os.getenv("TELEGRAM_API_HASH", "")
         if telegram_api_id:
@@ -93,7 +89,7 @@ class SocialProductMCPBundle:
             env["TELEGRAM_API_HASH"] = str(telegram_api_hash)
 
         stdio_specs = (
-            ("figma", getattr(settings, "mcp_figma_cmd", "") or os.getenv("MCP_FIGMA_CMD", ""), FIGMA_READ_TOOLS),
+            ("figma", getattr(settings, "mcp_figma_cmd", "") or os.getenv("MCP_FIGMA_CMD", ""), FIGMA_STDIO_READ_TOOLS),
             ("telegram", getattr(settings, "mcp_telegram_cmd", "") or os.getenv("MCP_TELEGRAM_CMD", ""), TELEGRAM_READ_TOOLS),
             ("threads", getattr(settings, "mcp_meta_cmd", "") or os.getenv("MCP_META_CMD", ""), THREADS_READ_TOOLS),
             ("discord", getattr(settings, "mcp_discord_cmd", "") or os.getenv("MCP_DISCORD_CMD", ""), DISCORD_READ_TOOLS),
