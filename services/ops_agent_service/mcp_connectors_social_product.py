@@ -16,7 +16,15 @@ from services.ops_agent_service.output_budget import budget_tool_output
 logger = logging.getLogger(__name__)
 
 # Strict Read-Only allowlists (agents CANNOT bypass HITL via MCP write tools)
-FIGMA_READ_TOOLS = ["get_design_context", "get_variable_defs", "get_comments", "get_screenshot", "get_metadata"]
+FIGMA_READ_TOOLS = [
+    "get_design_context",
+    "get_variable_defs",
+    "get_comments",
+    "get_screenshot",
+    "get_metadata",
+    "get_figma_data",
+    "download_figma_images",
+]
 LINEAR_READ_TOOLS = ["list_issues", "get_issue", "list_projects"]
 TELEGRAM_READ_TOOLS = ["list_chats", "search_messages", "get_messages"]
 THREADS_READ_TOOLS = ["threads_get_posts", "threads_get_replies", "threads_get_insights"]
@@ -74,6 +82,9 @@ class SocialProductMCPBundle:
                 logger.warning("%s MCP unavailable (%s); using offline fallback", attr, exc)
 
         env = dict(os.environ)
+        figma_api_key = getattr(settings, "figma_api_key", "") or os.getenv("FIGMA_API_KEY", "")
+        if figma_api_key:
+            env["FIGMA_API_KEY"] = str(figma_api_key)
         telegram_api_id = getattr(settings, "telegram_api_id", "") or os.getenv("TELEGRAM_API_ID", "")
         telegram_api_hash = getattr(settings, "telegram_api_hash", "") or os.getenv("TELEGRAM_API_HASH", "")
         if telegram_api_id:
@@ -82,13 +93,14 @@ class SocialProductMCPBundle:
             env["TELEGRAM_API_HASH"] = str(telegram_api_hash)
 
         stdio_specs = (
+            ("figma", getattr(settings, "mcp_figma_cmd", "") or os.getenv("MCP_FIGMA_CMD", ""), FIGMA_READ_TOOLS),
             ("telegram", getattr(settings, "mcp_telegram_cmd", "") or os.getenv("MCP_TELEGRAM_CMD", ""), TELEGRAM_READ_TOOLS),
             ("threads", getattr(settings, "mcp_meta_cmd", "") or os.getenv("MCP_META_CMD", ""), THREADS_READ_TOOLS),
             ("discord", getattr(settings, "mcp_discord_cmd", "") or os.getenv("MCP_DISCORD_CMD", ""), DISCORD_READ_TOOLS),
             ("reddit", getattr(settings, "mcp_reddit_cmd", "") or os.getenv("MCP_REDDIT_CMD", ""), REDDIT_READ_TOOLS),
         )
         for attr, cmd, allowlist in stdio_specs:
-            if not cmd:
+            if not cmd or getattr(self, attr) is not None:
                 continue
             try:
                 client = await stack.enter_async_context(

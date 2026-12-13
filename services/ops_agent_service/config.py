@@ -80,6 +80,8 @@ class OpsAgentSettings(BaseSettings):
 
     # Phase 11B: Social, Design & Product MCP Servers (empty/disabled by default)
     mcp_figma_url: str = ""
+    mcp_figma_cmd: str = ""
+    figma_api_key: str = ""
     mcp_linear_url: str = ""
     mcp_telegram_cmd: str = ""
     telegram_api_id: str = ""
