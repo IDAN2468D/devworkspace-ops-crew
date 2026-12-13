@@ -261,3 +261,26 @@ cmd /c docker compose config -q
 - [x] יצירת `adversarial_consensus.py` וחיבורו ל-`IncidentSREAgent` ו-`MarketAndPortfolioWatcherAgent` (`CONSENSUS_MIN_CONFIDENCE=0.65`).
 - [x] יצירת `evals/redteam_fuzzer.py` וחיבורו ל-`.github/workflows/evals_nightly.yml`.
 - [x] הרחבת `evals/datasets/` ל-**80 תרחישים דטרמיניסטיים** (`80/80` ב-`--strict`), פאנלי Grafana **25–28**, תיקייה **15** ב-Postman ועדכון `PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md` ו-`README.md`.
+
+---
+
+# PLAN — תוכנית ביצוע שלב 11: MCP Expansion (Tracks 1–4)
+
+מדיניות Spec-First, תקרת `<=200` שורות לכל קובץ Python תחת `services/ops_agent_service/`, Allowlists לקריאה בלבד (`PermissionError`), `<untrusted_data>`, `@budget_tool_output()` ו-`in_memory_fallback` מלא.
+
+## שלב 11A (Track 1): DevOps & Engineering MCP (`mcp_connectors_devops.py`)
+- [x] הגדרת משתני סביבה ב-`config.py` וב-`.env.example` (`MCP_CONTEXT7_*`, `MCP_PLAYWRIGHT_CMD`, `MCP_SENTRY_URL`, `SENTRY_AUTH_TOKEN`, `MCP_DOCKER_CMD`).
+- [x] מימוש `DevOpsMCPBundle` (`context7`, `playwright`, `sentry`, `docker`) ובדיקות `tests/test_phase11a_devops_mcp.py`.
+
+## שלב 11B (Track 2): Social, Design & Product MCP (`mcp_connectors_social_product.py`)
+- [x] הגדרת משתני סביבה ב-`config.py` וב-`.env.example` (`MCP_FIGMA_URL`, `MCP_LINEAR_URL`, `MCP_TELEGRAM_CMD`, `TELEGRAM_API_*`, `MCP_META_CMD`, `MCP_DISCORD_CMD`, `MCP_REDDIT_CMD`).
+- [x] מימוש `SocialProductMCPBundle` (`figma`, `linear`, `telegram`, `threads`, `discord`, `reddit`) ובדיקות `tests/test_phase11b_social_product_mcp.py`.
+
+## שלב 11C (Track 3): Travel, Health & Content MCP (`mcp_connectors_travel_health.py`)
+- [x] הגדרת משתני סביבה ב-`config.py` וב-`.env.example` (`MCP_FLIGHTS_CMD`, `AMADEUS_*`, `MCP_STRAVA_CMD`, `STRAVA_*`, `MCP_GARMIN_CMD`, `MCP_RSS_CMD`).
+- [x] מימוש `TravelHealthMCPBundle` (`flights`, `strava`, `garmin`, `rss`) ובדיקות `tests/test_phase11c_travel_health_mcp.py`.
+
+## שלב 11D (Track 4): אינטגרציה ב-`mcp_connectors.py`, חיווט סוכנים ואימות
+- [x] איחוד 3 החבילות ב-`MCPToolBundle` ו-`__all__` ב-`services/ops_agent_service/mcp_connectors.py`.
+- [x] חיווט סוכנים ב-`agents.py`, `agents_sre.py`, `agents_creative_sales.py`, `agents_core.py`, `agents_personal.py`, `agents_business.py` ו-`agents_lifestyle.py` (כולם `<=200 LOC`).
+- [x] אימות מלא (`ruff`, `pytest`, `evals --strict`, `docker compose config -q`, `<=200 LOC`) ועדכון `STATE.md`.

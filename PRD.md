@@ -232,3 +232,20 @@
 | **FR-10.11** | **Adversarial Consensus (SRE & Finance)** | `adversarial_consensus.py` (`Proposer` מול `Critic`) ל-`IncidentSREAgent` ו-`MarketAndPortfolioWatcherAgent` עם `confidence_score` וסף `0.65`. | סינון התראות מתחת ל-`0.65` | P1 |
 | **FR-10.12** | **Nightly Red-Team Fuzzer** | `evals/redteam_fuzzer.py` להזרקת מתקפות Prompt Injection, Tool Shadowing ודליפת PII וייצוא מועמדי רגרסיה ל-`guardrails_redteam.jsonl`. | `LOW` HITL (`redteam_dataset_append`) + `evals_nightly.yml` | P1 |
 | **FR-10.13** | **200-Line Refactor & Live CI Gate** | פיצול כל 24 הקבצים החורגים מ-`200` שורות, הוספת `scripts/check_line_limits.py` ל-`ci.yml`, ו-`80/80` Evals ב-`--strict`. | **0 קבצים מעל 200 שורות** | P0 |
+
+---
+
+# PRD — שלב 11: MCP Expansion — DevOps, Social/Product & Travel/Health (`devworkspace-ops-crew`)
+
+- **תאריך עדכון:** `2026-12-13`
+
+## מטרת העדכון (Phase 11 — Tracks 1–4)
+
+הרחבת שכבת מחברי ה-MCP החיצוניים של `ops-agent-service` ב-**14 מחברי Read-Only חדשים** (**40 מחברי MCP חיצוניים סה"כ**) תוך שמירה קשיחה על תקרת **200 שורות לקובץ**, Allowlists לקריאה בלבד (`PermissionError` על כל כלי כתיבה), עטיפת `<untrusted_data>` ותקצוב פלט `@budget_tool_output()` עם `in_memory_fallback` מלא:
+
+| מזהה | מסלול | מחברי MCP (Read-Only) | שילוב סוכנים | עדיפות |
+| :--- | :--- | :--- | :--- | :---: |
+| **FR-11.1** | **Phase 11A — DevOps & Engineering** | `Context7`, `Playwright`, `Sentry`, `Docker` (`DevOpsMCPBundle`) | `FastOpsAgent` (11A פעילים), `IncidentSREAgent` (`sentry`, `docker`) | P0 |
+| **FR-11.2** | **Phase 11B — Social, Design & Product** | `Figma`, `Linear`, `Telegram`, `Threads/Meta`, `Discord`, `Reddit` (`SocialProductMCPBundle`) | `CreativeAndBrandStudioAgent` (`figma`, `threads`), `GitHubDevOpsAgent` (`linear`), `ExecutiveChiefOfStaffAgent` / `CRMAndFollowUpAgent` (`telegram`, `discord`, `reddit`) | P0 |
+| **FR-11.3** | **Phase 11C — Travel, Health & Content** | `Flights/Amadeus`, `Strava`, `Garmin`, `RSS/HN/ArXiv` (`TravelHealthMCPBundle`) | `VacationAndStayPlannerAgent` (`flights`), `ExecutiveChiefOfStaffAgent` (`strava`, `garmin`, `rss`) | P0 |
+| **FR-11.4** | **Phase 11 Integration & Governance** | איחוד ל-`MCPToolBundle`, הגדרות `OpsAgentSettings` + `.env.example`, בדיקות יחידה ואימות `AGENTS.md` מלא | כלל סוכני `ops-agent-service` (`<=200 LOC` לכל קובץ) | P0 |

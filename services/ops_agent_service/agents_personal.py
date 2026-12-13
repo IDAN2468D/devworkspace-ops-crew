@@ -26,6 +26,16 @@ from services.ops_agent_service.mcp_connectors_lifestyle import (
     read_obsidian_notes_mock,
     read_weather_forecast_mock,
 )
+from services.ops_agent_service.mcp_connectors_social_product import (
+    read_discord_messages_mock,
+    read_reddit_posts_mock,
+    read_telegram_messages_mock,
+)
+from services.ops_agent_service.mcp_connectors_travel_health import (
+    fetch_rss_feed_mock,
+    read_garmin_health_mock,
+    read_strava_activities_mock,
+)
 from services.ops_agent_service.output_budget import apply_output_budget
 from shared.schemas_phase8 import (
     MorningBriefReport,
@@ -129,16 +139,23 @@ class SmartHomeRoutineAgent:
 def build_personal_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]:
     """Build the 4 Phase 8 Personal Life-Ops Agno agents for OpsSupervisor."""
     lo, ls = mcp_bundle.lifeops, mcp_bundle.lifestyle
+    sp, th = mcp_bundle.social_product, mcp_bundle.travel_health
     return [
         Agent(
             name="ExecutiveChiefOfStaffAgent",
-            role="מפיק תדריך בוקר/ערב משולב מ-Gmail, Calendar, Todoist, monday.com, Slack/WhatsApp, Weather ו-Maps",
+            role="מפיק תדריך בוקר/ערב משולב מ-Gmail, Calendar, Todoist, monday.com, Slack/WhatsApp/Telegram/Discord/Reddit, Strava/Garmin, RSS, Weather ו-Maps",
             model=model,
             tools=[
                 lo.todoist or read_todoist_tasks_mock,
                 lo.monday or read_monday_boards_mock,
                 lo.slack or read_slack_messages_mock,
                 lo.whatsapp or read_whatsapp_messages_mock,
+                sp.telegram or read_telegram_messages_mock,
+                sp.discord or read_discord_messages_mock,
+                sp.reddit or read_reddit_posts_mock,
+                th.strava or read_strava_activities_mock,
+                th.garmin or read_garmin_health_mock,
+                th.rss or fetch_rss_feed_mock,
                 ls.weather or read_weather_forecast_mock,
                 ls.gmaps or read_gmaps_directions_mock,
             ],

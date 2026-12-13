@@ -18,6 +18,10 @@ from services.ops_agent_service.mcp_connectors_lifestyle import (
     read_hubspot_deals_mock,
     read_zapier_actions_mock,
 )
+from services.ops_agent_service.mcp_connectors_social_product import (
+    read_figma_design_mock,
+    read_threads_posts_mock,
+)
 from shared.schemas_phase8 import LeadFollowUpItem
 
 settings = get_ops_settings()
@@ -113,14 +117,18 @@ class WorkflowBridgeAgent:
 
 def build_creative_sales_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]:
     """Build the 3 Phase 8 Creative, Sales & Workflow Bridge Agno agents for OpsSupervisor."""
-    ls = mcp_bundle.lifestyle
+    ls, sp = mcp_bundle.lifestyle, mcp_bundle.social_product
     return [
         Agent(
             name="CreativeAndBrandStudioAgent",
-            role="עובד מול Canva MCP (Read-Only) ומציע עריכה וייצוא PDF/PNG/PPTX לפי Brand Kit דרך HITL",
+            role="עובד מול Canva, Figma ו-Threads MCP (Read-Only) ומציע עריכה וייצוא PDF/PNG/PPTX לפי Brand Kit דרך HITL",
             model=model,
-            tools=[ls.canva or read_canva_designs_mock],
-            instructions=["הפק הצעות עיצוב לפי Brand Kit והעבר כל עריכה או ייצוא דרך HITL."],
+            tools=[
+                ls.canva or read_canva_designs_mock,
+                sp.figma or read_figma_design_mock,
+                sp.threads or read_threads_posts_mock,
+            ],
+            instructions=["הפק הצעות עיצוב לפי Brand Kit (Canva/Figma) ותובנות תוכן (Threads), והעבר כל עריכה או ייצוא דרך HITL."],
         ),
         Agent(
             name="SalesAndPipelineAgent",

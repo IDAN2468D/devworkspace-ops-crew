@@ -19,6 +19,7 @@ from services.ops_agent_service.mcp_connectors_lifestyle import (
     read_spotify_playlists_mock,
     read_weather_forecast_mock,
 )
+from services.ops_agent_service.mcp_connectors_travel_health import search_flights_mock
 from services.ops_agent_service.output_budget import apply_output_budget
 from shared.schemas_phase8 import SmartHomeActionProposal, StayOptionComparison
 
@@ -109,7 +110,7 @@ class FocusAndMoodEnvironmentAgent:
 
 def build_lifestyle_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]:
     """Build the 3 Phase 8 Lifestyle Agno agents for OpsSupervisor."""
-    lo, ls = mcp_bundle.lifeops, mcp_bundle.lifestyle
+    lo, ls, th = mcp_bundle.lifeops, mcp_bundle.lifestyle, mcp_bundle.travel_health
     weather_rule = (
         f"לכלי מזג האוויר (Tomorrow.io MCP) המר תמיד שם עיר ל-latitude/longitude עם units='metric'; "
         f"ללא עיר השתמש בברירת המחדל ראשון לציון ({settings.default_weather_city}: {settings.default_weather_lat:.4f}, {settings.default_weather_lng:.4f}). "
@@ -128,9 +129,15 @@ def build_lifestyle_agents(model: Any, mcp_bundle: MCPToolBundle) -> list[Agent]
         ),
         Agent(
             name="VacationAndStayPlannerAgent",
-            role="מתכנן חופשות: משווה דירות ב-Airbnb MCP (מתוקצב ל-4,000 תווים) עם מרחק ומזג אוויר ושומר ב-Airtable/Notion",
+            role="מתכנן חופשות: משווה טיסות (Flights MCP) ודירות ב-Airbnb MCP (מתוקצב ל-4,000 תווים) עם מרחק ומזג אוויר ושומר ב-Airtable/Notion",
             model=model,
-            tools=[ls.airbnb or airbnb_search_mock, ls.gmaps or read_gmaps_directions_mock, ls.weather or read_weather_forecast_mock, ls.airtable or read_airtable_records_mock],
+            tools=[
+                th.flights or search_flights_mock,
+                ls.airbnb or airbnb_search_mock,
+                ls.gmaps or read_gmaps_directions_mock,
+                ls.weather or read_weather_forecast_mock,
+                ls.airtable or read_airtable_records_mock,
+            ],
             instructions=[
                 "השווה דירות לפי תקציב, מרחק ותחזית; לעולם אל תזמין ישירות — הפקד טבלת השוואה דרך HITL.",
                 weather_rule,

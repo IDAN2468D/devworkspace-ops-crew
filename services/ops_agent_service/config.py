@@ -70,6 +70,34 @@ class OpsAgentSettings(BaseSettings):
     default_weather_lng: float = 34.7925
     mcp_spotify_cmd: str = ""
 
+    # Phase 11A: DevOps & Engineering MCP Servers (empty/disabled by default)
+    mcp_context7_url: str = ""
+    mcp_context7_cmd: str = ""
+    mcp_playwright_cmd: str = ""
+    mcp_sentry_url: str = ""
+    sentry_auth_token: str = ""
+    mcp_docker_cmd: str = ""
+
+    # Phase 11B: Social, Design & Product MCP Servers (empty/disabled by default)
+    mcp_figma_url: str = ""
+    mcp_linear_url: str = ""
+    mcp_telegram_cmd: str = ""
+    telegram_api_id: str = ""
+    telegram_api_hash: str = ""
+    mcp_meta_cmd: str = ""
+    mcp_discord_cmd: str = ""
+    mcp_reddit_cmd: str = ""
+
+    # Phase 11C: Travel, Health & Content MCP Servers (empty/disabled by default)
+    mcp_flights_cmd: str = ""
+    amadeus_api_key: str = ""
+    amadeus_api_secret: str = ""
+    mcp_strava_cmd: str = ""
+    strava_client_id: str = ""
+    strava_client_secret: str = ""
+    mcp_garmin_cmd: str = ""
+    mcp_rss_cmd: str = ""
+
 
 @lru_cache
 def get_ops_settings() -> OpsAgentSettings:

@@ -85,7 +85,7 @@ def build_ops_supervisor(
     members: list[Agent] = build_core_agents(mcp_bundle, _make_model)
     if enable_p7:
         members.extend([
-            build_incident_sre_agent(_make_model()),
+            build_incident_sre_agent(_make_model(), mcp_bundle),
             build_appsec_triage_agent(_make_model()),
             build_falsifier_agent(_make_model()),
             *build_governance_agents(_make_model()),
@@ -151,6 +151,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
         mcp_bundle.lifeops.slack, mcp_bundle.lifeops.todoist, mcp_bundle.lifestyle.canva,
         mcp_bundle.lifestyle.weather, mcp_bundle.lifestyle.spotify, mcp_bundle.lifestyle.airbnb,
         mcp_bundle.finance.tiingo, mcp_bundle.finance.coupler,
+        *mcp_bundle.devops.active_tools(),
     ):
         if extra is not None:
             for fn in getattr(extra, "functions", {}).values():
