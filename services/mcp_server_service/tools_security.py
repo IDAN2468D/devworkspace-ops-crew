@@ -135,7 +135,7 @@ async def check_ingress_reachability(
 
 async def verify_spec_drift(
     repo_root: str = ".",
-    spec_path: str = "SPEC.md",
+    spec_path: str = "docs/SPEC.md",
     max_lines: int = 200,
     pr_number: int | None = None,
     target_paths: list[str] | None = None,

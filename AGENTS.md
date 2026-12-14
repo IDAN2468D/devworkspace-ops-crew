@@ -1,7 +1,7 @@
 # AGENTS.md — הנחיות גלובליות לסוכני פיתוח (`devworkspace-ops-crew`)
 
 ## 1. עקרון Spec-First & Governance
-- לפני כל שינוי ארכיטקטוני או פיצ'ר חדש, קרא ועדכן את `PRD.md`, `SPEC.md`, `PLAN.md` ו-`STATE.md`.
+- לפני כל שינוי ארכיטקטוני או פיצ'ר חדש, קרא ועדכן את `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md`.
 - אל תשבור חוזי API קיימים, אל תפגע ב-11 קובצי הבדיקות הקיימים ב-`tests/`, ואל תדרוס תיקיות Postman קיימות.
 
 ## 2. תקרת גודל קבצים ומודולריות (200-Line Ceiling)
