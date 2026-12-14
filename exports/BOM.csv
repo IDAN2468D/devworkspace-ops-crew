@@ -1,0 +1,15 @@
+Item,Part_Number,Description,Material_Spec,Qty,Unit_Mass_g,Total_Mass_g,Manufacturing_Process,Source_File
+1,ENC-BOT-001,Bottom Chassis (85x55x19.5 mm) w/ 2x M4 Tabs & Vent Slots,6061-T6 Aluminum (Anodized),1,72.17,72.17,3-Axis CNC Milling,exports/bottom_chassis_al6061.step
+2,ENC-LID-001,Top Lid (85x55x8.5 mm) w/ Alignment Lip & LED Bore,ABS UL94 V-0 (Black),1,18.03,18.03,Injection Molding,exports/top_lid_abs.step
+3,COTS-INS-M3,M3 x 5.7 mm Brass Heat-Set Threaded Insert (OD 4.0 mm),C36000 Brass,4,0.35,1.40,COTS (McMaster 94180A331),exports/smart_sensor_assembly.step
+4,COTS-SCR-M3,M3 x 12 mm Socket Head Cap Screw (DIN 912),A2-70 Stainless Steel,4,0.85,3.40,COTS Fastener,N/A
+5,COTS-SCR-M25,M2.5 x 5 mm Pan Head PCB Mounting Screw,A2-70 Stainless Steel,4,0.30,1.20,COTS Fastener,N/A
+6,BAT-LIPO-103450,3.7V 2000mAh LiPo Pouch Cell (50x34x6 mm),Lithium Polymer,1,36.00,36.00,COTS Battery Pack,exports/smart_sensor_assembly.step
+7,PCB-SNS-001,Main Smart-Sensor + 12V->5V 2A Buck PCB (76x46x1.6 mm),FR-4 2-Layer 1oz Cu,1,11.50,11.50,SMT PCBA,pcb/smart_sensor_buck.kicad_pcb
+8,IC-BUCK-5V2A,Synchronous Buck Converter IC (12V->5V 2A 500kHz),HSOP-8 (e.g. TPS54202),1,0.12,0.12,COTS IC,sim/buck_12v_to_5v_transient.cir
+9,Q-PMOS-REV,High-Side Reverse-Polarity P-MOSFET (Rds_on <= 25mOhm),SO-8 (e.g. Si4435),1,0.10,0.10,COTS MOSFET,sim/buck_12v_to_5v_transient.cir
+10,L-BUCK-10UH,10 uH Shielded Power Inductor (Isat >= 3.8A DCR <= 35mOhm),7x7x4 mm Ferrite,1,0.95,0.95,COTS Inductor,exports/smart_sensor_assembly.step
+11,C-OUT-22UF,22 uF 16V X7R MLCC Output Capacitor (ESR <= 5mOhm),1206 Ceramic,2,0.05,0.10,COTS MLCC,sim/buck_12v_to_5v_transient.cir
+12,C-IN-10UF,10 uF 25V X7R MLCC Input Capacitor,1206 Ceramic,2,0.05,0.10,COTS MLCC,sim/buck_12v_to_5v_transient.cir
+13,J-USBC-16P,USB Type-C 16-Pin Mid/Top-Mount Receptacle,Stainless / LCP,1,0.65,0.65,COTS Connector,exports/smart_sensor_assembly.step
+14,OPT-LP-3MM,3.0 mm Dia Polycarbonate Vertical LED Light Pipe,Clear Polycarbonate,1,0.25,0.25,COTS Optics,exports/smart_sensor_assembly.step

@@ -108,17 +108,24 @@ async def proxy_api(full_path: str, request: Request) -> Response:
         upstream_params = QueryParams(filtered)
 
     body = await request.body()
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        try:
-            upstream_resp = await client.request(
+    shared_client = getattr(request.app.state, "http_client", None)
+    try:
+        if shared_client is not None:
+            upstream_resp = await shared_client.request(
                 method=request.method, url=f"{upstream_base}{request.url.path}",
                 params=upstream_params, headers=forwarded_headers, content=body,
             )
-        except httpx.RequestError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Upstream service unavailable ({upstream_base}): {exc}",
-            ) from exc
+        else:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                upstream_resp = await client.request(
+                    method=request.method, url=f"{upstream_base}{request.url.path}",
+                    params=upstream_params, headers=forwarded_headers, content=body,
+                )
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Upstream service unavailable ({upstream_base}): {exc}",
+        ) from exc
 
     excluded = {"content-encoding", "transfer-encoding", "connection", "content-length"}
     response_headers = {k: v for k, v in upstream_resp.headers.items() if k.lower() not in excluded}

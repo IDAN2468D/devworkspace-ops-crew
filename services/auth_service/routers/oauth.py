@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -66,6 +67,8 @@ def google_login() -> dict[str, str]:
             detail="GOOGLE_CLIENT_ID is not configured",
         )
     state = secrets.token_urlsafe(24)
+    if len(_oauth_states) >= 1000:
+        _oauth_states.clear()
     _oauth_states.add(state)
     params = {
         "client_id": auth_main.settings.google_client_id,
@@ -147,6 +150,7 @@ async def google_callback(
         key="ops_session",
         value=jwt_token,
         httponly=True,
+        secure=os.getenv("COOKIE_SECURE", "false").strip().lower() == "true",
         samesite="lax",
         max_age=auth_main.settings.jwt_expire_minutes * 60,
     )

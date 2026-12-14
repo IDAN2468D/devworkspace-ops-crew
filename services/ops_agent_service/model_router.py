@@ -162,12 +162,12 @@ class ModelRouter:
                 t0 = self._clock()
                 try:
                     raw = await invoke(model_id)
-                    self.optimizer.record_latency(model_id, (self._clock() - t0) * 1000.0)
                     text = str(raw.content) if hasattr(raw, "content") else str(raw)
                     inline_err = classify_inline_error_text(text)
                     if inline_err is not None:
                         last_reason, last_error = inline_err, RuntimeError(f"Inline {inline_err} response from {model_id}")
                     else:
+                        self.optimizer.record_latency(model_id, (self._clock() - t0) * 1000.0)
                         self._record_success(model_id)
                         if apply_budget and tenant_id is not None:
                             text = self.optimizer.apply_budgeted_output(tenant_id, text)
@@ -175,7 +175,6 @@ class ModelRouter:
                             self.optimizer.record_spend(tenant_id, estimated_cost_usd)
                         return RoutedModelResult(text, model_id, attempts, fallbacks, backoff_delays, cache.cache_id if cache else None, cache.hit if cache else False)
                 except Exception as exc:
-                    self.optimizer.record_latency(model_id, (self._clock() - t0) * 1000.0)
                     reason = classify_retryable_exception(exc)
                     if reason is None:
                         raise

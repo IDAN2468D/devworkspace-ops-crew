@@ -1,0 +1,126 @@
+(kicad_pcb
+  (version 20240108)
+  (generator "gemcad_smart_sensor")
+  (generator_version "1.0")
+  (general
+    (thickness 1.6)
+    (legacy_teardrops no)
+  )
+  (paper "A4")
+  (layers
+    (0 "F.Cu" signal)
+    (31 "B.Cu" signal)
+    (36 "B.SilkS" user "B.Silkscreen")
+    (37 "F.SilkS" user "F.Silkscreen")
+    (38 "B.Mask" user)
+    (39 "F.Mask" user)
+    (44 "Edge.Cuts" user)
+    (48 "F.Fab" user)
+  )
+  (setup
+    (pad_to_mask_clearance 0.05)
+    (pcbplotparams
+      (layerselection 0x00010fc_ffffffff)
+      (plot_on_all_layers_selection 0x0000000_00000000)
+      (disableapertmacros no)
+      (usegerberextensions yes)
+    )
+  )
+  (net 0 "")
+  (net 1 "GND")
+  (net 2 "+12V_RAW")
+  (net 3 "+12V_PROT")
+  (net 4 "SW_NODE")
+  (net 5 "+5V_OUT")
+  (net 6 "VBUS_USBC")
+  (net 7 "LED_ANODE")
+
+  ; --- Corner-Notched 76 x 46 mm Board Outline (matches CAD Main_PCB_FR4) ---
+  ; Origin centered at (100, 100) mm -> X: [62..138], Y: [77..123], 7x7 mm corner notches
+  (gr_line (start 69 77) (end 131 77) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 131 77) (end 131 84) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 131 84) (end 138 84) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 138 84) (end 138 116) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 138 116) (end 131 116) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 131 116) (end 131 123) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 131 123) (end 69 123) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 69 123) (end 69 116) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 69 116) (end 62 116) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 62 116) (end 62 84) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 62 84) (end 69 84) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+  (gr_line (start 69 84) (end 69 77) (stroke (width 0.15) (type solid)) (layer "Edge.Cuts"))
+
+  ; --- 4x M2.5 Mounting Holes at (+/-28, +/-14) relative to (100, 100) ---
+  (footprint "MountingHole:MountingHole_2.7mm_M2.5_Pad" (layer "F.Cu") (at 72 86)
+    (pad "1" thru_hole circle (at 0 0) (size 4.8 4.8) (drill 2.7) (layers "*.Cu" "*.Mask") (net 1 "GND"))
+  )
+  (footprint "MountingHole:MountingHole_2.7mm_M2.5_Pad" (layer "F.Cu") (at 72 114)
+    (pad "1" thru_hole circle (at 0 0) (size 4.8 4.8) (drill 2.7) (layers "*.Cu" "*.Mask") (net 1 "GND"))
+  )
+  (footprint "MountingHole:MountingHole_2.7mm_M2.5_Pad" (layer "F.Cu") (at 128 86)
+    (pad "1" thru_hole circle (at 0 0) (size 4.8 4.8) (drill 2.7) (layers "*.Cu" "*.Mask") (net 1 "GND"))
+  )
+  (footprint "MountingHole:MountingHole_2.7mm_M2.5_Pad" (layer "F.Cu") (at 128 114)
+    (pad "1" thru_hole circle (at 0 0) (size 4.8 4.8) (drill 2.7) (layers "*.Cu" "*.Mask") (net 1 "GND"))
+  )
+
+  ; --- J1: USB-C Receptacle at -X Edge (X=64.2, Y=100) ---
+  (footprint "Connector_USB:USB_C_Receptacle_16P" (layer "F.Cu") (at 64.2 100)
+    (property "Reference" "J1" (at 0 -6 0) (layer "F.SilkS"))
+    (property "Value" "USB-C_16P" (at 0 6 0) (layer "F.Fab"))
+    (pad "VBUS" smd rect (at 2.5 -1.5) (size 1.2 0.8) (layers "F.Cu" "F.Mask") (net 6 "VBUS_USBC"))
+    (pad "GND" smd rect (at 2.5 1.5) (size 1.2 0.8) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+  )
+
+  ; --- Q1: High-Side Reverse-Polarity P-MOSFET (SO-8 / PowerPAK) ---
+  (footprint "Package_SO:SOIC-8" (layer "F.Cu") (at 125 100)
+    (property "Reference" "Q1" (at 0 -4 0) (layer "F.SilkS"))
+    (property "Value" "SI4435_PMOS_REV" (at 0 4 0) (layer "F.Fab"))
+    (pad "S" smd rect (at 2.0 0) (size 1.6 3.0) (layers "F.Cu" "F.Mask") (net 2 "+12V_RAW"))
+    (pad "D" smd rect (at -2.0 0) (size 1.6 3.0) (layers "F.Cu" "F.Mask") (net 3 "+12V_PROT"))
+  )
+
+  ; --- U1: 12V-to-5V 2A Synchronous Buck Converter IC (500 kHz) ---
+  (footprint "Package_SO:HSOP-8-1EP" (layer "F.Cu") (at 115 100)
+    (property "Reference" "U1" (at 0 -4.5 0) (layer "F.SilkS"))
+    (property "Value" "TPS54202_BUCK_5V_2A" (at 0 4.5 0) (layer "F.Fab"))
+    (pad "VIN" smd rect (at 2.5 -1.27) (size 1.5 0.8) (layers "F.Cu" "F.Mask") (net 3 "+12V_PROT"))
+    (pad "SW" smd rect (at -2.5 -1.27) (size 1.5 0.8) (layers "F.Cu" "F.Mask") (net 4 "SW_NODE"))
+    (pad "GND" smd rect (at 0 0) (size 3.0 3.0) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+  )
+
+  ; --- L1: 10uH Shielded Power Inductor (7x7 mm, aligned to CAD Buck_Inductor_10uH at +15, 0) ---
+  (footprint "Inductor_SMD:L_7.3x7.3_H4.5" (layer "F.Cu") (at 115 100)
+    (property "Reference" "L1" (at 0 -5 0) (layer "F.SilkS"))
+    (property "Value" "10uH_3.8A_Shielded" (at 0 5 0) (layer "F.Fab"))
+    (pad "1" smd rect (at -2.8 0) (size 2.0 4.0) (layers "F.Cu" "F.Mask") (net 4 "SW_NODE"))
+    (pad "2" smd rect (at 2.8 0) (size 2.0 4.0) (layers "F.Cu" "F.Mask") (net 5 "+5V_OUT"))
+  )
+
+  ; --- C1, C2: Output Filter Capacitors (2x 22uF 1206 X7R, low ESR) ---
+  (footprint "Capacitor_SMD:C_1206_3216Metric" (layer "F.Cu") (at 104 97)
+    (property "Reference" "C1" (at 0 -2.2 0) (layer "F.SilkS"))
+    (property "Value" "22uF_16V_X7R" (at 0 2.2 0) (layer "F.Fab"))
+    (pad "1" smd rect (at -1.5 0) (size 1.2 1.6) (layers "F.Cu" "F.Mask") (net 5 "+5V_OUT"))
+    (pad "2" smd rect (at 1.5 0) (size 1.2 1.6) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+  )
+  (footprint "Capacitor_SMD:C_1206_3216Metric" (layer "F.Cu") (at 104 103)
+    (property "Reference" "C2" (at 0 -2.2 0) (layer "F.SilkS"))
+    (property "Value" "22uF_16V_X7R" (at 0 2.2 0) (layer "F.Fab"))
+    (pad "1" smd rect (at -1.5 0) (size 1.2 1.6) (layers "F.Cu" "F.Mask") (net 5 "+5V_OUT"))
+    (pad "2" smd rect (at 1.5 0) (size 1.2 1.6) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+  )
+
+  ; --- D1: Status LED aligned to CAD light pipe at (-22, +10) -> (78, 90) ---
+  (footprint "LED_SMD:LED_0805_2012Metric" (layer "F.Cu") (at 78 90)
+    (property "Reference" "D1" (at 0 -2 0) (layer "F.SilkS"))
+    (property "Value" "LED_GREEN_STATUS" (at 0 2 0) (layer "F.Fab"))
+    (pad "1" smd rect (at -1.0 0) (size 1.0 1.2) (layers "F.Cu" "F.Mask") (net 7 "LED_ANODE"))
+    (pad "2" smd rect (at 1.0 0) (size 1.0 1.2) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+  )
+
+  ; --- High-Current Power Traces (1.5 mm width for 2A, < 5C rise on 1oz Cu) ---
+  (segment (start 123 100) (end 117.5 98.73) (width 1.5) (layer "F.Cu") (net 3))
+  (segment (start 117.8 100) (end 102.5 97) (width 1.5) (layer "F.Cu") (net 5))
+  (segment (start 102.5 97) (end 102.5 103) (width 1.5) (layer "F.Cu") (net 5))
+)

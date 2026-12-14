@@ -51,7 +51,7 @@ def compute_tool_schema_sha256(tool: dict[str, Any]) -> str:
 
 def scan_tool_poisoning(tool: dict[str, Any]) -> list[str]:
     """Scan tool description and inputSchema for hidden instructions or poisoning indicators."""
-    schema = json.dumps(tool.get("inputSchema") or tool.get("input_schema") or {}, sort_keys=True)
+    schema = json.dumps(tool.get("inputSchema") or tool.get("input_schema") or {}, sort_keys=True, ensure_ascii=False)
     haystack = f"{tool.get('description') or ''}\n{schema}"
     return [flag for flag, pat in _POISONING_PATTERNS if pat.search(haystack)]
 
@@ -138,23 +138,23 @@ class MCPFirewall:
         base = {"mode": self.mode, "server_name": server_name, "tool_name": name, "schema_sha256": sha}
         if self.mode == "disabled":
             return FirewallDecision(allowed=True, status="disabled", **base)
+        existing = self.store.get_pin(server_name, name)
+        if existing is not None and existing.schema_sha256 == sha:
+            return FirewallDecision(allowed=True, status="verified", risk_flags=list(existing.risk_flags), **base)
         if flags := scan_tool_poisoning(tool):
             return FirewallDecision(
                 allowed=(self.mode == "audit"), status="poisoned", risk_flags=flags, requires_hitl_override=True,
                 hitl_payload=self._hitl_override(server_name, name, sha, "tool_poisoning", None, flags), **base,
             )
-        existing = self.store.get_pin(server_name, name)
         if existing is None:
             if self.auto_pin_new:
                 self.store.set_pin(MCPToolPin(server_name=server_name, tool_name=name, schema_sha256=sha, risk_flags=[], approved_by=approved_by, pinned_at=datetime.now(UTC)))
             return FirewallDecision(allowed=True, status="pinned", **base)
-        if existing.schema_sha256 != sha:
-            return FirewallDecision(
-                allowed=(self.mode == "audit"), status="rug_pull", risk_flags=["schema_hash_mismatch"],
-                expected_sha256=existing.schema_sha256, requires_hitl_override=True,
-                hitl_payload=self._hitl_override(server_name, name, sha, "rug_pull", existing.schema_sha256, ["schema_hash_mismatch"]), **base,
-            )
-        return FirewallDecision(allowed=True, status="verified", **base)
+        return FirewallDecision(
+            allowed=(self.mode == "audit"), status="rug_pull", risk_flags=["schema_hash_mismatch"],
+            expected_sha256=existing.schema_sha256, requires_hitl_override=True,
+            hitl_payload=self._hitl_override(server_name, name, sha, "rug_pull", existing.schema_sha256, ["schema_hash_mismatch"]), **base,
+        )
 
     def verify_tools_list(self, server_name: str, tools: list[dict[str, Any]], *, approved_by: str = "auto_pin") -> list[FirewallDecision]:
         return [self.verify_tool(server_name, t, approved_by=approved_by) for t in tools]

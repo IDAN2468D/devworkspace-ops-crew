@@ -1,0 +1,41 @@
+* Smart-Sensor 12V-to-5V (2A) Buck Converter — Small-Signal AC Loop Gain (Phase Margin)
+* Averaged voltage-mode buck plant (Vin=12V, L=10uH, DCR=35mOhm, Cout=44uF, ESR=5mOhm, Rload=2.5Ohm)
+* with Type-III error amplifier compensation (target fc ~ 45-55 kHz, PM > 55 deg, GM > 12 dB).
+
+* --- AC Injection Source ---
+Vac_in inj_in 0 DC 0 AC 1
+
+* --- PWM Modulator Gain (Vin / Vramp, Vramp = 1.2V -> Gain = 10x = 20 dB) ---
+Emod sw_ac 0 inj_in 0 10.0
+
+* --- Buck LC Output Filter Plant ---
+L1 sw_ac lx 10u
+Rdcr lx out_ac 0.035
+Resr out_ac cout_n 0.005
+Cout cout_n 0 44u
+Rload out_ac 0 2.5
+
+* --- Type-III Compensator Network (feedback from out_ac -> fb_out) ---
+* Zeroes near f_LC (~7.6 kHz), poles at ESR zero & high-freq rolloff (~250 kHz)
+R1 out_ac fb_n 10k
+R3 out_ac c3_n 1.8k
+C3 c3_n fb_n 2.2n
+R2 fb_n c2_n 12k
+C2 c2_n comp_out 3.3n
+C1 fb_n comp_out 220p
+
+* Ideal op-amp error amplifier (inverting, 100 dB open-loop gain, 10 MHz GBW)
+Eea ea_int 0 0 fb_n 1e5
+Rea ea_int comp_out 100
+Cea comp_out 0 159p
+
+.ac dec 100 100 1Meg
+
+* --- Loop Gain Measurements: T(s) = -v(comp_out)/v(inj_in) ---
+.meas ac fc_hz WHEN vdb(comp_out)=0 FALL=1
+.meas ac phase_at_fc FIND vp(comp_out) AT=fc_hz
+.meas ac phase_margin_deg PARAM='180 + phase_at_fc'
+.meas ac gain_at_180 FIND vdb(comp_out) WHEN vp(comp_out)=-180 FALL=1
+.meas ac gain_margin_db PARAM='-gain_at_180'
+
+.end
