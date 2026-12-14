@@ -58,9 +58,13 @@ def _client_rate_limit_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _is_public_path(path: str) -> bool:
+    return any(path == prefix or path.startswith(f"{prefix}/") for prefix in PUBLIC_PREFIXES)
+
+
 def _enforce_gateway_security(request: Request, settings) -> tuple[str | None, str | None]:
     path = request.url.path
-    if any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
+    if _is_public_path(path):
         return None, None
     is_audit = _is_audit_path(path)
     token = _extract_token(request)

@@ -1,0 +1,31 @@
+{
+  "structural_mounting_tabs_static": {
+    "tool": "calculix_gmsh_run_fea",
+    "step_file_path": "c:\\Users\\kazam\\Desktop\\devworkspace-ops-crew\\exports\\bottom_chassis_al6061.step",
+    "study_type": "static",
+    "material": "6061-T6 Aluminum",
+    "youngs_modulus_mpa": 68900.0,
+    "poissons_ratio": 0.33,
+    "density_kg_m3": 2700.0,
+    "yield_strength_mpa": 276.0,
+    "mesh_size_mm": 2.0,
+    "fixed_bbox_face": "x_min",
+    "load_bbox_face": "x_max",
+    "total_force_n": 50.0,
+    "target_safety_factor_min": 2.5
+  },
+  "thermal_full_load_steady": {
+    "tool": "calculix_gmsh_run_fea",
+    "step_file_path": "c:\\Users\\kazam\\Desktop\\devworkspace-ops-crew\\exports\\bottom_chassis_al6061.step",
+    "study_type": "thermal",
+    "material": "6061-T6 Aluminum",
+    "thermal_conductivity_w_mk": 167.0,
+    "heat_power_w": 1.2,
+    "sink_temp_c": 25.0,
+    "ambient_temp_c": 25.0,
+    "convection_h_w_m2k": 10.0,
+    "mesh_size_mm": 2.5,
+    "target_max_enclosure_c": 50.0,
+    "target_max_lipo_bay_c": 45.0
+  }
+}

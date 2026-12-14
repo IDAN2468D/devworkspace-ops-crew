@@ -83,38 +83,32 @@ async def enqueue_action(
     preview = build_dry_run_preview(req.action_type, req.payload)
     action_id = str(uuid4())[:8]
 
-    note = (
-        req.decision_note
-        or (
-            "Auto-approved via Learned Preferences"
-            if policy.auto_approved_by_preference
-            else "Auto-executed via authorized Telegram task"
-        )
+    note = req.decision_note or (
+        "Auto-approved via Learned Preferences" if policy.auto_approved_by_preference else "Auto-executed via authorized Telegram task"
     )
     record = PendingActionModel(
-        action_id=action_id,
-        tenant_id=tenant_id,
-        agent_name=req.agent_name,
-        action_type=req.action_type,
-        risk_level=policy.risk_level.value,
-        summary=req.summary,
-        payload=req.payload,
-        dry_run_preview=preview,
+        action_id=action_id, tenant_id=tenant_id, agent_name=req.agent_name, action_type=req.action_type,
+        risk_level=policy.risk_level.value, summary=req.summary, payload=req.payload, dry_run_preview=preview,
         decision_note=note if should_auto_execute else None,
         status=HITLActionStatus.APPROVED.value if should_auto_execute else HITLActionStatus.PENDING.value,
-        idempotency_key=idem_key,
-        ttl_seconds=policy.ttl_seconds,
-        expires_at=policy.expires_at,
-        created_at=now,
-        updated_at=now,
+        idempotency_key=idem_key, ttl_seconds=policy.ttl_seconds, expires_at=policy.expires_at,
+        created_at=now, updated_at=now,
     )
 
     with hitl_main.get_hitl_session() as session:
         session.add(record)
-        if should_auto_execute:
-            await execute_action_handler_async(record, action_id, session)
-            record.updated_at = datetime.now(UTC)
         action = commit_or_return_duplicate(session, record, tenant_id, idem_key)
+    if action.action_id != action_id:
+        return action
+    if should_auto_execute:
+        with hitl_main.get_hitl_session() as session:
+            persisted = session.get(PendingActionModel, action_id)
+            if persisted is not None:
+                await execute_action_handler_async(persisted, action_id, session)
+                persisted.updated_at = datetime.now(UTC)
+                session.commit()
+                session.refresh(persisted)
+                action = HITLActionResponse.model_validate(persisted)
 
     topic = TOPIC_HITL_ACTION_DECIDED if should_auto_execute else TOPIC_HITL_ACTION_REQUESTED
     event_type = "hitl.action.decided" if should_auto_execute else "hitl.action.requested"

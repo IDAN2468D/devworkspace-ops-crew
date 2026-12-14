@@ -1,0 +1,52 @@
+* Smart-Sensor 12V-to-5V (2A) Synchronous Buck Converter — Transient Verification
+* Includes high-side P-Channel MOSFET reverse-polarity protection, 500 kHz PWM stage,
+* 10uH shielded inductor (DCR=35mOhm), 2x22uF X7R Cout (ESR=5mOhm), and 0.5A->2.0A load step.
+* Target: Vout = 5.0V +/- 2%, Vout ripple < 30 mVpp, Load-step droop < 150 mV.
+
+* --- Input Supply (12V nominal) ---
+Vin in_raw 0 DC 12.0
+
+* --- High-Side Reverse-Polarity Protection (Low-Rds(on) P-MOSFET + 12V Gate Clamp) ---
+* Modeled with Rds_on = 20mOhm, body diode orientation preventing reverse conduction
+Mrev in_prot gate_rev in_raw in_raw PMOS_REV W=100m L=1u
+.model PMOS_REV PMOS (VTO=-1.8 KP=250 RD=0.010 RS=0.010)
+Rgate_pd gate_rev 0 100k
+Dzener gate_rev in_raw DCLAMP
+.model DCLAMP D (IS=1e-12 BV=12.0 IBV=5m RS=2.0)
+
+* --- Input Decoupling (2x10uF X7R + 100nF) ---
+Rin_esr in_prot cin_n 0.008
+Cin cin_n 0 20u IC=12.0
+
+* --- 500 kHz Synchronous Buck Switching Stage ---
+* Idealized synchronous half-bridge driven by closed-loop-equivalent duty D = 0.4225
+* (accounts for Rdson + DCR drops at 2A full load)
+Vpwm_ctl pwm_ctl 0 PULSE(0 1 0 5n 5n 0.845u 2.0u)
+Shs in_prot sw pwm_ctl 0 SW_MOS
+Sls sw 0 0 pwm_ctl SW_MOS
+.model SW_MOS SW (VT=0.5 VH=0.05 RON=0.025 ROFF=1e6)
+
+* --- LC Output Filter ---
+L1 sw lx 10u IC=2.0
+Rdcr lx out 0.035
+Resr out cout_n 0.005
+Cout cout_n 0 44u IC=5.0
+
+* --- Load: Steady-State 2.0A (2.5 Ohm) + 0.5A <-> 2.0A Transient Step ---
+Rload_base out 0 10.0
+Istep out 0 PULSE(1.5 0.0 260u 2u 2u 60u 200u)
+
+.tran 0.05u 360u UIC
+
+* --- Automated Measurements ---
+.meas tran vout_avg AVG v(out) FROM=180u TO=240u
+.meas tran vout_max MAX v(out) FROM=180u TO=240u
+.meas tran vout_min MIN v(out) FROM=180u TO=240u
+.meas tran vout_ripple_pp PARAM='vout_max - vout_min'
+.meas tran il_peak MAX i(L1) FROM=180u TO=240u
+.meas tran il_valley MIN i(L1) FROM=180u TO=240u
+.meas tran vout_step_overshoot MAX v(out) FROM=260u TO=320u
+.meas tran vout_step_droop MIN v(out) FROM=320u TO=360u
+.meas tran vrev_drop AVG par('v(in_raw)-v(in_prot)') FROM=180u TO=240u
+
+.end

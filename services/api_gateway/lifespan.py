@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
+import httpx
 from fastapi import FastAPI
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -70,11 +71,13 @@ class NormalizePathMiddleware:
 
 def create_lifespan(event_bus: KafkaEventBus):
     @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.http_client = httpx.AsyncClient(timeout=60.0)
         await event_bus.start_producer()
         try:
             yield
         finally:
             await event_bus.stop()
+            await app.state.http_client.aclose()
 
     return lifespan

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any
 
 import httpx
@@ -25,6 +26,7 @@ from services.api_gateway.proxy_routes import (
     router as proxy_router,
 )
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
+from services.api_gateway.security import _ROUTE_ATTRS
 from services.api_gateway.simli_avatar import create_simli_avatar_router
 from services.api_gateway.webhooks import create_webhooks_router
 from shared.errors import register_error_handlers
@@ -59,16 +61,7 @@ init_tracing(app, settings.service_name)
 app.include_router(create_simli_avatar_router(settings))
 
 ROUTE_MAP: list[tuple[str, str]] = [
-    ("/api/v1/auth", settings.auth_service_url),
-    ("/api/v1/hitl", settings.hitl_service_url),
-    ("/api/v1/rag", settings.rag_service_url),
-    ("/api/v1/ops", settings.ops_agent_service_url),
-    ("/api/v1/mcp-server", settings.mcp_server_service_url),
-    ("/api/v1/mcp", settings.ops_agent_service_url),
-    ("/api/v1/search", settings.search_service_url),
-    ("/api/v1/scheduler", settings.scheduler_service_url),
-    ("/api/v1/notifications", settings.notification_service_url),
-    ("/api/v1/audit", settings.audit_service_url),
+    (prefix, str(getattr(settings, attr))) for prefix, attr in _ROUTE_ATTRS
 ]
 
 
@@ -90,13 +83,16 @@ async def aggregated_health() -> dict[str, Any]:
         "mcp-server-service": settings.mcp_server_service_url,
         "audit-service": settings.audit_service_url,
     }
+    async def _probe(client: httpx.AsyncClient, name: str, base_url: str) -> tuple[str, dict[str, Any]]:
+        try:
+            resp = await client.get(f"{base_url.rstrip('/')}/health")
+            return name, resp.json() if resp.status_code == 200 else {"status": "degraded"}
+        except Exception as exc:
+            return name, {"status": "unreachable", "error": str(exc)}
+
     async with httpx.AsyncClient(timeout=3.0) as client:
-        for name, base_url in targets.items():
-            try:
-                resp = await client.get(f"{base_url.rstrip('/')}/health")
-                services_health[name] = resp.json() if resp.status_code == 200 else {"status": "degraded"}
-            except Exception as exc:
-                services_health[name] = {"status": "unreachable", "error": str(exc)}
+        results = await asyncio.gather(*(_probe(client, n, u) for n, u in targets.items()))
+    services_health = dict(results)
     return {
         "service": settings.service_name,
         "status": "ok",
