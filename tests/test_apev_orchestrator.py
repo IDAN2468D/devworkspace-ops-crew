@@ -173,3 +173,25 @@ def test_apev_http_run_and_stream_endpoints(monkeypatch: pytest.MonkeyPatch) -> 
     assert "event: apev_execute" in stream_resp.text
     assert "event: apev_verify" in stream_resp.text
     assert "event: final_answer" in stream_resp.text
+
+
+@pytest.mark.asyncio
+async def test_apev_does_not_replan_on_upstream_503_unavailable() -> None:
+    orch = _make_orchestrator(max_replans=2)
+    calls = 0
+
+    async def _exec(_prompt: str, _plan: list[APEVPlanStep], _attempt: int):
+        nonlocal calls
+        calls += 1
+        return "503 UNAVAILABLE: This model is currently experiencing high demand", "gemini-3.5-flash-lite", []
+
+    res = await orch.run(
+        prompt="Check cluster health",
+        session_id="s-503",
+        system_note="test",
+        executor=_exec,
+    )
+    assert calls == 1
+    assert res.verified is False
+    assert res.replans_used == 0
+    assert "replan" not in [p.phase for p in res.phases]

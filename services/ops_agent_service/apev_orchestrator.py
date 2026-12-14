@@ -20,6 +20,7 @@ _WRITE_INTENT_RE = re.compile(
     r"\b(send|delete|create|update|deploy|merge|restart|publish|schedule|שלח|מחק|צור|עדכן|פרוס)\b",
     re.IGNORECASE,
 )
+_UPSTREAM_ERR_RE = re.compile(r"\b(RESOURCE_EXHAUSTED|503\s+UNAVAILABLE|429\s+TOO\s+MANY\s+REQUESTS)\b", re.IGNORECASE)
 
 
 class APEVPlanStep(BaseModel):
@@ -41,6 +42,7 @@ class APEVVerification(BaseModel):
     passed: bool
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     feedback: str = ""
+    retriable: bool = True
 
 
 class APEVRunResult(BaseModel):
@@ -76,8 +78,10 @@ async def _default_verifier(_prompt: str, output_text: str, _plan: list[APEVPlan
     cleaned = (output_text or "").strip()
     if not cleaned:
         return APEVVerification(passed=False, confidence=0.0, feedback="Empty agent output")
-    if is_rate_limit_text(cleaned) or classify_inline_error_text(cleaned) is not None:
-        return APEVVerification(passed=False, confidence=0.1, feedback="Upstream model error or rate limit")
+    if is_rate_limit_text(cleaned) or classify_inline_error_text(cleaned) is not None or _UPSTREAM_ERR_RE.search(cleaned):
+        return APEVVerification(
+            passed=False, confidence=0.1, feedback="Upstream model error or rate limit", retriable=False
+        )
     if len(cleaned) < 8:
         return APEVVerification(passed=False, confidence=0.35, feedback="Output too short to satisfy request")
     return APEVVerification(passed=True, confidence=0.9, feedback="Verified output structure and safety")
@@ -167,7 +171,7 @@ class APEVOrchestrator:
             ver = await verify_fn(safe_prompt, final_output, plan)
             confidence, verified = ver.confidence, ver.passed and ver.confidence >= self._min_confidence
             await _emit("verify", "ok" if verified else "failed", ver.feedback or ("Verified" if verified else "Verification failed"), _ms(tv), {"attempt": attempt + 1, "passed": verified, "confidence": confidence})
-            if verified:
+            if verified or not ver.retriable:
                 break
             if attempt < limit:
                 replans_used += 1

@@ -74,6 +74,7 @@ def _build_forwarded_headers(
 
 
 @router.post("/api/v1/ops/run/stream")
+@router.post("/api/v1/ops/apev/stream")
 async def proxy_ops_stream(request: Request) -> Response:
     from services.api_gateway import main as gw
 
@@ -81,7 +82,7 @@ async def proxy_ops_stream(request: Request) -> Response:
     if blocked is not None:
         return blocked
     role_claim, tenant_claim = _enforce_gateway_security(request, gw.settings)
-    upstream_url = f"{gw.settings.ops_agent_service_url.rstrip('/')}/api/v1/ops/run/stream"
+    upstream_url = f"{gw.settings.ops_agent_service_url.rstrip('/')}{request.url.path}"
     forwarded_headers = _build_forwarded_headers(request, role_claim, tenant_claim)
     return await proxy_sse_stream(
         request=request, upstream_url=upstream_url,
