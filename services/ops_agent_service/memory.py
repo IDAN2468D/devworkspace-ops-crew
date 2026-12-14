@@ -162,6 +162,8 @@ class ConversationMemoryStore:
                 t for t in history
                 if "RESOURCE_EXHAUSTED" not in str(t.get("content", ""))
                 and "QuotaFailure" not in str(t.get("content", ""))
+                and '"status": "UNAVAILABLE"' not in str(t.get("content", ""))
+                and "experiencing high demand" not in str(t.get("content", ""))
             ]
             if clean_turns:
                 hist_lines = [f"[היסטוריית שיחה אחרונה עבור session '{session_id}']:"]

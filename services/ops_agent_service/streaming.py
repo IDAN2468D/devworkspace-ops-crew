@@ -110,9 +110,12 @@ async def stream_ops_events(
         try:
             routed = await model_router.execute(lambda m_id: invoke_model(m_id, enriched_prompt))
             output_text, model_used = routed.content, routed.model_used
-        except ModelRoutingExhaustedError:
+        except ModelRoutingExhaustedError as exc:
             is_rate_limited = True
-            output_text = "⏳ חרגת זמנית ממכסת הבקשות לדקה של Gemini Free Tier. המתן כ-30 שניות ושלח שוב."
+            if "http_5" in str(exc):
+                output_text = "⏳ שרתי Gemini עמוסים זמנית כרגע (503 UNAVAILABLE). המתן מספר שניות ושלח שוב."
+            else:
+                output_text = "⏳ חרגת זמנית ממכסת הבקשות לדקה של Gemini Free Tier. המתן כ-30 שניות ושלח שוב."
 
     executed_actions = [PendingAction.model_validate(item) for item in raw_executed]
     if executed_actions:

@@ -255,3 +255,73 @@ async def test_model_router_circuit_breaker_opens_on_429_and_recovers_after_cool
     # Complexity-based routing selects lite vs advanced models
     assert router.select_models(TaskComplexity.LIGHT)[0] == "gemini-3.5-flash-lite"
     assert router.select_models(TaskComplexity.COMPLEX)[0] == "gemini-2.5-pro"
+
+
+@pytest.mark.asyncio
+async def test_model_router_inline_503_unavailable_triggers_fallback() -> None:
+    """Inline Gemini 503 UNAVAILABLE payloads must trigger retry + fallback instead of leaking raw JSON."""
+    from services.ops_agent_service.model_router import classify_inline_error_text
+
+    inline_503 = (
+        '{\n"error": {\n"code": 503,\n'
+        '"message": "This model is currently experiencing high demand. Please try again later.",\n'
+        '"status": "UNAVAILABLE"\n}\n}'
+    )
+    assert classify_inline_error_text(inline_503) == "http_503"
+    assert classify_inline_error_text("הנה לינקין פארק ביוטיוב: https://youtube.com/@LinkinPark") is None
+
+    async def _no_sleep(_d: float) -> None:
+        return None
+
+    router = ModelRouter(models=["gemini-primary", "gemini-fallback"], max_retries_per_model=1, sleep_fn=_no_sleep)
+    calls: list[str] = []
+
+    async def _invoke(model_id: str) -> Any:
+        calls.append(model_id)
+        if model_id == "gemini-primary":
+            return SimpleNamespace(content=inline_503)
+        return SimpleNamespace(content="Linkin Park YouTube channel")
+
+    res = await router.execute(_invoke)
+    assert res.content == "Linkin Park YouTube channel"
+    assert res.model_used == "gemini-fallback"
+    assert res.fallbacks == 1
+    assert calls == ["gemini-primary", "gemini-fallback"]
+
+
+@pytest.mark.asyncio
+async def test_telegram_ops_task_empty_read_timeout_sends_clear_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    """httpx.ReadTimeout with empty str() must produce a clear Hebrew timeout notice, never a blank error."""
+    import httpx
+
+    from services.notification_service.services import commands_briefing
+
+    sent: list[str] = []
+
+    async def _fake_api_post(_method: str, _payload: dict[str, Any]) -> None:
+        return None
+
+    async def _fake_send(_chat_id: str, text: str, **_kwargs: Any) -> None:
+        sent.append(text)
+
+    class _TimeoutClient:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "_TimeoutClient":
+            return self
+
+        async def __aexit__(self, *_args: Any) -> None:
+            return None
+
+        async def post(self, *_args: Any, **_kwargs: Any) -> Any:
+            raise httpx.ReadTimeout("")
+
+    monkeypatch.setattr(commands_briefing, "resolve_hook", lambda _name, _fn: _fake_api_post)
+    monkeypatch.setattr(commands_briefing, "_send_safe", _fake_send)
+    monkeypatch.setattr(commands_briefing.httpx, "AsyncClient", _TimeoutClient)
+
+    result = await commands_briefing._run_telegram_ops_task("chat-1", "אני רוצה את לינקין פארק ביוטיוב")
+    assert result["ok"] is False
+    assert result["error"] == "ReadTimeout"
+    assert any("Timeout" in msg for msg in sent)

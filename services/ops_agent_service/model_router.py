@@ -53,6 +53,18 @@ def is_rate_limit_text(text: str) -> bool:
     return "resource_exhausted" in lo or ('"code": 429' in lo and "quota" in lo) or "rate limit exceeded" in lo
 
 
+def classify_inline_error_text(text: str) -> str | None:
+    """Detect inline Gemini 429/5xx/UNAVAILABLE JSON error payloads returned as text by Agno."""
+    if is_rate_limit_text(text):
+        return "http_429"
+    lo = text.lower()
+    if '"error"' not in lo and not text.lstrip().startswith("{"):
+        return None
+    if any(k in lo for k in ('"code": 503', '"status": "unavailable"', "experiencing high demand", "overloaded", "service unavailable")):
+        return "http_503"
+    return "http_5xx" if any(k in lo for k in ('"code": 500', '"code": 502', '"code": 504', '"status": "internal"')) else None
+
+
 def classify_retryable_exception(exc: BaseException) -> str | None:
     """Return a short reason string if exc is a 429/5xx/Timeout/404-unavailable error, else None."""
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException)):
@@ -67,9 +79,7 @@ def classify_retryable_exception(exc: BaseException) -> str | None:
         return "http_404"
     if "timeout" in msg or "timed out" in msg:
         return "timeout"
-    if any(c in msg for c in ("500", "502", "503", "504", "server error", "service unavailable")):
-        return "http_5xx"
-    return None
+    return "http_5xx" if any(c in msg for c in ("500", "502", "503", "504", "server error", "service unavailable")) else None
 
 
 class ModelRouter:
@@ -85,15 +95,12 @@ class ModelRouter:
     ) -> None:
         raw_models = list(models) if models else list(DEFAULT_FALLBACK_MODELS)
         self.models = list(dict.fromkeys(m.strip() for m in raw_models if m.strip())) or list(DEFAULT_FALLBACK_MODELS)
-        self.max_retries_per_model = max(1, int(max_retries_per_model))
+        self.max_retries_per_model, self.failure_threshold = max(1, int(max_retries_per_model)), max(1, int(failure_threshold))
         self.base_backoff_seconds = max(0.0, float(base_backoff_seconds))
         self.max_backoff_seconds = max(self.base_backoff_seconds, float(max_backoff_seconds))
-        self.failure_threshold = max(1, int(failure_threshold))
-        self.failure_window_seconds = max(1.0, float(failure_window_seconds))
-        self.cooldown_seconds = max(1.0, float(cooldown_seconds))
+        self.failure_window_seconds, self.cooldown_seconds = max(1.0, float(failure_window_seconds)), max(1.0, float(cooldown_seconds))
         self.service_name, self.registry, self._sleep, self._clock = service_name, registry, sleep_fn, clock
-        self.optimizer = optimizer or ModelRouterOptimizer(clock=clock)
-        self._circuits: dict[str, _CircuitRecord] = {}
+        self.optimizer, self._circuits = optimizer or ModelRouterOptimizer(clock=clock), {}
 
     def is_circuit_open(self, model_id: str) -> bool:
         rec = self._circuits.get(model_id)
@@ -111,28 +118,21 @@ class ModelRouter:
             rec.open_until = now + self.cooldown_seconds
             rec.failure_timestamps.clear()
             if self.registry is not None:
-                self.registry.inc_counter(
-                    "agent_model_circuit_open_total", "Total times a model circuit breaker opened.",
-                    {"service": self.service_name, "model": model_id, "reason": reason}, 1.0,
-                )
+                self.registry.inc_counter("agent_model_circuit_open_total", "Total times a model circuit breaker opened.", {"service": self.service_name, "model": model_id, "reason": reason}, 1.0)
             logger.warning("Circuit opened for model '%s' for %.0fs (%s)", model_id, self.cooldown_seconds, reason)
             return True
         return False
 
     def select_models(self, complexity: TaskComplexity | str | None = None) -> list[str]:
         if complexity is None:
-            base = list(self.models)
-        else:
-            resolved = TaskComplexity(str(complexity).strip().lower())
-            base = list(LIGHT_COMPLEXITY_MODELS) if resolved is TaskComplexity.LIGHT else (list(COMPLEX_COMPLEXITY_MODELS) if resolved is TaskComplexity.COMPLEX else list(self.models))
+            return self.optimizer.prioritize_models(list(self.models))
+        resolved = TaskComplexity(str(complexity).strip().lower())
+        base = list(LIGHT_COMPLEXITY_MODELS) if resolved is TaskComplexity.LIGHT else (list(COMPLEX_COMPLEXITY_MODELS) if resolved is TaskComplexity.COMPLEX else list(self.models))
         return self.optimizer.prioritize_models(base)
 
     def _record_fallback(self, from_model: str, to_model: str, reason: str) -> None:
         if self.registry is not None:
-            self.registry.inc_counter(
-                "agent_model_fallbacks_total", "Total number of model fallback transitions after 429 or timeout.",
-                {"service": self.service_name, "from_model": from_model, "to_model": to_model, "reason": reason}, 1.0,
-            )
+            self.registry.inc_counter("agent_model_fallbacks_total", "Total number of model fallback transitions after 429 or timeout.", {"service": self.service_name, "from_model": from_model, "to_model": to_model, "reason": reason}, 1.0)
 
     def _compute_backoff(self, retry_index: int) -> float:
         return min(self.max_backoff_seconds, self.base_backoff_seconds * (2**retry_index))
@@ -164,19 +164,16 @@ class ModelRouter:
                     raw = await invoke(model_id)
                     self.optimizer.record_latency(model_id, (self._clock() - t0) * 1000.0)
                     text = str(raw.content) if hasattr(raw, "content") else str(raw)
-                    if is_rate_limit_text(text):
-                        last_reason, last_error = "http_429", RuntimeError(f"Rate limit response from {model_id}")
+                    inline_err = classify_inline_error_text(text)
+                    if inline_err is not None:
+                        last_reason, last_error = inline_err, RuntimeError(f"Inline {inline_err} response from {model_id}")
                     else:
                         self._record_success(model_id)
                         if apply_budget and tenant_id is not None:
                             text = self.optimizer.apply_budgeted_output(tenant_id, text)
                         if tenant_id is not None and estimated_cost_usd > 0:
                             self.optimizer.record_spend(tenant_id, estimated_cost_usd)
-                        return RoutedModelResult(
-                            text, model_id, attempts, fallbacks, backoff_delays,
-                            context_cache_id=cache.cache_id if cache else None,
-                            context_cache_hit=cache.hit if cache else False,
-                        )
+                        return RoutedModelResult(text, model_id, attempts, fallbacks, backoff_delays, cache.cache_id if cache else None, cache.hit if cache else False)
                 except Exception as exc:
                     self.optimizer.record_latency(model_id, (self._clock() - t0) * 1000.0)
                     reason = classify_retryable_exception(exc)

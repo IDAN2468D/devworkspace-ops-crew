@@ -123,7 +123,7 @@ def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
     """Build a single unified low-RPM OpsAgent holding all workspace tools directly."""
     api_key = settings.google_api_key or None
     model_id, _ = _resolve_agent_model_ids()
-    model = Gemini(id=model_id, api_key=api_key, retries=3, delay_between_retries=5, exponential_backoff=True)
+    model = Gemini(id=model_id, api_key=api_key, retries=1, delay_between_retries=2, exponential_backoff=True)
 
     tools: list[Any] = [
         mcp_bundle.gmail if mcp_bundle.gmail else fetch_unread_emails_mock,
