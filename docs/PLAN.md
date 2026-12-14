@@ -284,3 +284,15 @@ cmd /c docker compose config -q
 - [x] איחוד 3 החבילות ב-`MCPToolBundle` ו-`__all__` ב-`services/ops_agent_service/mcp_connectors.py`.
 - [x] חיווט סוכנים ב-`agents.py`, `agents_sre.py`, `agents_creative_sales.py`, `agents_core.py`, `agents_personal.py`, `agents_business.py` ו-`agents_lifestyle.py` (כולם `<=200 LOC`).
 - [x] אימות מלא (`ruff`, `pytest`, `evals --strict`, `docker compose config -q`, `<=200 LOC`) ועדכון `STATE.md`.
+
+---
+
+# PLAN — תוכנית ביצוע שלב 12: APEV Orchestrator (`Analyze → Plan → Execute → Verify`)
+
+ענף עבודה: `feat/apev-orchestrator`
+
+- [x] עדכון `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md` (Spec-First).
+- [x] הוספת הגדרות `APEV_*` ב-`services/ops_agent_service/config.py`, `.env.example` ו-`infra/k8s/base/configmap.yaml`.
+- [x] מימוש `services/ops_agent_service/apev_orchestrator.py` ו-`services/ops_agent_service/routers/ops_apev.py` (`<=200 LOC`) וחיבור ב-`main.py`.
+- [x] כתיבת `tests/test_apev_orchestrator.py` והרצת חבילת האימות המלאה (`ruff`, `pytest`, `evals --strict`, `check_line_limits.py`, `docker compose config -q`).
+- [x] פתיחת Pull Request ב-GitHub ועדכון פריסת `ops-agent-service` ב-Kubernetes.
