@@ -70,7 +70,7 @@ EXTENDED_TOOL_SPECS: dict[str, dict[str, Any]] = {
     ),
     "verify_spec_drift": _tool_spec(
         verify_spec_drift, "Verify governed Python modules against 200-line ceiling and SPEC coverage",
-        {"repo_root": {"type": "string", "default": "."}, "spec_path": {"type": "string", "default": "SPEC.md"}, "max_lines": {"type": "integer", "default": 200}},
+        {"repo_root": {"type": "string", "default": "."}, "spec_path": {"type": "string", "default": "docs/SPEC.md"}, "max_lines": {"type": "integer", "default": 200}},
         [], READ_ONLY_ROLES,
     ),
     "morning_brief_digest": _tool_spec(
