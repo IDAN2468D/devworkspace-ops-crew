@@ -10,7 +10,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from services.ops_agent_service.mcp_client import MCP_SERVER_ORIGIN, mcp_request_context
-from services.ops_agent_service.model_router import ModelRoutingExhaustedError
+from services.ops_agent_service.model_router import (
+    ModelRoutingExhaustedError,
+    classify_inline_error_text,
+)
 from services.ops_agent_service.routers.ops_run_helpers import (  # noqa: F401
     OpsRunWithSessionRequest,
     _extract_mcp_headers,
@@ -67,12 +70,12 @@ async def run_ops_crew(req: OpsRunWithSessionRequest, request: Request) -> OpsRu
     )
     use_fast = (
         ops_main.settings.ops_fast_single_agent_for_telegram
-        and req.source in ("telegram", "telegram_scheduler")
+        and req.source in ("telegram", "telegram_scheduler", "telegram_avatar")
         and ops_main.state.get("fast_agent") is not None
     )
     runner = ops_main.state["fast_agent"] if use_fast else ops_main.state["supervisor"]
     note = f"Auto-executed via {req.source}" if req.auto_approve else None
-    model_used, is_rate_limited = ops_main.settings.gemini_model_id, False
+    model_used, is_rate_limited, exhausted_reason = ops_main.settings.gemini_model_id, False, ""
     with (
         mcp_request_context(origin=mcp_origin, tenant_id=mcp_tenant, authorization=mcp_auth),
         hitl_execution_scope(auto_approve=req.auto_approve, decision_note=note) as raw_executed,
@@ -82,15 +85,21 @@ async def run_ops_crew(req: OpsRunWithSessionRequest, request: Request) -> OpsRu
                 lambda mid: ops_main._invoke_runner_with_model(runner, mid, enriched_prompt)
             )
             output_text, model_used = routed.content, routed.model_used
-        except ModelRoutingExhaustedError:
-            is_rate_limited, output_text = True, "RESOURCE_EXHAUSTED"
+        except ModelRoutingExhaustedError as exc:
+            is_rate_limited, exhausted_reason, output_text = True, str(exc), "RESOURCE_EXHAUSTED"
 
     executed_actions = [PendingAction.model_validate(item) for item in raw_executed]
-    if is_rate_limited or _is_rate_limit_error_text(output_text):
+    inline_err = classify_inline_error_text(output_text)
+    if is_rate_limited or _is_rate_limit_error_text(output_text) or inline_err is not None:
         is_rate_limited = True
         if executed_actions:
             output_text = await ops_main._synthesize_executed_actions_summary(safe_prompt, executed_actions)
             is_rate_limited = False
+        elif "http_5" in exhausted_reason or (inline_err and inline_err.startswith("http_5")):
+            output_text = (
+                "⏳ שרתי Gemini עמוסים זמנית כרגע (503 UNAVAILABLE) וגם מודל הגיבוי לא היה זמין. "
+                "המתן מספר שניות ושלח שוב את ההודעה."
+            )
         else:
             output_text = (
                 "⏳ חרגת זמנית ממכסת הבקשות לדקה של Gemini Free Tier (15 בקשות בדקה למודל). "
@@ -143,7 +152,7 @@ async def run_ops_crew_stream(req: OpsRunWithSessionRequest, request: Request) -
     session_id = req.session_id or "default"
     use_fast = (
         ops_main.settings.ops_fast_single_agent_for_telegram
-        and req.source in ("telegram", "telegram_scheduler")
+        and req.source in ("telegram", "telegram_scheduler", "telegram_avatar")
         and ops_main.state.get("fast_agent") is not None
     )
     runner = ops_main.state["fast_agent"] if use_fast else ops_main.state["supervisor"]

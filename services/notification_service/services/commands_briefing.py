@@ -50,10 +50,18 @@ async def _run_telegram_ops_task(chat_id: str, prompt: str) -> dict[str, Any]:
             resp = await client.post(url, json=req_json)
             resp.raise_for_status()
             data = resp.json()
+    except httpx.TimeoutException as exc:
+        logger.warning("Telegram ops task timed out for chat '%s': %s", chat_id, exc or type(exc).__name__)
+        await _send_safe(
+            chat_id,
+            "⏳ הבקשה ל-ops-agent-service חרגה מזמן ההמתנה (Timeout — ייתכן עומס זמני ב-Gemini). נסה לשלוח שוב בעוד רגע.",
+        )
+        return {"ok": False, "source": "telegram", "type": "task", "chat_id": chat_id, "error": str(exc) or type(exc).__name__}
     except Exception as exc:
-        logger.warning("Telegram ops task failed for chat '%s': %s", chat_id, exc)
-        await _send_safe(chat_id, f"⚠️ שגיאה בהרצת המשימה מול ops-agent-service: {exc}")
-        return {"ok": False, "source": "telegram", "type": "task", "chat_id": chat_id, "error": str(exc)}
+        detail = str(exc).strip() or type(exc).__name__
+        logger.warning("Telegram ops task failed for chat '%s': %s", chat_id, detail)
+        await _send_safe(chat_id, f"⚠️ שגיאה בהרצת המשימה מול ops-agent-service: {detail}")
+        return {"ok": False, "source": "telegram", "type": "task", "chat_id": chat_id, "error": detail}
 
     supervisor_output = str(data.get("supervisor_output") or "המשימה הושלמה.")
     executed_actions = data.get("executed_actions") or []

@@ -6,22 +6,56 @@
 <title>DevWorkspace Ops Crew — Simli Live Avatar</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh;align-items:center;padding:12px;box-sizing:border-box}
-  .card{width:100%;max-width:520px;background:#1e293b;border-radius:18px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+  @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap');
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Heebo',system-ui,-apple-system,sans-serif;background:radial-gradient(circle at top,#131f3a 0%,#090f1d 65%);color:#f1f5f9;display:flex;flex-direction:column;min-height:100vh;align-items:center;padding:12px;-webkit-font-smoothing:antialiased}
+  .card{width:100%;max-width:540px;background:rgba(15,23,42,.88);backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.16);border-radius:20px;padding:14px;box-shadow:0 18px 42px rgba(0,0,0,.5)}
   .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
-  .badge{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.9);border:1px solid #38bdf8;color:#7dd3fc}
-  .ext-btn{font-size:12px;padding:5px 10px;border-radius:999px;background:#334155;color:#e2e8f0;border:1px solid #475569;cursor:pointer}
-  .stage{position:relative;width:100%;height:300px;border-radius:14px;background:radial-gradient(circle at 50% 35%,#1d4ed8,#0f172a 75%);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
+  .badge{font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(14,165,233,.12);border:1px solid rgba(56,189,248,.45);color:#bae6fd;letter-spacing:.1px}
+  .ext-btn{font-family:inherit;font-size:12px;font-weight:500;padding:5px 11px;border-radius:999px;background:rgba(51,65,85,.7);color:#e2e8f0;border:1px solid rgba(148,163,184,.25);cursor:pointer;transition:background .15s}
+  .ext-btn:hover{background:#334155}
+  .stage{position:relative;width:100%;height:280px;border-radius:16px;background:radial-gradient(circle at 50% 35%,#1d4ed8,#0b1220 75%);border:1px solid rgba(56,189,248,.2);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
   video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;background:#0f172a;transform:translateZ(0)}
-  .start-overlay{position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(15,23,42,.55)}
-  .start-btn{padding:12px 20px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(14,165,233,.4)}
+  .start-overlay{position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(9,15,29,.58)}
+  .start-btn{font-family:inherit;padding:12px 22px;border:none;border-radius:14px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(14,165,233,.38)}
   .mouth{transition:transform .09s ease;transform-origin:center}
   .speaking .mouth{animation:talk .22s infinite alternate}
   @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.35)}}
-  .log{max-height:165px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;font-size:14px;line-height:1.5;margin-bottom:12px;white-space:pre-wrap}
+  .log{min-height:175px;max-height:290px;overflow-y:auto;background:rgba(9,15,29,.78);border:1px solid rgba(148,163,184,.14);border-radius:16px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+  .log::-webkit-scrollbar{width:5px}
+  .log::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:999px}
+  .msg{display:flex;flex-direction:column;gap:4px;max-width:95%;animation:fadeIn .2s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+  .msg.user{align-self:flex-start}
+  .msg.bot{align-self:stretch;max-width:100%}
+  .msg.status{align-self:center;max-width:100%}
+  .msg-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#94a3b8;padding:0 4px}
+  .msg-role{font-weight:600;color:#7dd3fc;display:inline-flex;align-items:center;gap:5px}
+  .msg.user .msg-role{color:#a5b4fc}
+  .copy-btn{font-family:inherit;background:transparent;border:1px solid rgba(148,163,184,.2);color:#94a3b8;font-size:11px;padding:2px 7px;border-radius:6px;cursor:pointer;font-weight:500}
+  .copy-btn:hover{color:#f8fafc;border-color:#38bdf8}
+  .bubble{padding:11px 14px;border-radius:14px;font-size:14.5px;line-height:1.65;color:#f1f5f9;word-break:break-word;unicode-bidi:plaintext}
+  .msg.user .bubble{background:linear-gradient(135deg,rgba(37,99,235,.32),rgba(79,70,229,.28));border:1px solid rgba(99,102,241,.35);border-top-right-radius:4px;color:#eef2ff}
+  .msg.bot .bubble{background:rgba(30,41,59,.78);border:1px solid rgba(56,189,248,.18);border-top-left-radius:4px}
+  .msg.status .bubble{padding:7px 13px;border-radius:999px;font-size:13px;line-height:1.4;background:rgba(30,41,59,.85);border:1px solid rgba(148,163,184,.22);color:#cbd5e1;display:inline-flex;align-items:center;gap:8px}
+  .msg.status.err .bubble{background:rgba(127,29,29,.42);border-color:rgba(248,113,113,.45);color:#fecaca;border-radius:12px}
+  .msg.status.ok .bubble{background:rgba(20,83,45,.42);border-color:rgba(74,222,128,.4);color:#bbf7d0;border-radius:12px}
+  .dot-pulse{width:8px;height:8px;border-radius:50%;background:#38bdf8;animation:pulse 1s infinite;flex-shrink:0}
+  .msg.status.rec .dot-pulse{background:#ef4444}
+  .rt-h{font-size:15px;font-weight:700;color:#7dd3fc;margin:8px 0 4px}
+  .rt-h:first-child{margin-top:0}
+  .rt-p{margin:0 0 7px}
+  .rt-p:last-child{margin-bottom:0}
+  .rt-ul{margin:4px 0 8px;padding:0 18px 0 0;display:flex;flex-direction:column;gap:4px}
+  .rt-ul li{line-height:1.6}
+  .rt-ul li::marker{color:#38bdf8}
+  .rt-code{display:inline-block;direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:rgba(15,23,42,.92);border:1px solid rgba(56,189,248,.22);color:#7dd3fc;padding:1px 6px;border-radius:6px;margin:0 2px}
+  .rt-link{display:inline-flex;align-items:center;gap:4px;color:#38bdf8;text-decoration:none;background:rgba(14,165,233,.12);border:1px solid rgba(56,189,248,.3);padding:1px 8px;border-radius:8px;font-weight:500;font-size:13.5px;transition:background .15s}
+  .rt-link:hover{background:rgba(14,165,233,.24);text-decoration:underline}
+  .rt-hr{border:none;border-top:1px solid rgba(148,163,184,.2);margin:8px 0}
   .hitl-wrap{display:none;flex-direction:column;gap:8px;margin-bottom:12px}
   .hitl-wrap.has-items{display:flex}
-  .hitl-card{background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+  .hitl-card{background:#0f172a;border:1px solid #f59e0b;border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.5}
   .hitl-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;font-weight:700;color:#fbbf24}
   .hitl-type{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.16);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
   .hitl-summary{color:#f8fafc;margin-bottom:6px}
@@ -32,11 +66,13 @@
   .hitl-done{border-color:#22c55e;color:#86efac}
   .hitl-rejected{border-color:#ef4444;color:#fca5a5}
   .row{display:flex;gap:8px}
-  input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:14px}
-  button{padding:10px 14px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
-  button.mic{background:#0ea5e9}
+  input{flex:1;font-family:inherit;padding:11px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.25);background:rgba(9,15,29,.85);color:#fff;font-size:14.5px;outline:none;transition:border-color .15s}
+  input:focus{border-color:#38bdf8}
+  input::placeholder{color:#64748b}
+  button{font-family:inherit;padding:10px 15px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-weight:600;cursor:pointer}
+  button.mic{background:linear-gradient(135deg,#0284c7,#0ea5e9)}
   button.mic.recording{background:#ef4444;animation:pulse 1s infinite}
-  @keyframes pulse{0%{opacity:1}50%{opacity:.6}100%{opacity:1}}
+  @keyframes pulse{0%{opacity:1}50%{opacity:.55}100%{opacity:1}}
   button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
@@ -59,7 +95,12 @@
       <button class="start-btn" id="startSimliBtn">🎭 הפעל אוואטר חי (Simli)</button>
     </div>
   </div>
-  <div class="log" id="chatLog">👋 שלום! לחץ על "הפעל אוואטר חי (Simli)" כדי להפעיל את הדמות האמיתית, ואז דבר במיקרופון או כתוב משימה למטה.</div>
+  <div class="log" id="chatLog" aria-live="polite">
+    <div class="msg bot">
+      <div class="msg-meta"><span class="msg-role">🤖 DevWorkspace Ops</span></div>
+      <div class="bubble"><p class="rt-p">👋 <b>שלום עידן!</b> לחץ על <b>הפעל אוואטר חי (Simli)</b> כדי להפעיל את הדמות, ואז דבר במיקרופון או כתוב משימה למטה.</p></div>
+    </div>
+  </div>
   <div class="hitl-wrap" id="hitlContainer" aria-live="polite"></div>
   <div class="row">
     <input id="promptInput" placeholder="בקש משימה (למשל: מה יש לי היום ביומן?)..." />
@@ -207,7 +248,7 @@ async function connectSimli() {
     console.warn("Simli WebRTC failed:", err);
     overlay.style.display = "flex";
     badge.textContent = "⚠️ WebView חסם וידאו — פתח בדפדפן";
-    logEl.textContent = "⚠️ ה-WebView של טלגרם לא הצליח להציג את זרם ה-WebRTC (" + (err.message || err) + ").\nלחץ למעלה על '🌐 פתח בדפדפן' להפעלה מלאה ב-Chrome/Safari.";
+    showStatusMessage("⚠️ ה-WebView של טלגרם לא הצליח להציג את זרם ה-WebRTC (" + (err.message || err) + "). לחץ למעלה על '🌐 פתח בדפדפן' להפעלה מלאה ב-Chrome/Safari.", "err");
     startBtn.disabled = false;
     startBtn.textContent = "🔄 נסה שוב Simli";
   }
@@ -234,29 +275,98 @@ async function mp3ToPcm16(arrayBuffer) {
   return new Uint8Array(pcm.buffer);
 }
 
+let speechGen = 0;
+let fallbackAudio = null;
+
+function stopAllSpeech() {
+  speechGen += 1;
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+  if (fallbackAudio) {
+    try { fallbackAudio.pause(); fallbackAudio.currentTime = 0; } catch (_) {}
+    fallbackAudio = null;
+  }
+  if (simliConnected && simliClient && typeof simliClient.ClearBuffer === "function") {
+    try { simliClient.ClearBuffer(); } catch (_) {}
+  }
+  stage.classList.remove("speaking");
+}
+
+function cleanTextForSpeech(text) {
+  return String(text || "")
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[*_`#•─—]/g, " ")
+    .replace(/^\s*\d+[.)]\s*/gm, "")
+    .replace(/\n+/g, ". ")
+    .replace(/\.\s*\./g, ".")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 900);
+}
+
 async function speakThroughAvatar(text, { queueSpeech = false } = {}) {
-  const clean = (text || "").replace(/[*_`#]/g, "").trim().slice(0, 600);
+  const clean = cleanTextForSpeech(text);
   if (!clean) return;
-  if (simliConnected && simliClient) {
-    try {
-      const resp = await fetch("/api/v1/avatar/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean })
-      });
-      if (resp.ok) {
-        const buf = await resp.arrayBuffer();
+  if (!queueSpeech) stopAllSpeech();
+  const myGen = speechGen;
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+
+  try {
+    const resp = await fetch("/api/v1/avatar/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean })
+    });
+    if (myGen !== speechGen) return;
+    if (resp.ok) {
+      const buf = await resp.arrayBuffer();
+      if (myGen !== speechGen) return;
+      if (simliConnected && simliClient) {
         const pcmBytes = await mp3ToPcm16(buf);
-        const CHUNK = 6000;
+        if (myGen !== speechGen) return;
+        const CHUNK = 6400; // 200ms @ 16kHz 16-bit mono PCM
+        const PREFILL = 3;  // 600ms initial jitter-buffer prefill
+        let sentChunks = 0;
         for (let off = 0; off < pcmBytes.length; off += CHUNK) {
+          if (myGen !== speechGen || !simliConnected || !simliClient) return;
           simliClient.sendAudioData(pcmBytes.subarray(off, off + CHUNK));
+          sentChunks += 1;
+          if (sentChunks >= PREFILL && off + CHUNK < pcmBytes.length) {
+            await new Promise((r) => setTimeout(r, 140));
+          }
         }
         return;
       }
-    } catch (e) { console.warn("Simli TTS pipe failed:", e); }
+      // Demo mode (Simli not connected): play the same female HilaNeural MP3 directly
+      const blobUrl = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" }));
+      await new Promise((resolve) => {
+        const aud = new Audio(blobUrl);
+        fallbackAudio = aud;
+        aud.onplay = () => stage.classList.add("speaking");
+        const done = () => {
+          stage.classList.remove("speaking");
+          URL.revokeObjectURL(blobUrl);
+          if (fallbackAudio === aud) fallbackAudio = null;
+          resolve();
+        };
+        aud.onended = done;
+        aud.onerror = done;
+        aud.play().catch(done);
+      });
+      return;
+    }
+  } catch (e) {
+    console.warn("Avatar TTS pipe failed:", e);
   }
+
+  // Never play browser speechSynthesis (male voice) while Simli WebRTC is active
+  if (simliConnected || myGen !== speechGen) return;
   if ("speechSynthesis" in window) {
-    if (!queueSpeech) window.speechSynthesis.cancel();
+    window.speechSynthesis.cancel();
     await new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = "he-IL";
@@ -278,6 +388,128 @@ const pendingHitlActions = new Map();
 function escapeHtml(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+function nowTimeStr() {
+  return new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatInlineMarkdown(escaped) {
+  const tokens = [];
+  const stash = (html) => {
+    const idx = tokens.length;
+    tokens.push(html);
+    return `\u0000T${idx}\u0000`;
+  };
+  let out = escaped.replace(/`([^`]+)`/g, (_, code) => stash(`<code class="rt-code">${code}</code>`));
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
+    stash(`<a class="rt-link" href="${url}" target="_blank" rel="noopener noreferrer">🔗 ${label}</a>`)
+  );
+  out = out.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+    const label = url.length > 42 ? url.slice(0, 39) + "…" : url;
+    return stash(`<a class="rt-link" href="${url}" target="_blank" rel="noopener noreferrer">🔗 ${label}</a>`);
+  });
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?]|$)/g, "$1<em>$2</em>");
+  return out.replace(/\u0000T(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
+}
+
+function renderRichText(raw) {
+  const lines = String(raw || "").replace(/\r\n/g, "\n").split("\n");
+  const blocks = [];
+  let listItems = [];
+  const flushList = () => {
+    if (!listItems.length) return;
+    blocks.push(`<ul class="rt-ul">${listItems.map((li) => `<li>${li}</li>`).join("")}</ul>`);
+    listItems = [];
+  };
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) { flushList(); continue; }
+    if (/^([─—-]{3,})$/.test(line)) { flushList(); blocks.push('<hr class="rt-hr" />'); continue; }
+    const heading = line.match(/^#{1,4}\s+(.+)$/);
+    if (heading) { flushList(); blocks.push(`<div class="rt-h">${formatInlineMarkdown(escapeHtml(heading[1]))}</div>`); continue; }
+    const bullet = line.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/);
+    if (bullet) { listItems.push(formatInlineMarkdown(escapeHtml(bullet[1]))); continue; }
+    flushList();
+    blocks.push(`<p class="rt-p">${formatInlineMarkdown(escapeHtml(line))}</p>`);
+  }
+  flushList();
+  return blocks.join("") || '<p class="rt-p"></p>';
+}
+
+let activeStatusEl = null;
+function clearStatusMessage() {
+  if (activeStatusEl && activeStatusEl.parentNode) activeStatusEl.remove();
+  activeStatusEl = null;
+}
+
+function scrollChatBottom() {
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function showStatusMessage(text, kind = "info") {
+  clearStatusMessage();
+  const wrap = document.createElement("div");
+  wrap.className = "msg status" + (kind === "err" ? " err" : kind === "ok" ? " ok" : kind === "rec" ? " rec" : "");
+  const showDot = kind === "loading" || kind === "rec";
+  wrap.innerHTML = `<div class="bubble">${showDot ? '<span class="dot-pulse"></span>' : ""}<span>${escapeHtml(text)}</span></div>`;
+  logEl.appendChild(wrap);
+  if (kind === "loading" || kind === "rec") activeStatusEl = wrap;
+  scrollChatBottom();
+  return wrap;
+}
+
+function appendUserMessage(text) {
+  clearStatusMessage();
+  const wrap = document.createElement("div");
+  wrap.className = "msg user";
+  wrap.innerHTML =
+    `<div class="msg-meta"><span class="msg-role">🧑 אתה</span><span>${nowTimeStr()}</span></div>` +
+    `<div class="bubble">${renderRichText(text)}</div>`;
+  logEl.appendChild(wrap);
+  scrollChatBottom();
+  return wrap;
+}
+
+function createBotMessage(initialText = "") {
+  clearStatusMessage();
+  const wrap = document.createElement("div");
+  wrap.className = "msg bot";
+  wrap.dataset.rawText = initialText;
+  wrap.innerHTML =
+    `<div class="msg-meta"><span class="msg-role">🤖 DevWorkspace Ops</span><span><button type="button" class="copy-btn">📋 העתק</button> ${nowTimeStr()}</span></div>` +
+    `<div class="bubble">${renderRichText(initialText)}</div>`;
+  const copyBtn = wrap.querySelector(".copy-btn");
+  copyBtn.onclick = () => {
+    const raw = wrap.dataset.rawText || "";
+    if (navigator.clipboard && raw) {
+      navigator.clipboard.writeText(raw).then(() => {
+        copyBtn.textContent = "✅ הועתק";
+        setTimeout(() => { copyBtn.textContent = "📋 העתק"; }, 1800);
+      }).catch(() => {});
+    }
+  };
+  logEl.appendChild(wrap);
+  scrollChatBottom();
+  return wrap;
+}
+
+function updateBotMessage(wrap, rawText) {
+  if (!wrap) return createBotMessage(rawText);
+  wrap.dataset.rawText = rawText;
+  const bubble = wrap.querySelector(".bubble");
+  if (bubble) bubble.innerHTML = renderRichText(rawText);
+  scrollChatBottom();
+  return wrap;
+}
+
+logEl.addEventListener("click", (e) => {
+  const link = e.target && e.target.closest ? e.target.closest("a.rt-link") : null;
+  if (link && tg && typeof tg.openLink === "function") {
+    e.preventDefault();
+    tg.openLink(link.href);
+  }
+});
 
 function buildHitlPreviewText(action) {
   const p = action && action.payload ? action.payload : {};
@@ -307,7 +539,7 @@ async function decideHitlAction(actionId, approve, cardEl) {
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       const msg = data.detail || `HTTP ${resp.status}`;
-      logEl.textContent = "⚠️ שגיאה בעדכון אישור HITL: " + msg;
+      showStatusMessage("⚠️ שגיאה בעדכון אישור HITL: " + msg, "err");
       btns.forEach((b) => { b.disabled = false; });
       return;
     }
@@ -322,14 +554,14 @@ async function decideHitlAction(actionId, approve, cardEl) {
       const spoken = data.action_type === "gmail_draft"
         ? "אישרת את הפעולה! הטיוטה נשמרה בהצלחה ב-Gmail."
         : "הפעולה אושרה ובוצעה בהצלחה!";
-      logEl.textContent = "✅ " + spoken + extra;
+      showStatusMessage("✅ " + spoken + extra, "ok");
       await speakThroughAvatar(spoken);
     } else {
       if (cardEl) {
         cardEl.classList.add("hitl-rejected");
         cardEl.innerHTML = `❌ הפעולה <b>${escapeHtml(actionId)}</b> נדחתה ולא בוצעה.`;
       }
-      logEl.textContent = "❌ הפעולה נדחתה.";
+      showStatusMessage("❌ הפעולה נדחתה.", "err");
       await speakThroughAvatar("הפעולה נדחתה ולא בוצעה.");
     }
     setTimeout(() => {
@@ -337,7 +569,7 @@ async function decideHitlAction(actionId, approve, cardEl) {
       if (!hitlContainer.children.length) hitlContainer.classList.remove("has-items");
     }, 4500);
   } catch (err) {
-    logEl.textContent = "⚠️ שגיאת תקשורת ב-HITL: " + err.message;
+    showStatusMessage("⚠️ שגיאת תקשורת ב-HITL: " + err.message, "err");
     btns.forEach((b) => { b.disabled = false; });
   }
 }
@@ -392,9 +624,11 @@ async function sendPrompt() {
     }
   }
   sendBtn.disabled = true;
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  stopAllSpeech();
   speechQueue = Promise.resolve();
-  logEl.textContent = "🧑 " + prompt + "\n\n⏳ מפעיל את צוות הסוכנים...";
+  appendUserMessage(prompt);
+  showStatusMessage("מפעיל את צוות הסוכנים...", "loading");
+  let activeBotMsg = null;
   try {
     const r = await fetch("/api/v1/ops/run/stream?sentence_stream=true", {
       method: "POST",
@@ -410,7 +644,7 @@ async function sendPrompt() {
       });
       const data = await fallback.json();
       const answer = data.supervisor_output || data.detail || "המשימה הושלמה.";
-      logEl.textContent = "🤖 " + answer;
+      activeBotMsg = updateBotMessage(activeBotMsg, answer);
       if (Array.isArray(data.pending_actions) && data.pending_actions.length) {
         renderHitlActions(data.pending_actions);
       }
@@ -438,12 +672,11 @@ async function sendPrompt() {
           const parsed = JSON.parse(dataLine.slice(5).trim());
           if (parsed.event === "sentence" && parsed.data && parsed.data.sentence) {
             streamedSentences.push(parsed.data.sentence);
-            logEl.textContent = "🤖 " + streamedSentences.join(" ");
-            enqueueSentence(parsed.data.sentence);
+            activeBotMsg = updateBotMessage(activeBotMsg, streamedSentences.join("\n"));
           } else if (parsed.event === "final_answer" && parsed.data) {
             if (parsed.data.supervisor_output) {
               finalAnswer = parsed.data.supervisor_output;
-              logEl.textContent = "🤖 " + finalAnswer;
+              activeBotMsg = updateBotMessage(activeBotMsg, finalAnswer);
             }
             if (Array.isArray(parsed.data.pending_actions) && parsed.data.pending_actions.length) {
               renderHitlActions(parsed.data.pending_actions);
@@ -452,14 +685,15 @@ async function sendPrompt() {
         } catch (_) {}
       }
     }
-    if (!streamedSentences.length && finalAnswer) {
-      enqueueSentence(finalAnswer);
+    const textToSpeak = finalAnswer || streamedSentences.join(". ");
+    if (textToSpeak) {
+      await speakThroughAvatar(textToSpeak);
     }
-    await speechQueue;
     await refreshPendingHitl();
   } catch (e) {
-    logEl.textContent = "⚠️ שגיאה: " + e.message;
+    showStatusMessage("⚠️ שגיאה: " + e.message, "err");
   } finally {
+    clearStatusMessage();
     sendBtn.disabled = false;
   }
 }
@@ -498,7 +732,7 @@ async function toggleMicRecording() {
         try {
           const blob = new Blob(audioChunks, { type: mime });
           const b64 = await blobToBase64(blob);
-          logEl.textContent = "🎙️ מתמלל הקלטה בעברית...";
+          showStatusMessage("מתמלל הקלטה בעברית...", "loading");
           const resp = await fetch("/api/v1/avatar/stt", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -511,10 +745,10 @@ async function toggleMicRecording() {
             input.value = data.text;
             await sendPrompt();
           } else {
-            logEl.textContent = "⚠️ לא הצלחתי לתמלל את ההקלטה: " + (data.detail || `HTTP ${resp.status}`);
+            showStatusMessage("⚠️ לא הצלחתי לתמלל את ההקלטה: " + (data.detail || `HTTP ${resp.status}`), "err");
           }
         } catch (err) {
-          logEl.textContent = "⚠️ שגיאת תמלול: " + err.message;
+          showStatusMessage("⚠️ שגיאת תמלול: " + err.message, "err");
         } finally {
           micBtn.textContent = "🎙️";
         }
@@ -522,10 +756,10 @@ async function toggleMicRecording() {
       mediaRecorder.start();
       micBtn.classList.add("recording");
       micBtn.textContent = "⏹️";
-      logEl.textContent = "🔴 מקליט... לחץ שוב על ⏹️ כדי לשלוח.";
+      showStatusMessage("מקליט... לחץ שוב על ⏹️ כדי לשלוח.", "rec");
       return;
     } catch (err) {
-      logEl.textContent = "⚠️ אין הרשאת מיקרופון ב-WebView של טלגרם (" + (err.name || err.message) + ").\nלחץ למעלה על '🌐 פתח בדפדפן' כדי לדבר במיקרופון.";
+      showStatusMessage("⚠️ אין הרשאת מיקרופון ב-WebView של טלגרם (" + (err.name || err.message) + "). לחץ למעלה על '🌐 פתח בדפדפן' כדי לדבר במיקרופון.", "err");
       return;
     }
   }
@@ -536,7 +770,7 @@ async function toggleMicRecording() {
     rec.onresult = (e) => { input.value = e.results[0][0].transcript; sendPrompt(); };
     rec.start();
   } else {
-    logEl.textContent = "⚠️ המיקרופון לא נתמך ב-WebView זה. לחץ על '🌐 פתח בדפדפן' למעלה.";
+    showStatusMessage("⚠️ המיקרופון לא נתמך ב-WebView זה. לחץ על '🌐 פתח בדפדפן' למעלה.", "err");
   }
 }
 

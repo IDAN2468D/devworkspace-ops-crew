@@ -53,6 +53,19 @@ def is_rate_limit_text(text: str) -> bool:
     return "resource_exhausted" in lo or ('"code": 429' in lo and "quota" in lo) or "rate limit exceeded" in lo
 
 
+def classify_inline_error_text(text: str) -> str | None:
+    """Detect inline Gemini 429/5xx/UNAVAILABLE JSON error payloads returned as text by Agno."""
+    if is_rate_limit_text(text):
+        return "http_429"
+    lo = text.lower()
+    is_json_err = '"error"' in lo or text.lstrip().startswith("{")
+    if is_json_err and any(k in lo for k in ('"code": 503', '"status": "unavailable"', "experiencing high demand", "overloaded", "service unavailable")):
+        return "http_503"
+    if is_json_err and any(k in lo for k in ('"code": 500', '"code": 502', '"code": 504', '"status": "internal"')):
+        return "http_5xx"
+    return None
+
+
 def classify_retryable_exception(exc: BaseException) -> str | None:
     """Return a short reason string if exc is a 429/5xx/Timeout/404-unavailable error, else None."""
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException)):
@@ -164,8 +177,9 @@ class ModelRouter:
                     raw = await invoke(model_id)
                     self.optimizer.record_latency(model_id, (self._clock() - t0) * 1000.0)
                     text = str(raw.content) if hasattr(raw, "content") else str(raw)
-                    if is_rate_limit_text(text):
-                        last_reason, last_error = "http_429", RuntimeError(f"Rate limit response from {model_id}")
+                    inline_err = classify_inline_error_text(text)
+                    if inline_err is not None:
+                        last_reason, last_error = inline_err, RuntimeError(f"Inline {inline_err} response from {model_id}")
                     else:
                         self._record_success(model_id)
                         if apply_budget and tenant_id is not None:
