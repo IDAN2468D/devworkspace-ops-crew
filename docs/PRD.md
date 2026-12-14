@@ -249,3 +249,19 @@
 | **FR-11.2** | **Phase 11B — Social, Design & Product** | `Figma`, `Linear`, `Telegram`, `Threads/Meta`, `Discord`, `Reddit` (`SocialProductMCPBundle`) | `CreativeAndBrandStudioAgent` (`figma`, `threads`), `GitHubDevOpsAgent` (`linear`), `ExecutiveChiefOfStaffAgent` / `CRMAndFollowUpAgent` (`telegram`, `discord`, `reddit`) | P0 |
 | **FR-11.3** | **Phase 11C — Travel, Health & Content** | `Flights/Amadeus`, `Strava`, `Garmin`, `RSS/HN/ArXiv` (`TravelHealthMCPBundle`) | `VacationAndStayPlannerAgent` (`flights`), `ExecutiveChiefOfStaffAgent` (`strava`, `garmin`, `rss`) | P0 |
 | **FR-11.4** | **Phase 11 Integration & Governance** | איחוד ל-`MCPToolBundle`, הגדרות `OpsAgentSettings` + `.env.example`, בדיקות יחידה ואימות `AGENTS.md` מלא | כלל סוכני `ops-agent-service` (`<=200 LOC` לכל קובץ) | P0 |
+
+---
+
+# PRD — שלב 12: APEV Orchestrator (`Analyze → Plan → Execute → Verify`)
+
+- **תאריך עדכון:** `2026-12-14`
+
+## מטרת העדכון (Phase 12 — Verified Agentic Execution)
+
+הוספת צינור תזמור מובנה בדפוס **APEV (`Analyze → Plan → Execute → Verify`)** ב-`ops-agent-service` המאחד בין `AgentGuardrails`, `ContextManager`, `InMemoryDurableRunner`/`DBOS`, `ModelRouter`, `hitl-service` ושידור `SSE` חי — עם לולאת `Replan` מוגבלת כאשר שלב האימות נכשל.
+
+| מזהה | מודול / יכולת | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-12.1** | **APEV Orchestrator** | מימוש `services/ops_agent_service/apev_orchestrator.py` (`<=200 LOC`) המריץ 4 שלבים עמידים (`analyze` → `plan` → `execute` → `verify`) עם `Replan` עד `APEV_MAX_REPLANS`. | P0 |
+| **FR-12.2** | **APEV HTTP & SSE API** | חשיפת `POST /api/v1/ops/apev/run` ו-`POST /api/v1/ops/apev/stream` (`text/event-stream`) המשדרים אירועי ביניים (`apev_analyze`, `apev_plan`, `apev_execute`, `apev_verify`, `apev_replan`, `final_answer`). | P0 |
+| **FR-12.3** | **Config & Kubernetes Sync** | הוספת `APEV_ENABLED`, `APEV_MAX_REPLANS`, `APEV_VERIFY_MIN_CONFIDENCE` ל-`config.py`, `.env.example` ו-`infra/k8s/base/configmap.yaml`, ופריסה מעודכנת ב-Kubernetes. | P0 |

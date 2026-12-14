@@ -18,6 +18,7 @@ from services.ops_agent_service.learned_memory import learned_memory_store
 from services.ops_agent_service.mcp_connectors import build_mcp_bundle
 from services.ops_agent_service.memory import ConversationMemoryStore
 from services.ops_agent_service.model_router import ModelRouter
+from services.ops_agent_service.routers.ops_apev import router as apev_router
 from services.ops_agent_service.routers.ops_catalog import router as catalog_router
 from services.ops_agent_service.routers.ops_graph import FeedbackRequest
 from services.ops_agent_service.routers.ops_graph import router as graph_router
@@ -154,6 +155,7 @@ model_router = ModelRouter(
 )
 
 app.include_router(run_router)
+app.include_router(apev_router)
 app.include_router(graph_router)
 app.include_router(catalog_router)
 
@@ -171,4 +173,5 @@ def health() -> dict[str, Any]:
         "supervisor_model": supervisor_model_id,
         "worker_models": worker_models,
         "fast_single_agent_for_telegram": settings.ops_fast_single_agent_for_telegram,
+        "apev_enabled": settings.apev_enabled,
     }

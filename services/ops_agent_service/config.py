@@ -48,6 +48,11 @@ class OpsAgentSettings(BaseSettings):
     chroma_port: int = 8000
     dbos_enabled: bool = False
 
+    # Phase 12: APEV Orchestrator (Analyze -> Plan -> Execute -> Verify)
+    apev_enabled: bool = True
+    apev_max_replans: int = 2
+    apev_verify_min_confidence: float = 0.65
+
     # Phase 8: 8 Active Life-Ops & Lifestyle MCP Servers (empty/disabled by default)
     mcp_notion_url: str = ""
     mcp_notion_cmd: str = ""

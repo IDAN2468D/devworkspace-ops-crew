@@ -524,3 +524,16 @@ flowchart LR
 - **`agents_personal.py`:** חיווט `telegram`, `discord`, `reddit`, `strava`, `garmin` ו-`rss` לסוכנים האישיים (`ExecutiveChiefOfStaffAgent` / `KnowledgeAndStudyCoachAgent`).
 - **`agents_business.py`:** חיווט `telegram`, `discord`, `reddit` ל-`CRMAndFollowUpAgent` / `DeepResearchAndMarketAgent`.
 - **`agents_lifestyle.py`:** חיווט `flights` לצד `airbnb`, `gmaps` ו-`weather` ב-`VacationAndStayPlannerAgent`.
+
+---
+
+# SPEC — שלב 12: APEV Orchestrator (`Analyze → Plan → Execute → Verify`)
+
+## 1. מודולים חדשים ומעודכנים (`<=200 LOC`)
+- **`services/ops_agent_service/apev_orchestrator.py`:** מגדיר את `APEVPlanStep`, `APEVPhaseResult`, `APEVRunResult` ו-`APEVOrchestrator`:
+  - **`analyze`:** `AgentGuardrails.check_input`, זיהוי כוונות כתיבה/סיכון, והרכבת הקשר (`ContextManager` + `ConversationMemoryStore`).
+  - **`plan`:** פירוק הבקשה לרשימת `APEVPlanStep` (עם סימון `requires_hitl` לפעולות משנות-מצב), כולל שילוב משוב מ-`verify` בסבבי `replan`.
+  - **`execute`:** הרצה עמידה דרך `InMemoryDurableRunner.arun_step(workflow_id, step_name, ...)` על גבי `ModelRouter` + `hitl_execution_scope`.
+  - **`verify`:** `AgentGuardrails.check_output` + בדיקת תקינות וציון ביטחון (`confidence >= min_confidence`); בכשל ובמגבלת `max_replans` — חזרה אוטומטית לשלב `plan`.
+- **`services/ops_agent_service/routers/ops_apev.py`:** חושף `POST /api/v1/ops/apev/run` ו-`POST /api/v1/ops/apev/stream` (`SSE`), מחובר ב-`services/ops_agent_service/main.py` וזמין דרך `api-gateway` תחת `/api/v1/ops/apev/*`.
+- **`services/ops_agent_service/config.py` ו-`infra/k8s/base/configmap.yaml`:** משתני `APEV_ENABLED=true`, `APEV_MAX_REPLANS=2`, `APEV_VERIFY_MIN_CONFIDENCE=0.65`.
