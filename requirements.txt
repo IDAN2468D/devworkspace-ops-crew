@@ -4,6 +4,7 @@ agno>=1.1.0
 google-genai>=1.0.0
 mcp>=1.2.0
 chromadb>=0.5.20
+tokenizers<1.0
 sqlalchemy>=2.0.36
 psycopg[binary]>=3.2.3
 pydantic>=2.10.0
