@@ -265,3 +265,28 @@
 | **FR-12.1** | **APEV Orchestrator** | מימוש `services/ops_agent_service/apev_orchestrator.py` (`<=200 LOC`) המריץ 4 שלבים עמידים (`analyze` → `plan` → `execute` → `verify`) עם `Replan` עד `APEV_MAX_REPLANS`. | P0 |
 | **FR-12.2** | **APEV HTTP & SSE API** | חשיפת `POST /api/v1/ops/apev/run` ו-`POST /api/v1/ops/apev/stream` (`text/event-stream`) המשדרים אירועי ביניים (`apev_analyze`, `apev_plan`, `apev_execute`, `apev_verify`, `apev_replan`, `final_answer`). | P0 |
 | **FR-12.3** | **Config & Kubernetes Sync** | הוספת `APEV_ENABLED`, `APEV_MAX_REPLANS`, `APEV_VERIFY_MIN_CONFIDENCE` ל-`config.py`, `.env.example` ו-`infra/k8s/base/configmap.yaml`, ופריסה מעודכנת ב-Kubernetes. | P0 |
+
+---
+
+# PRD — Phase 13 — Existing Agents Architecture Upgrades (`devworkspace-ops-crew`)
+
+- **תאריך עדכון:** `2026-12-17`
+
+## מטרת העדכון (Phase 13)
+
+שדרוג ארכיטקטוני ממוקד לסוכנים הקיימים ב-`ops-agent-service` להקטנת עומס כלים והקשר, צמצום Latency/RPM, העמקת תזמור ה-APEV, חיבור `IncidentSREAgent` ל-Kafka/KG בזמן אמת והרחבת מנוע ה-`AdversarialConsensusEngine` לתחומי `security` ו-`release` — תוך עמידה קשיחה בתקרת **<=200 שורות קוד לקובץ** (`scripts/check_line_limits.py`), **0 שינויים ב-`app/`** ותאימות לאחור מלאה.
+
+## דרישות פונקציונליות (Phase 13 — FR-13.1 עד FR-13.5)
+
+| מזהה | שדרוג / מודול | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-13.1** | **Dynamic Tool Filter (`FastOpsAgent`)** | סינון דינמי דו-לשוני (עברית/אנגלית) ב-`tool_router.py` המצמצם >30 כלים מוזרקים ל-`<=8` כלים רלוונטיים (`fast_ops_max_tools=8`), עם Fallback בטוח ל-`workspace`+`github_devops` בציון `0` ושמירת תאימות מלאה כש-`prompt=None`. | P0 |
+| **FR-13.2** | **Two-Stage Domain Router (`OpsSupervisor`)** | סיווג דומיינים דו-לשוני ב-`domain_router.py` (`core`, `sre_security`, `governance`, `personal`, `business_sales`, `lifestyle`, `finance`) הבונה ~6–8 סוכנים פעילים במקום 27, עם תאימות מלאה לדגלי שלבים מפורשים ול-`prompt=None`. | P0 |
+| **FR-13.3** | **Dynamic DAG Planner & Consensus Verifier (`APEVOrchestrator`)** | פירוק דינמי ל-DAG מבוסס `ServiceCatalog` + `domain_router` ב-`apev_planners.py` עם `depends_on`, `agent_name`, `requires_hitl`, תמיכת משוב ב-`replan`, ואימות פלט מול `AdversarialConsensusEngine`. | P0 |
+| **FR-13.4** | **Real-Time Kafka SRE Swarm + KG Blast Radius (`IncidentSREAgent`)** | שליפת DLQ חיה ב-`sre_dlq_client.py` (Timeout של `3s` + `in_memory_fallback`), העשרת `IncidentDiagnosis` ב-`bfs_blast_radius` מה-Knowledge Graph, וניתוב `ops.dlq` והתראות SRE ב-`event_swarm_router.py` עם Debounce של `60s`. | P0 |
+| **FR-13.5** | **Adversarial Consensus (`security`/`release`) + Lightweight LLM Critic** | הרחבת `ConsensusVerdict` ו-`AdversarialConsensusEngine` לתחומי `security` ו-`release` עם כללים דטרמיניסטיים ב-`consensus_critics.py`, Hook אופציונלי `ENABLE_LLM_CRITIC` (`gemini-3.5-flash-lite`) ל-`HIGH`/`CRITICAL` עם Fallback דטרמיניסטי שקט, וחיווט ל-`AppSecTriageAgent` ו-`ReleaseCaptainAgent`. | P0 |
+
+## דרישות לא-פונקציונליות ובדיקות (Phase 13 NFRs)
+
+- **ממשל קוד (`AGENTS.md`):** כל קובץ Python חדש או מעודכן נשאר **<=200 שורות** (`scripts/check_line_limits.py`), עם **0 עריכות ב-`app/`**.
+- **בדיקות אופליין (`tests/`):** 5 קובצי בדיקות חדשים ללא תלות ברשת חיצונית (`test_tool_router.py`, `test_domain_router.py`, `test_apev_dag_consensus.py`, `test_sre_swarm_blast_radius.py`, `test_consensus_security_release.py`).

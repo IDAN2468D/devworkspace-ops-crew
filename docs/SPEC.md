@@ -537,3 +537,39 @@ flowchart LR
   - **`verify`:** `AgentGuardrails.check_output` + בדיקת תקינות וציון ביטחון (`confidence >= min_confidence`); בכשל ובמגבלת `max_replans` — חזרה אוטומטית לשלב `plan`.
 - **`services/ops_agent_service/routers/ops_apev.py`:** חושף `POST /api/v1/ops/apev/run` ו-`POST /api/v1/ops/apev/stream` (`SSE`), מחובר ב-`services/ops_agent_service/main.py` וזמין דרך `api-gateway` תחת `/api/v1/ops/apev/*`.
 - **`services/ops_agent_service/config.py` ו-`infra/k8s/base/configmap.yaml`:** משתני `APEV_ENABLED=true`, `APEV_MAX_REPLANS=2`, `APEV_VERIFY_MIN_CONFIDENCE=0.65`.
+
+---
+
+# SPEC — Phase 13 — Existing Agents Architecture Upgrades (`devworkspace-ops-crew`)
+
+כלל המודולים החדשים והמעודכנים כפופים לתקרת **<=200 שורות קוד** (`scripts/check_line_limits.py`), עם `in_memory_fallback` מלא, אפס תלות ברשת חיצונית בבדיקות ו-**0 שינויים בתיקיית `app/` המורשת**.
+
+## 1. Upgrade 1 — Dynamic Tool Filter for `FastOpsAgent`
+- **`services/ops_agent_service/tool_router.py` [NEW]:** מגדיר קטגוריות כלים (`workspace`, `github_devops`, `sre_observability`, `finance_markets`, `personal_lifeops`, `creative_social`, `travel_health`) עם ניקוד דו-לשוני (עברית/אנגלית) ופונקציית `select_relevant_tools(prompt, mcp_bundle, base_tools, *, max_tools=8)` הכוללת תמיד כלי ליבה (`search_hybrid_specs`), עד `max_tools=8` כלים מהקטגוריות המובילות, Fallback ל-`workspace`+`github_devops` כש-`score == 0`, וקריאת `_sanitize_gemini_schema` לכל כלי MCP נבחר.
+- **`services/ops_agent_service/{config.py,agents.py,routers/ops_run.py}` [UPDATE]:** הוספת `fast_ops_dynamic_tool_filter: bool = True` ו-`fast_ops_max_tools: int = 8` ב-`config.py`; הרחבת `build_fast_ops_agent(..., prompt=None, max_tools=None)` עם תאימות מלאה לאחור כש-`prompt=None`; העברת `prompt` מתוך `routers/ops_run.py`.
+
+## 2. Upgrade 2 — Two-Stage Domain Router for `OpsSupervisor`
+- **`services/ops_agent_service/domain_router.py` [NEW]:** מגדיר `AgentDomain = Literal["core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance"]`, מממש `classify_domains(prompt, *, max_domains=2)` (דו-לשוני HE/EN, תמיכה בבקשות חוצות-תחומים כמו "בריף בוקר" / "morning brief", Fallback ל-`core`) ו-`build_domain_members(domains, mcp_bundle, make_model)` לבניית ~6–8 סוכנים פעילים ומאוחדים במקום 27.
+- **`services/ops_agent_service/{agents.py,agents_core.py}` [UPDATE]:** הוספת `prompt: str | None = None` ל-`build_ops_supervisor`; ניתוב דו-שלבי מופעל רק כש-`prompt` סופק ודגלי השלבים (`include_phase7_agents`, `include_phase8_agents`, `include_phase9_agents`) כולם `None`, לשמירת תאימות 100% לאחור.
+
+## 3. Upgrade 3 — Dynamic DAG Planner & Consensus Verifier for `APEVOrchestrator`
+- **`services/ops_agent_service/apev_planners.py` [NEW]:**
+  - `build_catalog_dag_planner(catalog=None)`: מפרק בקשות ל-DAG של שלבי `APEVPlanStep` (עם השדות האופציונליים `agent_name`, `depends_on`, `requires_hitl`) על בסיס `ServiceCatalog` + `domain_router.classify_domains`, ומוסיף שלב אימות/תיקון ממוקד כשמתקבל `feedback` מסבב `replan`.
+  - `build_consensus_verifier(engine=None)`: מאמת פלטים בתחומי `sre`, `finance`, `security` ו-`release` מול `AdversarialConsensusEngine` ומחזיר `APEVVerification` עם סיבות כשל להזנת `replan`.
+- **`services/ops_agent_service/{apev_orchestrator.py,routers/ops_apev.py}` [UPDATE]:** הרחבת `APEVPlanStep` בשדות אופציונליים (`agent_name`, `depends_on`) וחיווט ה-Planner וה-Verifier כברירות מחדל אופציונליות ללא שבירת `tests/test_apev_orchestrator.py`.
+
+## 4. Upgrade 4 — Real-Time Kafka SRE Swarm + KG Blast Radius for `IncidentSREAgent`
+- **`services/ops_agent_service/sre_dlq_client.py` [NEW]:** שליפת אירועי DLQ חיים מ-`audit_service`/`mcp_server_service` עם Timeout קשיח של `3s` ו-`in_memory_fallback` מלא, ופונקציית `enrich_incident_blast_radius(service_name, tenant_id, kg_store)` המריצה `bfs_blast_radius`/`traverse_blast_radius` מ-`kg_store.py`.
+- **`services/ops_agent_service/{agents_sre.py,event_swarm_router.py}` (+ `shared/events_ext.py` במידת הצורך) [UPDATE]:** חיבור `fetch_dlq_summary` והעשרת `IncidentDiagnosis` (ב-`evidence_refs` ובסיכום הפעולה) בנתוני Blast Radius; הוספת ניתוב `ops.dlq` והתראות SRE ב-`SWARM_TOPIC_ROUTES` להפעלת `IncidentSREAgent` עם Debounce של `60s` ושימור `UNTRUSTED_DATA_SYSTEM_RULE`.
+
+## 5. Upgrade 5 — Adversarial Consensus (`security` & `release`) + Lightweight LLM Critic
+- **`shared/schemas_phase10.py` [UPDATE]:** הרחבת `ConsensusVerdict.domain` ל-`Literal["sre", "finance", "security", "release"]`.
+- **`services/ops_agent_service/consensus_critics.py` [NEW]:** כללי ביקורת דטרמיניסטיים ל-`security` (`reachability_tier`, מזהה `CVE-YYYY-...`, ראיית קובץ/חבילה, חסימת false-green) ול-`release` (סטטוס CI, שיעור מעבר Evals, מדדי Canary, חסימה ב-CVE קריטי פתוח); ו-`build_lightweight_llm_critic(model_id="gemini-3.5-flash-lite")` המופעל רק ב-`HIGH`/`CRITICAL` כש-`ENABLE_LLM_CRITIC=true` עם Fallback דטרמיניסטי שקט.
+- **`services/ops_agent_service/{adversarial_consensus.py,agents_security.py,agents_governance.py}` [UPDATE]:** תמיכה ב-4 הדומיינים ב-`AdversarialConsensusEngine`, וחיווט ל-`AppSecTriageAgent` (לפני `request_security_cve_patch_pr`) ול-`ReleaseCaptainAgent` (`evaluate_readiness` / `verify_post_deploy_canary`) כולל העברת ציון ביטחון והסתייגויות ל-HITL.
+
+## 6. חבילת בדיקות שלב 13 (`tests/`)
+- `tests/test_tool_router.py` — סינון דו-לשוני HE/EN, אכיפת `max_tools`, Fallback ב-`score == 0`, ותאימות `prompt=None`.
+- `tests/test_domain_router.py` — סיווג דומיינים HE/EN, בקשות חוצות-תחומים ("בריף בוקר"), צמצום סוכנים פעילים ותאימות דגלי שלבים.
+- `tests/test_apev_dag_consensus.py` — פירוק DAG מבוסס `ServiceCatalog`, `replan` עם משוב, ואימות קונצנזוס בכל 4 הדומיינים.
+- `tests/test_sre_swarm_blast_radius.py` — ניתוב `ops.dlq`/התראות SRE, Debounce של `60s`, `UNTRUSTED_DATA_SYSTEM_RULE`, Fallback ב-`sre_dlq_client` והעשרת `bfs_blast_radius`.
+- `tests/test_consensus_security_release.py` — דומייני `security`/`release`, חסימת false-green/CVE קריטי, חיווט ל-`AppSecTriageAgent` ו-`ReleaseCaptainAgent` ו-Fallback אופליין ל-LLM Critic.

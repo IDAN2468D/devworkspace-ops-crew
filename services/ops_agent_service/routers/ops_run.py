@@ -6,6 +6,8 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from agno.agent import Agent
+from agno.team import Team
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
@@ -28,6 +30,28 @@ from shared.events import TOPIC_OPS_RUN_COMPLETED
 from shared.schemas import OpsRunResponse, PendingAction
 
 router = APIRouter()
+
+
+def _use_fast_agent(ops_main: Any, source: str) -> bool:
+    return (
+        ops_main.settings.ops_fast_single_agent_for_telegram
+        and source in ("telegram", "telegram_scheduler", "telegram_avatar")
+        and ops_main.state.get("fast_agent") is not None
+    )
+
+
+def _resolve_runner(ops_main: Any, *, use_fast: bool, prompt: str) -> Any:
+    base = ops_main.state.get("fast_agent") if use_fast else ops_main.state.get("supervisor")
+    bundle = ops_main.state.get("mcp_bundle")
+    if bundle is not None:
+        try:
+            if use_fast and ops_main.settings.fast_ops_dynamic_tool_filter and isinstance(base, Agent):
+                return ops_main.build_fast_ops_agent(bundle, prompt=prompt)
+            if not use_fast and isinstance(base, Team):
+                return ops_main.build_ops_supervisor(bundle, prompt=prompt)
+        except TypeError:
+            pass
+    return base
 
 
 @router.post("/api/v1/ops/run", response_model=OpsRunResponse)
@@ -68,12 +92,8 @@ async def run_ops_crew(req: OpsRunWithSessionRequest, request: Request) -> OpsRu
     enriched_prompt, _ = ops_main.context_manager.assemble(
         system_note="\n".join(sys_parts), memory_block=context_block, user_prompt=safe_prompt
     )
-    use_fast = (
-        ops_main.settings.ops_fast_single_agent_for_telegram
-        and req.source in ("telegram", "telegram_scheduler", "telegram_avatar")
-        and ops_main.state.get("fast_agent") is not None
-    )
-    runner = ops_main.state["fast_agent"] if use_fast else ops_main.state["supervisor"]
+    use_fast = _use_fast_agent(ops_main, req.source)
+    runner = _resolve_runner(ops_main, use_fast=use_fast, prompt=safe_prompt)
     note = f"Auto-executed via {req.source}" if req.auto_approve else None
     model_used, is_rate_limited, exhausted_reason = ops_main.settings.gemini_model_id, False, ""
     with (
@@ -132,8 +152,7 @@ async def run_ops_crew(req: OpsRunWithSessionRequest, request: Request) -> OpsRu
 
     pending = await ops_main._fetch_pending_actions()
     await ops_main.event_bus.publish(
-        topic=TOPIC_OPS_RUN_COMPLETED,
-        event_type="ops.run.completed",
+        topic=TOPIC_OPS_RUN_COMPLETED, event_type="ops.run.completed",
         payload={
             "session_id": session_id, "source": req.source, "prompt": safe_prompt,
             "summary": output_text[:300], "pending_actions_count": len(pending),
@@ -150,12 +169,8 @@ async def run_ops_crew_stream(req: OpsRunWithSessionRequest, request: Request) -
 
     mcp_origin, mcp_tenant, mcp_auth = _extract_mcp_headers(request)
     session_id = req.session_id or "default"
-    use_fast = (
-        ops_main.settings.ops_fast_single_agent_for_telegram
-        and req.source in ("telegram", "telegram_scheduler", "telegram_avatar")
-        and ops_main.state.get("fast_agent") is not None
-    )
-    runner = ops_main.state["fast_agent"] if use_fast else ops_main.state["supervisor"]
+    use_fast = _use_fast_agent(ops_main, req.source)
+    runner = _resolve_runner(ops_main, use_fast=use_fast, prompt=req.prompt)
 
     async def _publish(payload: dict[str, Any]) -> None:
         await ops_main.event_bus.publish(
@@ -179,7 +194,6 @@ async def run_ops_crew_stream(req: OpsRunWithSessionRequest, request: Request) -
                 yield chunk
 
     return StreamingResponse(
-        _scoped_stream(),
-        media_type="text/event-stream",
+        _scoped_stream(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )

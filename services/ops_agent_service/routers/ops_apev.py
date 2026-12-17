@@ -17,6 +17,10 @@ from services.ops_agent_service.apev_orchestrator import (
     APEVPlanStep,
     APEVRunResult,
 )
+from services.ops_agent_service.apev_planners import (
+    build_catalog_dag_planner,
+    build_consensus_verifier,
+)
 from services.ops_agent_service.durable_runner import InMemoryDurableRunner
 from services.ops_agent_service.mcp_client import MCP_SERVER_ORIGIN, mcp_request_context
 from services.ops_agent_service.model_router import ModelRoutingExhaustedError
@@ -37,6 +41,18 @@ _durable_runner = InMemoryDurableRunner()
 class APEVRunRequest(OpsRunWithSessionRequest):
     workflow_id: str | None = Field(default=None, description="Optional durable workflow ID for idempotent replay")
     max_replans: int | None = Field(default=None, ge=0, le=5, description="Override max verify->replan retries")
+    use_dag_planner: bool = Field(default=True, description="Use ServiceCatalog + domain_router dynamic DAG planner")
+    use_consensus_verifier: bool = Field(default=False, description="Verify outputs with AdversarialConsensusEngine")
+
+
+def _build_orchestrator(ops_main: Any, req: APEVRunRequest) -> APEVOrchestrator:
+    return APEVOrchestrator(
+        guardrails=ops_main.guardrails, context_manager=ops_main.context_manager,
+        memory_store=ops_main.memory_store, durable_runner=_durable_runner,
+        max_replans=ops_main.settings.apev_max_replans, min_confidence=ops_main.settings.apev_verify_min_confidence,
+        default_planner=build_catalog_dag_planner() if req.use_dag_planner else None,
+        default_verifier=build_consensus_verifier() if req.use_consensus_verifier else None,
+    )
 
 
 def _build_system_note(auto_approve: bool, mcp_origin: str) -> str:
@@ -89,14 +105,7 @@ async def run_apev_workflow(req: APEVRunRequest, request: Request) -> APEVRunRes
     mcp_origin, mcp_tenant, mcp_auth = _extract_mcp_headers(request)
     session_id = req.session_id or "default"
     runner = _select_runner(ops_main, req.source)
-    orchestrator = APEVOrchestrator(
-        guardrails=ops_main.guardrails,
-        context_manager=ops_main.context_manager,
-        memory_store=ops_main.memory_store,
-        durable_runner=_durable_runner,
-        max_replans=ops_main.settings.apev_max_replans,
-        min_confidence=ops_main.settings.apev_verify_min_confidence,
-    )
+    orchestrator = _build_orchestrator(ops_main, req)
 
     with mcp_request_context(origin=mcp_origin, tenant_id=mcp_tenant, authorization=mcp_auth):
         result = await orchestrator.run(
@@ -160,12 +169,7 @@ async def stream_apev_workflow(req: APEVRunRequest, request: Request) -> Streami
         await queue.put(_frame(f"apev_{phase_res.phase}", phase_res.model_dump(mode="json")))
 
     async def _producer() -> None:
-        orchestrator = APEVOrchestrator(
-            guardrails=ops_main.guardrails, context_manager=ops_main.context_manager,
-            memory_store=ops_main.memory_store, durable_runner=_durable_runner,
-            max_replans=ops_main.settings.apev_max_replans,
-            min_confidence=ops_main.settings.apev_verify_min_confidence,
-        )
+        orchestrator = _build_orchestrator(ops_main, req)
         try:
             with mcp_request_context(origin=mcp_origin, tenant_id=mcp_tenant, authorization=mcp_auth):
                 res = await orchestrator.run(

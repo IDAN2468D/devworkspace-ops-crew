@@ -22,6 +22,10 @@ from services.ops_agent_service.mcp_connectors_devops import (
     sentry_search_issues_mock,
 )
 from services.ops_agent_service.output_budget import budget_tool_output
+from services.ops_agent_service.sre_dlq_client import (
+    enrich_incident_blast_radius,
+    fetch_dlq_summary_json,
+)
 from services.ops_agent_service.tools.github import request_github_issue
 from shared.schemas_phase7 import (
     AlertmanagerWebhookPayload,
@@ -59,9 +63,9 @@ def fetch_tempo_traces(service_name: str, limit: int = 5) -> str:
 
 
 @budget_tool_output()
-def fetch_dlq_summary(service_name: str) -> str:
-    """Inspect recent `ops.dlq` events related to a service (in-memory fallback offline)."""
-    return json.dumps({"mode": "in_memory_fallback", "topic": "ops.dlq", "service": service_name, "dlq_count": 2, "sample_error": f"TimeoutException in {service_name}"}, ensure_ascii=False)
+def fetch_dlq_summary(service_name: str, tenant_id: str = "default") -> str:
+    """Inspect recent `ops.dlq` events related to a service via `sre_dlq_client`."""
+    return fetch_dlq_summary_json(service_name, tenant_id=tenant_id)
 
 
 def request_sre_rollback(service_name: str, target_revision: str, reason: str) -> str:
@@ -89,22 +93,20 @@ def search_sre_learnings(query: str, tenant_id: str = "default", top_k: int = 3)
 class IncidentSREAgent:
     """Autonomous SRE investigator returning structured `IncidentDiagnosis` with Adversarial Consensus."""
 
-    def __init__(
-        self, memory_store: LearnedMemoryStore | None = None, consensus_engine: AdversarialConsensusEngine | None = None
-    ) -> None:
+    def __init__(self, memory_store: LearnedMemoryStore | None = None, consensus_engine: AdversarialConsensusEngine | None = None, kg_store: Any | None = None) -> None:
         self.memory = memory_store or learned_memory_store
         self.consensus = consensus_engine or AdversarialConsensusEngine()
+        self.kg_store = kg_store
         self.last_verdict: ConsensusVerdict | None = None
+        self.last_blast_radius: dict[str, Any] | None = None
+        self.last_evidence_refs: list[str] = []
 
-    def investigate(
-        self, alert: AlertmanagerWebhookPayload | dict[str, Any], *, tenant_id: str = "default", queue_hitl: bool = True
-    ) -> IncidentDiagnosis:
-        """Correlate alert, metrics, traces, DLQ, commits, and learned memory into a diagnosis."""
+    def investigate(self, alert: AlertmanagerWebhookPayload | dict[str, Any], *, tenant_id: str = "default", queue_hitl: bool = True) -> IncidentDiagnosis:
+        """Correlate alert, metrics, traces, DLQ, KG blast radius, commits, and memory into a diagnosis."""
         payload = alert.model_dump() if isinstance(alert, AlertmanagerWebhookPayload) else dict(alert)
         first_alert = (payload.get("alerts") or [{}])[0] if isinstance(payload.get("alerts"), list) else {}
         labels = {**(payload.get("common_labels") or {}), **(first_alert.get("labels") or {})}
         annotations = {**(payload.get("common_annotations") or {}), **(first_alert.get("annotations") or {})}
-
         service = str(labels.get("service") or payload.get("service_name") or "ops-agent-service")
         alert_name = str(labels.get("alertname") or payload.get("alert_name") or "HighErrorRate")
         raw_sev = str(labels.get("severity") or payload.get("severity") or "HIGH").upper()
@@ -112,47 +114,42 @@ class IncidentSREAgent:
 
         metrics_raw = fetch_prometheus_snapshot(service, query=f'rate(http_requests_total{{service="{service}"}}[5m])')
         traces_raw = fetch_tempo_traces(service, limit=5)
-        dlq_raw = fetch_dlq_summary(service)
+        dlq_raw = fetch_dlq_summary(service, tenant_id=tenant_id)
+        blast = enrich_incident_blast_radius(service, tenant_id=tenant_id, kg_store=self.kg_store)
+        self.last_blast_radius, impacted = blast, list(blast.get("impacted_services") or [])
         learnings = self.memory.search_learnings(f"{service} {alert_name}", domain="sre", tenant_id=tenant_id, top_k=3)
-
         trace_ids = self._extract_trace_ids(traces_raw)
         suspect_commits = list(payload.get("suspect_commits") or [f"commit-{service[:6]}-head"])
         recommended: RecommendedSREAction = "rollback" if severity in {"HIGH", "CRITICAL"} else "open_issue"
 
-        summary_parts = [
-            f"Alert '{alert_name}' on '{service}' ({annotations.get('summary') or 'degraded SLO'}).",
-            f"Metrics={metrics_raw[:120]}; DLQ={dlq_raw[:120]}.",
-        ]
+        summary_parts = [f"Alert '{alert_name}' on '{service}' ({annotations.get('summary') or 'degraded SLO'}).", f"Metrics={metrics_raw[:120]}; DLQ={dlq_raw[:120]}."]
+        if impacted:
+            summary_parts.append(f"Blast radius ({blast.get('hop_depth', 0)} hops): {', '.join(impacted[:5])}.")
         if learnings:
             summary_parts.append(f"Matched learned rule: {learnings[0].title}.")
-        evidence_refs = (
-            list(payload["evidence_refs"])
-            if "evidence_refs" in payload
-            else [f"metric:{service}:prometheus", *(f"trace:{t}" for t in trace_ids), f"log:dlq:{service}", *(f"commit:{c}" for c in suspect_commits)]
-        )
-        verdict = self.consensus.evaluate(
-            domain="sre",
-            hypothesis=" ".join(summary_parts),
-            evidence_refs=evidence_refs,
-            context={"contradicting_evidence": payload.get("contradicting_evidence") or []},
-        )
+        evidence_refs = list(payload["evidence_refs"]) if "evidence_refs" in payload else [
+            f"metric:{service}:prometheus", *(f"trace:{t}" for t in trace_ids),
+            f"log:dlq:{service}", *(f"commit:{c}" for c in suspect_commits), *(blast.get("evidence_refs") or []),
+        ]
+        self.last_evidence_refs = list(evidence_refs)
+        verdict = self.consensus.evaluate(domain="sre", hypothesis=" ".join(summary_parts), evidence_refs=evidence_refs, context={"contradicting_evidence": payload.get("contradicting_evidence") or []})
         self.last_verdict = verdict
         if not verdict.approved_for_alert:
             recommended = "observe"
             summary_parts.append(f"Consensus suppressed alert (confidence={verdict.confidence_score:.2f}).")
         elif queue_hitl:
+            blast_note = f" (blast_radius={','.join(impacted[:3])})" if impacted else ""
             if recommended == "rollback":
-                request_sre_rollback(service, target_revision="previous-stable", reason=alert_name)
+                request_sre_rollback(service, target_revision="previous-stable", reason=f"{alert_name}{blast_note}")
             elif recommended == "open_issue":
                 try:
-                    request_github_issue(repo="", title=f"[SRE] {alert_name} on {service}", body=metrics_raw[:500])
+                    request_github_issue(repo="", title=f"[SRE] {alert_name} on {service}", body=f"{metrics_raw[:400]}{blast_note}")
                 except Exception:
                     pass
         confidence = verdict.confidence_score if not verdict.approved_for_alert else (0.88 if learnings else max(0.76, verdict.confidence_score))
         return IncidentDiagnosis(
-            incident_id=str(payload.get("incident_id") or f"inc_{uuid4().hex[:10]}"),
-            service_name=service, severity=severity, root_cause_summary=" ".join(summary_parts),
-            correlated_trace_ids=trace_ids, suspect_commits=suspect_commits,
+            incident_id=str(payload.get("incident_id") or f"inc_{uuid4().hex[:10]}"), service_name=service, severity=severity,
+            root_cause_summary=" ".join(summary_parts), correlated_trace_ids=trace_ids, suspect_commits=suspect_commits,
             recommended_action=recommended, confidence=confidence,
         )
 

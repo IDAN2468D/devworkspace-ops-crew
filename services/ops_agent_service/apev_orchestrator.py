@@ -20,6 +20,7 @@ _WRITE_INTENT_RE = re.compile(
     r"\b(send|delete|create|update|deploy|merge|restart|publish|schedule|שלח|מחק|צור|עדכן|פרוס)\b",
     re.IGNORECASE,
 )
+_UPSTREAM_ERR_RE = re.compile(r"\b(RESOURCE_EXHAUSTED|503\s+UNAVAILABLE|429\s+TOO\s+MANY\s+REQUESTS)\b", re.IGNORECASE)
 
 
 class APEVPlanStep(BaseModel):
@@ -27,6 +28,8 @@ class APEVPlanStep(BaseModel):
     title: str
     tool_hint: str = ""
     requires_hitl: bool = False
+    agent_name: str = ""
+    depends_on: list[str] = Field(default_factory=list)
 
 
 class APEVPhaseResult(BaseModel):
@@ -41,6 +44,7 @@ class APEVVerification(BaseModel):
     passed: bool
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     feedback: str = ""
+    retriable: bool = True
 
 
 class APEVRunResult(BaseModel):
@@ -76,8 +80,10 @@ async def _default_verifier(_prompt: str, output_text: str, _plan: list[APEVPlan
     cleaned = (output_text or "").strip()
     if not cleaned:
         return APEVVerification(passed=False, confidence=0.0, feedback="Empty agent output")
-    if is_rate_limit_text(cleaned) or classify_inline_error_text(cleaned) is not None:
-        return APEVVerification(passed=False, confidence=0.1, feedback="Upstream model error or rate limit")
+    if is_rate_limit_text(cleaned) or classify_inline_error_text(cleaned) is not None or _UPSTREAM_ERR_RE.search(cleaned):
+        return APEVVerification(
+            passed=False, confidence=0.1, feedback="Upstream model error or rate limit", retriable=False
+        )
     if len(cleaned) < 8:
         return APEVVerification(passed=False, confidence=0.35, feedback="Output too short to satisfy request")
     return APEVVerification(passed=True, confidence=0.9, feedback="Verified output structure and safety")
@@ -99,6 +105,8 @@ class APEVOrchestrator:
         durable_runner: InMemoryDurableRunner | None = None,
         max_replans: int = 2,
         min_confidence: float = 0.65,
+        default_planner: PlannerFn | None = None,
+        default_verifier: VerifierFn | None = None,
     ) -> None:
         self._guardrails = guardrails
         self._context = context_manager
@@ -106,6 +114,8 @@ class APEVOrchestrator:
         self._durable = durable_runner or InMemoryDurableRunner()
         self._max_replans = max(0, max_replans)
         self._min_confidence = min_confidence
+        self._default_planner = default_planner
+        self._default_verifier = default_verifier
 
     async def run(
         self,
@@ -144,7 +154,8 @@ class APEVOrchestrator:
         )
         await _emit("analyze", "ok", "Input sanitized and context assembled", _ms(t0), {"has_write_intent": has_write, "masked_entities": in_chk.masked_entities})
 
-        plan_fn, verify_fn = planner or _default_planner, verifier or _default_verifier
+        plan_fn = planner or self._default_planner or _default_planner
+        verify_fn = verifier or self._default_verifier or _default_verifier
         plan: list[APEVPlanStep] = []
         final_output, model_used, feedback = "", "", ""
         executed_actions: list[dict[str, Any]] = []
@@ -156,7 +167,12 @@ class APEVOrchestrator:
             await _emit("plan", "ok", f"Planned {len(plan)} step(s) (attempt {attempt + 1})", _ms(tp), {"attempt": attempt + 1, "steps": [s.model_dump() for s in plan]})
 
             te = time.perf_counter()
-            brief = "\n".join(f"{s.step_id}: {s.title}" for s in plan)
+            brief = "\n".join(
+                f"{s.step_id}: {s.title}"
+                + (f" [agent={s.agent_name}]" if s.agent_name else "")
+                + (f" (after {','.join(s.depends_on)})" if s.depends_on else "")
+                for s in plan
+            )
             exec_prompt = f"{enriched}\n\n[APEV Plan — Attempt {attempt + 1}]\n{brief}" + (f"\n[Previous Verification Feedback]: {feedback}" if feedback else "")
             raw_out, model_used, executed_actions = await self._durable.arun_step(wf_id, f"execute_{attempt}", executor, exec_prompt, plan, attempt)
             await _emit("execute", "ok", f"Executed plan via {model_used or 'agent'}", _ms(te), {"attempt": attempt + 1, "model_used": model_used, "executed_actions": len(executed_actions)})
@@ -167,7 +183,7 @@ class APEVOrchestrator:
             ver = await verify_fn(safe_prompt, final_output, plan)
             confidence, verified = ver.confidence, ver.passed and ver.confidence >= self._min_confidence
             await _emit("verify", "ok" if verified else "failed", ver.feedback or ("Verified" if verified else "Verification failed"), _ms(tv), {"attempt": attempt + 1, "passed": verified, "confidence": confidence})
-            if verified:
+            if verified or not ver.retriable:
                 break
             if attempt < limit:
                 replans_used += 1
