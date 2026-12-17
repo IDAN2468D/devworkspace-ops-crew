@@ -12,6 +12,7 @@ from typing import Any
 from services.ops_agent_service.config import OpsAgentSettings
 from services.ops_agent_service.guardrails import wrap_untrusted_data
 from services.ops_agent_service.output_budget import budget_tool_output
+from services.ops_agent_service.todoist_client import build_todoist_v1_toolkit
 
 logger = logging.getLogger(__name__)
 
@@ -103,9 +104,10 @@ class LifeOpsMCPBundle:
         slack_cmd = settings.mcp_slack_cmd or (
             "npx -y @modelcontextprotocol/server-slack" if settings.slack_bot_token else ""
         )
-        todoist_cmd = settings.mcp_todoist_cmd or (
-            "npx -y @abhiz123/todoist-mcp-server" if settings.todoist_api_token else ""
-        )
+        if self.todoist is None and settings.todoist_api_token and not settings.mcp_todoist_cmd:
+            self.todoist = build_todoist_v1_toolkit()
+            logger.info("Todoist connected via direct Read-Only API v1 toolkit")
+        todoist_cmd = settings.mcp_todoist_cmd
         stdio_specs = (
             ("notion", notion_cmd if self.notion is None else "", NOTION_STDIO_READ_TOOLS),
             ("slack", slack_cmd if self.slack is None else "", SLACK_STDIO_READ_TOOLS),
