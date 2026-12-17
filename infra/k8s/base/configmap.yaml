@@ -87,3 +87,12 @@ data:
   APEV_ENABLED: "true"
   APEV_MAX_REPLANS: "2"
   APEV_VERIFY_MIN_CONFIDENCE: "0.65"
+  # Phase 13: Existing Agents Upgrades
+  FAST_OPS_DYNAMIC_TOOL_FILTER: "true"
+  FAST_OPS_MAX_TOOLS: "8"
+  ENABLE_LLM_CRITIC: "false"
+  # Phase 14: Specialist Agents (QA, DBA, Fitness, EvalQuality)
+  PHASE14_AGENTS_ENABLED: "true"
+  QA_E2E_TIMEOUT_SECONDS: "15"
+  DBA_EXPLAIN_LIMIT: "50"
+  EVAL_QUALITY_LOOKBACK_HOURS: "24"

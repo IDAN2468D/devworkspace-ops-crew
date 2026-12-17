@@ -325,3 +325,29 @@ cmd /c docker compose config -q
 
 ## שלב 13.5: אימות מקצה לקצה (Mandatory CI/Governance Gates)
 - [x] הרצת `python scripts/check_line_limits.py` (PASS — 22/22 קבצי Python `<=200 LOC`), `ruff check .` (0 errors), `pytest tests/ -v` (**423/423 passed** עם `tokenizers<1.0`), `python -m evals.runner --mode deterministic --strict` (**80/80**, `100%`) ו-`docker compose config -q` (PASS), ואימות `0` שינויים ב-`app/`.
+
+---
+
+# PLAN — Phase 14 — Specialist Agents Expansion & K8s Sync
+
+מדיניות Spec-First, תקרת `<=200 LOC` לכל קובץ Python (`agents_phase14.py <= 120 LOC`), **0 עריכות ישירות ב-`agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py` ו-`app/`**, ו-HITL לכל פעולת כתיבה.
+
+## שלב 14.0: Spec-First Docs
+- [x] עדכון `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md` בסעיף Phase 14 (4 סוכנים מומחים, חיווט/קונפיגורציה, סנכרון K8s וממשל קוד).
+
+## שלב 14.1: `QAPlaywrightAndE2EAgent` & `DatabaseAndMigrationGuardianAgent`
+- [x] יצירת `services/ops_agent_service/agents_qa.py` (`155 LOC`) ו-`tests/test_agents_qa.py` (`92 LOC`) — `run_e2e_smoke_audit`, `build_qa_e2e_agent`, חיבור Playwright/Sentry/Context7 MCP ו-HITL (`qa_e2e_bug_issue`/`qa_release_hold`).
+- [x] יצירת `services/ops_agent_service/agents_dba.py` (`180 LOC`) ו-`tests/test_agents_dba.py` (`99 LOC`) — `audit_migration_safety` (`dba_migration_review_issue` ב-`high`/`critical`), `analyze_query_plan_readonly` (`SELECT`-only + `LIMIT`), ו-`build_dba_guardian_agent`.
+
+## שלב 14.2: `FitnessAndWellnessCoachAgent` & `EvalAndPromptQualityAgent`
+- [x] יצירת `services/ops_agent_service/agents_fitness.py` (`173 LOC`) ו-`tests/test_agents_fitness.py` (`66 LOC`) — `build_daily_readiness_brief` (Strava + Garmin + Tomorrow.io + יומן -> `readiness_score 0..100` וסיכום עברי) ו-`build_fitness_wellness_agent`.
+- [x] יצירת `services/ops_agent_service/agents_eval_quality.py` (`182 LOC`) ו-`tests/test_agents_eval_quality.py` (`126 LOC`) — `analyze_hitl_feedback_loop` (`3s` timeout + fallback, `eval_prompt_improvement_proposal` HITL-gated בלבד) ו-`build_eval_quality_agent`.
+
+## שלב 14.3: Wiring, Config & Dependency Pin
+- [x] יצירת `services/ops_agent_service/agents_phase14.py` (`95 LOC <= 120`), עדכון `domain_router.py` (`186 LOC`, מילות מפתח HE/EN), עדכון `config.py` (`119 LOC`, `phase14_agents_enabled`, `qa_e2e_timeout_seconds`, `dba_explain_limit`, `eval_quality_lookback_hours`), שמירת `tokenizers<1.0` ב-`requirements.txt`, ועדכון `tests/test_domain_router.py` (`148 LOC`).
+
+## שלב 14.4: Kubernetes ConfigMap & Kustomize Sync
+- [x] עדכון `infra/k8s/base/configmap.yaml` בבלוקי Phase 13 ו-Phase 14, ביקורת `ops-agent-service.yaml`, ואימות `kubectl kustomize infra/k8s/overlays/local` ו-`overlays/prod` (exit 0).
+
+## שלב 14.5: אימות מלא (7 שערי אימות)
+- [x] הרצת כל 7 שערי האימות בהצלחה: `check_line_limits.py` PASS (12/12 קבצי Python `<=200 LOC`), `ruff check .` (0 errors), `pytest tests/ -v` (**451/451 passed**), `evals.runner --mode deterministic --strict` (**80/80**, `100%`), `docker compose config -q` PASS, ו-`kubectl kustomize` (`local` + `prod` PASS), עם `0` עריכות ב-`app/`, `agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py`.

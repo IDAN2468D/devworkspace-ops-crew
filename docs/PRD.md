@@ -290,3 +290,29 @@
 
 - **ממשל קוד (`AGENTS.md`):** כל קובץ Python חדש או מעודכן נשאר **<=200 שורות** (`scripts/check_line_limits.py`), עם **0 עריכות ב-`app/`**.
 - **בדיקות אופליין (`tests/`):** 5 קובצי בדיקות חדשים ללא תלות ברשת חיצונית (`test_tool_router.py`, `test_domain_router.py`, `test_apev_dag_consensus.py`, `test_sre_swarm_blast_radius.py`, `test_consensus_security_release.py`).
+
+---
+
+# PRD — Phase 14 — Specialist Agents Expansion & K8s Sync (`devworkspace-ops-crew`)
+
+- **תאריך עדכון:** `2026-12-17`
+
+## מטרת העדכון (Phase 14)
+
+הרחבת מערך הסוכנים של `ops-agent-service` ב-**4 סוכנים מומחים חדשים** (QA/E2E, DBA/Migrations, Fitness & Wellness, ו-Eval/Prompt Quality) המחווטים דרך `agents_phase14.py` (`<=120 LOC`) ו-`domain_router.py` (דו-לשוני HE/EN), לצד הצמדת `tokenizers<1.0` ב-`requirements.txt` וסנכרון מניפסטים של Kubernetes (`infra/k8s/base/configmap.yaml` + אימות `Kustomize` ב-`local` ו-`prod`) — תוך עמידה קשיחה בתקרת `<=200 LOC` ו-**0 עריכות ישירות ב-`agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py` וב-`app/`**.
+
+## דרישות פונקציונליות (Phase 14 — FR-14.1 עד FR-14.6)
+
+| מזהה | מודול / סוכן | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-14.1** | **`QAPlaywrightAndE2EAgent`** (`agents_qa.py`) | בדיקת `run_e2e_smoke_audit` המשלבת Playwright, Sentry ו-Context7 MCP; החזרת `status`, `findings` ו-`release_blocker`, והפקדת `qa_e2e_bug_issue` / `qa_release_hold` דרך `hitl-service` כש-`release_blocker=True`. | P0 |
+| **FR-14.2** | **`DatabaseAndMigrationGuardianAgent`** (`agents_dba.py`) | סריקה סטטית `audit_migration_safety` לזיהוי פעולות מסוכנות/נועלות ב-Alembic/SQL + הפקדת `dba_migration_review_issue` ב-`high`/`critical`; ו-`analyze_query_plan_readonly` המוגבל קשיח ל-`SELECT`/`EXPLAIN` בלבד עם `LIMIT` כפוי ו-Fallback. | P0 |
+| **FR-14.3** | **`FitnessAndWellnessCoachAgent`** (`agents_fitness.py`) | `build_daily_readiness_brief` המשלב Strava, Garmin, תחזית Tomorrow.io ועומס יומן לחישוב `readiness_score` (`0..100`), עומס אימון מומלץ, חלון זמן וסיכום בוקר קצר בעברית. | P1 |
+| **FR-14.4** | **`EvalAndPromptQualityAgent`** (`agents_eval_quality.py`) | `analyze_hitl_feedback_loop` השולף פעולות `rejected`/`edited` מ-`hitl-service` (Timeout `3s` + Fallback), מקבץ דפוסי כשל ומגיש הצעות `eval_prompt_improvement_proposal` דרך HITL בלבד (ללא עריכה אוטומטית של פרומפטים או קוד). | P0 |
+| **FR-14.5** | **Wiring, Config & Dependency Pin** | חיווט מרוכז ב-`agents_phase14.py` (`<=120 LOC`), הרחבת מילות מפתח HE/EN ב-`domain_router.py`, הגדרות `phase14_agents_enabled`, `qa_e2e_timeout_seconds`, `dba_explain_limit`, `eval_quality_lookback_hours` ב-`config.py`, והצמדת `tokenizers<1.0` ב-`requirements.txt`. | P0 |
+| **FR-14.6** | **Kubernetes ConfigMap & Kustomize Sync** | הוספת בלוקי משתני סביבה של Phase 13 ו-Phase 14 ב-`infra/k8s/base/configmap.yaml`, ביקורת `ops-agent-service.yaml`, ואימות `kubectl kustomize` עבור `overlays/local` ו-`overlays/prod`. | P0 |
+
+## דרישות לא-פונקציונליות וממשל (Phase 14 NFRs)
+
+- **תקרת מודולריות ובידוד קבצים:** כל קובץ Python חדש/מעודכן `<=200 LOC` (`agents_phase14.py <= 120 LOC`), **0 עריכות** ב-`agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py` ו-`app/`.
+- **בטיחות ואופליין:** כל כתיבה מנותבת דרך `HITL`, קריאות DB מוגבלות ל-Read-Only בלבד, ו-4 קובצי בדיקות חדשים (`test_agents_qa.py`, `test_agents_dba.py`, `test_agents_fitness.py`, `test_agents_eval_quality.py`) פועלים 100% אופליין.

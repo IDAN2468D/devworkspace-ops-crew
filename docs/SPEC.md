@@ -573,3 +573,36 @@ flowchart LR
 - `tests/test_apev_dag_consensus.py` — פירוק DAG מבוסס `ServiceCatalog`, `replan` עם משוב, ואימות קונצנזוס בכל 4 הדומיינים.
 - `tests/test_sre_swarm_blast_radius.py` — ניתוב `ops.dlq`/התראות SRE, Debounce של `60s`, `UNTRUSTED_DATA_SYSTEM_RULE`, Fallback ב-`sre_dlq_client` והעשרת `bfs_blast_radius`.
 - `tests/test_consensus_security_release.py` — דומייני `security`/`release`, חסימת false-green/CVE קריטי, חיווט ל-`AppSecTriageAgent` ו-`ReleaseCaptainAgent` ו-Fallback אופליין ל-LLM Critic.
+
+---
+
+# SPEC — Phase 14 — Specialist Agents Expansion & K8s Sync (`devworkspace-ops-crew`)
+
+כלל קובצי ה-Python החדשים והמעודכנים עומדים בתקרת **<=200 LOC** (`agents_phase14.py <= 120 LOC`), עם `in_memory_fallback` מלא, אכיפת `HITL` לכל פעולת כתיבה, ו-**0 עריכות ישירות ב-`agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py` וב-`app/`**.
+
+## 1. ארבעת הסוכנים המומחים החדשים (`services/ops_agent_service/`)
+- **`agents_qa.py` (`QAPlaywrightAndE2EAgent`, `<=200 LOC`):**
+  - `run_e2e_smoke_audit(target_url, service_name, *, sentry_query="")`: בדיקת smoke/E2E משולבת מול Playwright/Sentry/Context7 MCP (`mcp_bundle.devops`), החזרת `status` (`"pass"`/`"fail"`), `findings` ו-`release_blocker: bool`, והפקדת `qa_e2e_bug_issue` / `qa_release_hold` ל-`hitl-service` כש-`release_blocker=True` (עם Fallback מקומי).
+  - `build_qa_e2e_agent(model, mcp_bundle) -> Agent`.
+- **`agents_dba.py` (`DatabaseAndMigrationGuardianAgent`, `<=200 LOC`):**
+  - `audit_migration_safety(sql_or_py_text)`: סורק סטטי למיגרציות Alembic/SQL (`DROP TABLE`, `DROP COLUMN`, `ALTER COLUMN ... TYPE`, `CREATE INDEX` ללא `CONCURRENTLY`, `NOT NULL` ללא `DEFAULT`), מחזיר `risk_level`, `findings`, `recommendations`, ומפקיד `dba_migration_review_issue` ב-`hitl-service` ב-`high`/`critical`.
+  - `analyze_query_plan_readonly(sql, *, limit=50)`: אוכף Read-Only קשיח (`SELECT`/`EXPLAIN` בלבד; חוסם DML/DDL ו-multi-statement `;`), כופה `LIMIT <= limit` וכולל `in_memory_fallback`.
+  - `build_dba_guardian_agent(model, mcp_bundle) -> Agent` (מחבר כלי `mcp_bundle.postgres` לקריאה בלבד + הכלים המקומיים).
+- **`agents_fitness.py` (`FitnessAndWellnessCoachAgent`, `<=200 LOC`):**
+  - `build_daily_readiness_brief(*, city="Rishon LeZion", calendar_busy_hours=0.0)`: משלב Strava, Garmin, תחזית Tomorrow.io ועומס יומן להפקת `readiness_score` (`0..100`), `recommended_load`, `recommended_window` ו-`hebrew_summary` לתדריך הבוקר.
+  - `build_fitness_wellness_agent(model, mcp_bundle) -> Agent`.
+- **`agents_eval_quality.py` (`EvalAndPromptQualityAgent`, `<=200 LOC`):**
+  - `analyze_hitl_feedback_loop(actions=None, *, lookback_hours=24)`: שולף פעולות `rejected`/`edited` מ-`hitl-service` (Timeout `3s` + `in_memory_fallback`), מקבץ שגיאות חוזרות לפי `agent_name`/`action_type`, ומגיש `eval_prompt_improvement_proposal` דרך `HITL` בלבד (לעולם אינו עורך פרומפטים או קוד אוטומטית).
+  - `build_eval_quality_agent(model) -> Agent`.
+
+## 2. חיווט, קונפיגורציה ותלויות
+- **`services/ops_agent_service/agents_phase14.py` [NEW, `<=120 LOC`]:** מרכז את `build_phase14_agents(make_model, mcp_bundle)` בהתאם ל-`settings.phase14_agents_enabled` ומספק עזרי מילות מפתח ל-`domain_router.py`.
+- **`services/ops_agent_service/domain_router.py` [UPDATE, `<=200 LOC`]:** חיווט הסוכנים לדומיינים המתאימים (`governance`/`sre_security` ל-QA/DBA/EvalQuality, `lifestyle`/`personal` + תדריך בוקר ל-Fitness) עם מילות מפתח דו-לשוניות HE/EN.
+- **`services/ops_agent_service/config.py` [UPDATE] & `requirements.txt`:** הוספת `phase14_agents_enabled: bool = True`, `qa_e2e_timeout_seconds: int = 15`, `dba_explain_limit: int = 50`, `eval_quality_lookback_hours: int = 24`, והצמדת `tokenizers<1.0` ב-`requirements.txt`.
+
+## 3. סנכרון Kubernetes (`infra/k8s/`)
+- **`infra/k8s/base/configmap.yaml` [UPDATE]:** הוספת בלוק Phase 13 (`FAST_OPS_DYNAMIC_TOOL_FILTER`, `FAST_OPS_MAX_TOOLS`, `ENABLE_LLM_CRITIC`) ובלוק Phase 14 (`PHASE14_AGENTS_ENABLED`, `QA_E2E_TIMEOUT_SECONDS`, `DBA_EXPLAIN_LIMIT`, `EVAL_QUALITY_LOOKBACK_HOURS`).
+- **אימות Kustomize:** ביקורת `infra/k8s/base/services/ops-agent-service.yaml` ואימות `kubectl kustomize infra/k8s/overlays/local` ו-`infra/k8s/overlays/prod`.
+
+## 4. חבילת בדיקות שלב 14 (`tests/`, כל קובץ `<=200 LOC`)
+- `tests/test_agents_qa.py`, `tests/test_agents_dba.py`, `tests/test_agents_fitness.py`, `tests/test_agents_eval_quality.py`, ועדכון `tests/test_domain_router.py` לניתוב מילות המפתח של שלב 14.
