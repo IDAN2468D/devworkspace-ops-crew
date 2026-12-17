@@ -28,6 +28,8 @@ class APEVPlanStep(BaseModel):
     title: str
     tool_hint: str = ""
     requires_hitl: bool = False
+    agent_name: str = ""
+    depends_on: list[str] = Field(default_factory=list)
 
 
 class APEVPhaseResult(BaseModel):
@@ -103,6 +105,8 @@ class APEVOrchestrator:
         durable_runner: InMemoryDurableRunner | None = None,
         max_replans: int = 2,
         min_confidence: float = 0.65,
+        default_planner: PlannerFn | None = None,
+        default_verifier: VerifierFn | None = None,
     ) -> None:
         self._guardrails = guardrails
         self._context = context_manager
@@ -110,6 +114,8 @@ class APEVOrchestrator:
         self._durable = durable_runner or InMemoryDurableRunner()
         self._max_replans = max(0, max_replans)
         self._min_confidence = min_confidence
+        self._default_planner = default_planner
+        self._default_verifier = default_verifier
 
     async def run(
         self,
@@ -148,7 +154,8 @@ class APEVOrchestrator:
         )
         await _emit("analyze", "ok", "Input sanitized and context assembled", _ms(t0), {"has_write_intent": has_write, "masked_entities": in_chk.masked_entities})
 
-        plan_fn, verify_fn = planner or _default_planner, verifier or _default_verifier
+        plan_fn = planner or self._default_planner or _default_planner
+        verify_fn = verifier or self._default_verifier or _default_verifier
         plan: list[APEVPlanStep] = []
         final_output, model_used, feedback = "", "", ""
         executed_actions: list[dict[str, Any]] = []
@@ -160,7 +167,12 @@ class APEVOrchestrator:
             await _emit("plan", "ok", f"Planned {len(plan)} step(s) (attempt {attempt + 1})", _ms(tp), {"attempt": attempt + 1, "steps": [s.model_dump() for s in plan]})
 
             te = time.perf_counter()
-            brief = "\n".join(f"{s.step_id}: {s.title}" for s in plan)
+            brief = "\n".join(
+                f"{s.step_id}: {s.title}"
+                + (f" [agent={s.agent_name}]" if s.agent_name else "")
+                + (f" (after {','.join(s.depends_on)})" if s.depends_on else "")
+                for s in plan
+            )
             exec_prompt = f"{enriched}\n\n[APEV Plan — Attempt {attempt + 1}]\n{brief}" + (f"\n[Previous Verification Feedback]: {feedback}" if feedback else "")
             raw_out, model_used, executed_actions = await self._durable.arun_step(wf_id, f"execute_{attempt}", executor, exec_prompt, plan, attempt)
             await _emit("execute", "ok", f"Executed plan via {model_used or 'agent'}", _ms(te), {"attempt": attempt + 1, "model_used": model_used, "executed_actions": len(executed_actions)})

@@ -12,12 +12,14 @@ from typing import Any
 
 from services.ops_agent_service.guardrails import UNTRUSTED_DATA_SYSTEM_RULE, AgentGuardrails
 from shared.events import (
+    TOPIC_DLQ,
     TOPIC_FINANCE_CASHFLOW_ANOMALY,
     TOPIC_MARKET_THRESHOLD_BREACHED,
     TOPIC_WEBHOOK_GITHUB_RECEIVED,
     TOPIC_WEBHOOK_GMAIL_RECEIVED,
     KafkaEventBus,
 )
+from shared.events_ext import TOPIC_SRE_ALERT_RECEIVED
 from shared.schemas import DomainEvent
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,8 @@ SWARM_TOPIC_ROUTES: dict[str, tuple[str, str]] = {
     TOPIC_WEBHOOK_GITHUB_RECEIVED: ("PRReviewAgent", "github"),
     TOPIC_MARKET_THRESHOLD_BREACHED: ("MarketAndPortfolioWatcherAgent", "market_news"),
     TOPIC_FINANCE_CASHFLOW_ANOMALY: ("ExpenseAndCashflowAnalystAgent", "finance"),
+    TOPIC_DLQ: ("IncidentSREAgent", "ops_dlq"),
+    TOPIC_SRE_ALERT_RECEIVED: ("IncidentSREAgent", "sre_alert"),
 }
 
 SwarmDispatchFn = Callable[[dict[str, Any], dict[str, str]], Awaitable[dict[str, Any]]]
@@ -91,6 +95,11 @@ def _build_debounce_key(topic: str, tenant_id: str, payload: dict[str, Any]) -> 
         val = payload.get(field)
         if val is not None and str(val).strip():
             return f"{tenant_id}:{topic}:{val}"
+    svc = payload.get("service_name") or payload.get("service") or payload.get("original_topic")
+    if svc is not None and str(svc).strip():
+        sub = payload.get("alert_name") or payload.get("alertname") or ""
+        suffix = f"{svc}:{sub}" if str(sub).strip() else str(svc)
+        return f"{tenant_id}:{topic}:{suffix}"
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
     return f"{tenant_id}:{topic}:{digest}"
 

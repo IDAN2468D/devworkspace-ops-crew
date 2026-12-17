@@ -28,7 +28,9 @@ from services.ops_agent_service.agents_security import (
 )
 from services.ops_agent_service.agents_sre import build_incident_sre_agent
 from services.ops_agent_service.config import get_ops_settings
+from services.ops_agent_service.domain_router import build_domain_members, classify_domains
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
+from services.ops_agent_service.tool_router import select_relevant_tools
 from services.ops_agent_service.tools import (
     fetch_unread_emails_mock,
     get_github_pr_diff,
@@ -64,6 +66,7 @@ def build_ops_supervisor(
     include_phase7_agents: bool | None = None,
     include_phase8_agents: bool | None = None,
     include_phase9_agents: bool | None = None,
+    prompt: str | None = None,
 ) -> Team:
     api_key = settings.google_api_key or None
     supervisor_model_id, _ = _resolve_agent_model_ids(supervisor_model_override)
@@ -78,27 +81,32 @@ def build_ops_supervisor(
         )
 
     resolved_mode: TeamModeOption = mode if mode in ("coordinate", "route", "tasks") else "coordinate"
-    enable_p7 = include_phase7_agents if include_phase7_agents is not None else (mode in ("route", "tasks"))
-    enable_p8 = include_phase8_agents if include_phase8_agents is not None else (mode in ("route", "tasks"))
-    enable_p9 = include_phase9_agents if include_phase9_agents is not None else (mode == "tasks")
-
-    members: list[Agent] = build_core_agents(mcp_bundle, _make_model)
-    if enable_p7:
-        members.extend([
-            build_incident_sre_agent(_make_model(), mcp_bundle),
-            build_appsec_triage_agent(_make_model()),
-            build_falsifier_agent(_make_model()),
-            *build_governance_agents(_make_model()),
-        ])
-    if enable_p8:
-        members.extend([
-            *build_personal_agents(_make_model(), mcp_bundle),
-            *build_business_agents(_make_model(), mcp_bundle),
-            *build_creative_sales_agents(_make_model(), mcp_bundle),
-            *build_lifestyle_agents(_make_model(), mcp_bundle),
-        ])
-    if enable_p9:
-        members.extend(build_finance_markets_agents(_make_model(), mcp_bundle))
+    all_phase_flags_unset = (
+        include_phase7_agents is None and include_phase8_agents is None and include_phase9_agents is None
+    )
+    if prompt is not None and all_phase_flags_unset:
+        members = build_domain_members(classify_domains(prompt), mcp_bundle, _make_model)
+    else:
+        enable_p7 = include_phase7_agents if include_phase7_agents is not None else (mode in ("route", "tasks"))
+        enable_p8 = include_phase8_agents if include_phase8_agents is not None else (mode in ("route", "tasks"))
+        enable_p9 = include_phase9_agents if include_phase9_agents is not None else (mode == "tasks")
+        members = build_core_agents(mcp_bundle, _make_model)
+        if enable_p7:
+            members.extend([
+                build_incident_sre_agent(_make_model(), mcp_bundle),
+                build_appsec_triage_agent(_make_model()),
+                build_falsifier_agent(_make_model()),
+                *build_governance_agents(_make_model()),
+            ])
+        if enable_p8:
+            members.extend([
+                *build_personal_agents(_make_model(), mcp_bundle),
+                *build_business_agents(_make_model(), mcp_bundle),
+                *build_creative_sales_agents(_make_model(), mcp_bundle),
+                *build_lifestyle_agents(_make_model(), mcp_bundle),
+            ])
+        if enable_p9:
+            members.extend(build_finance_markets_agents(_make_model(), mcp_bundle))
 
     return Team(
         name="OpsSupervisor",
@@ -119,47 +127,52 @@ def build_ops_supervisor(
     )
 
 
-def build_fast_ops_agent(mcp_bundle: MCPToolBundle) -> Agent:
-    """Build a single unified low-RPM OpsAgent holding all workspace tools directly."""
+def build_fast_ops_agent(
+    mcp_bundle: MCPToolBundle,
+    *,
+    prompt: str | None = None,
+    max_tools: int | None = None,
+) -> Agent:
+    """Build a single unified low-RPM OpsAgent holding workspace tools directly."""
     api_key = settings.google_api_key or None
     model_id, _ = _resolve_agent_model_ids()
     model = Gemini(id=model_id, api_key=api_key, retries=1, delay_between_retries=2, exponential_backoff=True)
 
-    tools: list[Any] = [
-        mcp_bundle.gmail if mcp_bundle.gmail else fetch_unread_emails_mock,
-        request_gmail_draft,
-        request_gmail_send,
-        mcp_bundle.drive if mcp_bundle.drive else list_drive_inbox_mock,
-        search_hybrid_specs,
-        search_project_specs_rag,
-        search_specs_elasticsearch,
-        index_doc_to_rag,
-        request_drive_organize,
-        request_drive_upload_pdf,
-        mcp_bundle.calendar if mcp_bundle.calendar else list_upcoming_calendar_events_mock,
-        request_calendar_event,
-        mcp_bundle.github if mcp_bundle.github else list_open_github_items_mock,
-        get_github_pr_diff,
-        request_github_issue,
-        request_github_pr_review,
-        request_canva_create_design,
-        request_canva_export_design,
-        get_youtube_transcript,
-    ]
-    for extra in (
-        mcp_bundle.jira, mcp_bundle.postgres, mcp_bundle.lifeops.notion,
-        mcp_bundle.lifeops.slack, mcp_bundle.lifeops.todoist, mcp_bundle.lifestyle.canva,
-        mcp_bundle.lifestyle.weather, mcp_bundle.lifestyle.spotify, mcp_bundle.lifestyle.airbnb,
-        mcp_bundle.finance.tiingo, mcp_bundle.finance.coupler,
-        *mcp_bundle.devops.active_tools(),
-        *mcp_bundle.social_product.active_tools(),
-        mcp_bundle.travel_health.flights, mcp_bundle.travel_health.strava,
-        mcp_bundle.travel_health.garmin, mcp_bundle.travel_health.rss,
-    ):
-        if extra is not None:
-            for fn in getattr(extra, "functions", {}).values():
-                _sanitize_gemini_schema(getattr(fn, "parameters", None))
-            tools.append(extra)
+    base_tools: dict[str, list[Any]] = {
+        "core": [search_hybrid_specs],
+        "workspace": [
+            mcp_bundle.gmail or fetch_unread_emails_mock, request_gmail_draft, request_gmail_send,
+            mcp_bundle.drive or list_drive_inbox_mock, search_project_specs_rag,
+            search_specs_elasticsearch, index_doc_to_rag, request_drive_organize,
+            request_drive_upload_pdf, mcp_bundle.calendar or list_upcoming_calendar_events_mock,
+            request_calendar_event,
+        ],
+        "github_devops": [
+            mcp_bundle.github or list_open_github_items_mock, get_github_pr_diff,
+            request_github_issue, request_github_pr_review,
+        ],
+        "creative_social": [request_canva_create_design, request_canva_export_design],
+        "personal_lifeops": [get_youtube_transcript],
+    }
+    if prompt is not None and settings.fast_ops_dynamic_tool_filter:
+        tools = select_relevant_tools(
+            prompt, mcp_bundle, base_tools, max_tools=max_tools or settings.fast_ops_max_tools
+        )
+    else:
+        tools = [t for group in base_tools.values() for t in group]
+        for extra in (
+            mcp_bundle.jira, mcp_bundle.postgres, mcp_bundle.lifeops.notion,
+            mcp_bundle.lifeops.slack, mcp_bundle.lifeops.todoist, mcp_bundle.lifestyle.canva,
+            mcp_bundle.lifestyle.weather, mcp_bundle.lifestyle.spotify, mcp_bundle.lifestyle.airbnb,
+            mcp_bundle.finance.tiingo, mcp_bundle.finance.coupler,
+            *mcp_bundle.devops.active_tools(), *mcp_bundle.social_product.active_tools(),
+            mcp_bundle.travel_health.flights, mcp_bundle.travel_health.strava,
+            mcp_bundle.travel_health.garmin, mcp_bundle.travel_health.rss,
+        ):
+            if extra is not None:
+                for fn in getattr(extra, "functions", {}).values():
+                    _sanitize_gemini_schema(getattr(fn, "parameters", None))
+                tools.append(extra)
 
     return Agent(
         name="FastOpsAgent",

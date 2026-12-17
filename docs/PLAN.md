@@ -296,3 +296,32 @@ cmd /c docker compose config -q
 - [x] מימוש `services/ops_agent_service/apev_orchestrator.py` ו-`services/ops_agent_service/routers/ops_apev.py` (`<=200 LOC`) וחיבור ב-`main.py`.
 - [x] כתיבת `tests/test_apev_orchestrator.py` והרצת חבילת האימות המלאה (`ruff`, `pytest`, `evals --strict`, `check_line_limits.py`, `docker compose config -q`).
 - [x] פתיחת Pull Request ב-GitHub ועדכון פריסת `ops-agent-service` ב-Kubernetes.
+
+---
+
+# PLAN — Phase 13 — Existing Agents Architecture Upgrades
+
+מדיניות Spec-First, אכיפת תקרת `<=200 LOC` לכל קובץ Python חדש/מעודכן (`scripts/check_line_limits.py`), **0 שינויים ב-`app/`**, ותאימות לאחור מלאה.
+
+## שלב 13.0: Spec-First Governance Docs
+- [x] עדכון `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md` בסעיף Phase 13 המכסה את 5 השדרוגים ו-5 קובצי הבדיקות.
+
+## שלב 13.1: Dynamic Tool Filter (`FastOpsAgent`) & Two-Stage Domain Router (`OpsSupervisor`)
+- [x] יצירת `services/ops_agent_service/tool_router.py` (`<=200 LOC`) ועדכון `config.py`, `agents.py` ו-`routers/ops_run.py` לסינון דינמי דו-לשוני ל-`<=8` כלים עם Fallback ותאימות `prompt=None`.
+- [x] יצירת `services/ops_agent_service/domain_router.py` (`<=200 LOC`) ועדכון `agents.py` ו-`agents_core.py` לסיווג דומיינים דו-שלבי (~6–8 סוכנים פעילים במקום 27) עם תאימות מלאה לדגלי שלבים.
+- [x] כתיבת `tests/test_tool_router.py` ו-`tests/test_domain_router.py`.
+
+## שלב 13.2: Dynamic DAG Planner & Consensus Verifier (`APEVOrchestrator`)
+- [x] יצירת `services/ops_agent_service/apev_planners.py` (`<=200 LOC`) עם `build_catalog_dag_planner` (`ServiceCatalog` + `domain_router`, `depends_on`, `agent_name`, `requires_hitl`, `replan` feedback) ו-`build_consensus_verifier`.
+- [x] עדכון `services/ops_agent_service/apev_orchestrator.py` ו-`routers/ops_apev.py` וכתיבת `tests/test_apev_dag_consensus.py`.
+
+## שלב 13.3: Real-Time Kafka SRE Swarm + KG Blast Radius (`IncidentSREAgent`)
+- [x] יצירת `services/ops_agent_service/sre_dlq_client.py` (`<=200 LOC`) עם שליפת DLQ חיה (`3s` timeout + `in_memory_fallback`) ו-`enrich_incident_blast_radius` (`bfs_blast_radius`).
+- [x] עדכון `services/ops_agent_service/agents_sre.py`, `event_swarm_router.py` (ניתוב `ops.dlq`/התראות SRE עם Debounce `60s` ו-`UNTRUSTED_DATA_SYSTEM_RULE`, ו-`shared/events_ext.py`) וכתיבת `tests/test_sre_swarm_blast_radius.py`.
+
+## שלב 13.4: Adversarial Consensus (`security`/`release`) + Lightweight LLM Critic
+- [x] הרחבת `shared/schemas_phase10.py`, יצירת `services/ops_agent_service/consensus_critics.py` (`<=200 LOC`) עם ביקורת דטרמיניסטית ל-`security`/`release` ו-`ENABLE_LLM_CRITIC` (`gemini-3.5-flash-lite`) ל-`HIGH`/`CRITICAL` עם Fallback שקט.
+- [x] עדכון `adversarial_consensus.py`, `agents_security.py` (`AppSecTriageAgent`) ו-`agents_governance.py` (`ReleaseCaptainAgent`), וכתיבת `tests/test_consensus_security_release.py`.
+
+## שלב 13.5: אימות מקצה לקצה (Mandatory CI/Governance Gates)
+- [x] הרצת `python scripts/check_line_limits.py` (PASS — 22/22 קבצי Python `<=200 LOC`), `ruff check .` (0 errors), `pytest tests/ -v` (**423/423 passed** עם `tokenizers<1.0`), `python -m evals.runner --mode deterministic --strict` (**80/80**, `100%`) ו-`docker compose config -q` (PASS), ואימות `0` שינויים ב-`app/`.

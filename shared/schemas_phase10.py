@@ -58,8 +58,11 @@ class ServiceScorecard(BaseModel):
     dora_deploy_freq_weekly: float
 
 
+ConsensusDomain = Literal["sre", "finance", "security", "release"]
+
+
 class ConsensusVerdict(BaseModel):
-    domain: Literal["sre", "finance"]
+    domain: ConsensusDomain
     hypothesis: str
     critic_objections: list[str] = Field(default_factory=list)
     confidence_score: float = Field(ge=0.0, le=1.0)
