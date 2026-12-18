@@ -54,7 +54,7 @@ class MCPTaskBridge:
     async def __aexit__(self, *_: object) -> None:
         await self.aclose()
 
-    async def aclose(self) -> None:
+    async def aclose(self, *_args: object) -> None:
         """Close the internally managed AsyncClient if one was created."""
         if self._owned_client is not None:
             await self._owned_client.aclose()

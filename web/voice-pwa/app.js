@@ -1,8 +1,31 @@
 (() => {
   const ACCESS_KEY_STORAGE = "devworkspace_voice_access_key";
+  const LAUNCH_TOKEN_STORAGE = "devworkspace_voice_launch_token";
+  const LAUNCH_TOKEN_EXP_STORAGE = "devworkspace_voice_launch_token_exp";
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
   const params = new URLSearchParams(window.location.search);
-  let launchToken = params.get("launch_token") || "";
-  if (launchToken) window.history.replaceState({}, document.title, window.location.pathname);
+
+  function loadStoredLaunchToken() {
+    try {
+      const tok = localStorage.getItem(LAUNCH_TOKEN_STORAGE) || "";
+      const exp = Number(localStorage.getItem(LAUNCH_TOKEN_EXP_STORAGE) || "0");
+      if (!tok || (exp && Date.now() > exp)) {
+        localStorage.removeItem(LAUNCH_TOKEN_STORAGE);
+        localStorage.removeItem(LAUNCH_TOKEN_EXP_STORAGE);
+        return "";
+      }
+      return tok;
+    } catch { return ""; }
+  }
+
+  let launchToken = params.get("launch_token") || loadStoredLaunchToken();
+  if (params.get("launch_token")) {
+    try {
+      localStorage.setItem(LAUNCH_TOKEN_STORAGE, launchToken);
+      localStorage.setItem(LAUNCH_TOKEN_EXP_STORAGE, String(Date.now() + THIRTY_DAYS_MS));
+    } catch { /* private mode */ }
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -93,7 +116,6 @@
     const body = {};
     if (launchToken) {
       body.launch_token = launchToken;
-      launchToken = "";
     } else if (savedKey) {
       headers["X-Voice-Access-Key"] = savedKey;
     } else {
@@ -101,6 +123,13 @@
     }
     const res = await fetch("/api/v1/voice/token", { method: "POST", headers, body: JSON.stringify(body) });
     if (!res.ok) {
+      if (res.status === 401) {
+        launchToken = "";
+        try {
+          localStorage.removeItem(LAUNCH_TOKEN_STORAGE);
+          localStorage.removeItem(LAUNCH_TOKEN_EXP_STORAGE);
+        } catch { /* ignore */ }
+      }
       throw new Error(res.status === 401 ? "אין הרשאה או שהקישור פג תוקף — הפק /call חדש בטלגרם." : `שגיאת שרת (${res.status})`);
     }
     return res.json();
