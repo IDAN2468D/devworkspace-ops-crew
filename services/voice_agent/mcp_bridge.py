@@ -60,19 +60,26 @@ class MCPTaskBridge:
             await self._owned_client.aclose()
             self._owned_client = None
 
-    async def _post_tool(self, tool_name: str, payload: dict[str, Any]) -> dict[str, Any]:
+    async def _post_tool(
+        self,
+        tool_name: str,
+        payload: dict[str, Any],
+        *,
+        timeout_override: float | None = None,
+    ) -> dict[str, Any]:
         url = f"{self.base_url}/api/v1/mcp-server/tools/{tool_name}"
+        effective_timeout = timeout_override or self.timeout
         client = self._external_client or self._owned_client
         should_close = client is None
         if client is None:
-            client = httpx.AsyncClient(timeout=self.timeout)
+            client = httpx.AsyncClient(timeout=effective_timeout)
 
         try:
             response = await client.post(
                 url,
                 json=payload,
                 headers=self._headers,
-                timeout=self.timeout,
+                timeout=effective_timeout,
             )
         except httpx.TimeoutException:
             logger.warning("MCP tool '%s' timed out after %.1fs", tool_name, self.timeout)
@@ -150,3 +157,22 @@ class MCPTaskBridge:
         if project:
             payload["project"] = project
         return await self._post_tool("list_recent_tasks", payload)
+
+    async def invoke_ops_crew(
+        self,
+        prompt: str,
+        *,
+        mode: str = "fast",
+        session_id: str = "voice-session",
+    ) -> dict[str, Any]:
+        """Invoke OpsSupervisor / FastOpsAgent via MCP Gateway (Gmail, Calendar, Weather, Ops)."""
+        payload: dict[str, Any] = {
+            "prompt": prompt,
+            "session_id": session_id,
+            "fast_mode": mode == "fast",
+        }
+        return await self._post_tool(
+            "invoke_ops_crew",
+            payload,
+            timeout_override=max(self.timeout, 30.0),
+        )

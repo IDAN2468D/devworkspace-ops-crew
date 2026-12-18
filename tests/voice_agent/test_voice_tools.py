@@ -11,7 +11,7 @@ import pytest
 
 from services.mcp_server_service import tools_voice_tasks
 from services.voice_agent.mcp_bridge import MCPTaskBridge
-from services.voice_agent.tools import create_workspace_task
+from services.voice_agent.tools import create_workspace_task, run_personal_or_ops_request
 
 
 @pytest.mark.asyncio
@@ -142,3 +142,44 @@ async def test_mcp_voice_tasks_sqlite_persistence_across_reopens(
 
     other_project = await tools_voice_tasks.list_recent_tasks(limit=10, project="other")
     assert other_project["count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_run_personal_or_ops_request_read_and_hitl_gate() -> None:
+    captured: list[dict[str, Any]] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured.append({"url": str(request.url), "body": request.read().decode("utf-8")})
+        return httpx.Response(200, json={"result": {"response": "יש לך 2 מיילים חדשים."}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as client:
+        bridge = MCPTaskBridge(base_url="http://mcp-gw.local:8000", client=client)
+
+        read_res = await run_personal_or_ops_request(
+            "תראי לי את המיילים האחרונים מ-Gmail",
+            is_mutating=False,
+            bridge=bridge,
+            telegram_chat_id=1001,
+        )
+        assert read_res["ok"] is True
+        assert captured[-1]["url"].endswith("/api/v1/mcp-server/tools/invoke_ops_crew")
+        assert '"fast_mode":true' in captured[-1]["body"].replace(" ", "")
+
+        blocked = await run_personal_or_ops_request(
+            "שלחי מייל לדני לגבי הפגישה",
+            is_mutating=True,
+            confirmed=False,
+            bridge=bridge,
+        )
+        assert blocked["ok"] is False
+        assert blocked["requires_confirmation"] is True
+        assert len(captured) == 1
+
+        allowed = await run_personal_or_ops_request(
+            "שלחי מייל לדני לגבי הפגישה",
+            is_mutating=True,
+            confirmed=True,
+            bridge=bridge,
+        )
+        assert allowed["ok"] is True
+        assert len(captured) == 2

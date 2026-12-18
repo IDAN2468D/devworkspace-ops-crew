@@ -144,7 +144,14 @@
       const { Room, RoomEvent, Track } = window.LivekitClient;
       room = new Room({ adaptiveStream: true, dynacast: true });
       room.on(RoomEvent.TrackSubscribed, (track) => {
-        if (track.kind === Track.Kind.Audio) els.audioBox.appendChild(track.attach());
+        if (track.kind === Track.Kind.Audio) {
+          const audioEl = track.attach();
+          audioEl.autoplay = true;
+          audioEl.playsInline = true;
+          audioEl.muted = false;
+          els.audioBox.appendChild(audioEl);
+          audioEl.play().catch(() => {});
+        }
       });
       room.on(RoomEvent.DataReceived, (payload) => {
         try {
@@ -155,14 +162,19 @@
       room.on(RoomEvent.Disconnected, () => cleanupCall("השיחה הסתיימה."));
       const url = livekitUrl.startsWith("/") ? `${window.location.origin.replace(/^http/, "ws")}${livekitUrl}` : livekitUrl;
       await room.connect(url, token);
+      if (typeof room.startAudio === "function") await room.startAudio().catch(() => {});
       await room.localParticipant.setMicrophoneEnabled(true);
       isMuted = false;
       startWaveform(micStream);
       await toggleWakeLock(true);
       setStatus("connected", "מחובר", "דבר בחופשיות — הסוכן מקשיב ומאשר לפני יצירת משימה.");
     } catch (err) {
-      await cleanupCall(err.message || "החיבור נכשל.");
-      setStatus("error", "שגיאה", err.message || "החיבור נכשל.");
+      const isMicBlocked = err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
+      const msg = isMicBlocked
+        ? "הגישה למיקרופון נחסמה (בטלגרם ווב לחץ 'פתח בדפדפן' או אשר הרשאת מיקרופון)."
+        : (err && err.message) || "החיבור נכשל.";
+      await cleanupCall(msg);
+      setStatus("error", "שגיאה", msg);
     }
   }
 
