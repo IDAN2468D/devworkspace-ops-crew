@@ -41,6 +41,11 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: DATABASE_URL
               value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/hitl_db"
+            - name: VOICE_TASKS_DB_PATH
+              value: "/app/data/voice_tasks.db"
+          volumeMounts:
+            - name: voice-tasks-data
+              mountPath: /app/data
           readinessProbe:
             httpGet:
               path: /health
@@ -60,6 +65,25 @@ spec:
             limits:
               cpu: "500m"
               memory: "512Mi"
+      volumes:
+        - name: voice-tasks-data
+          persistentVolumeClaim:
+            claimName: voice-tasks-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: voice-tasks-data
+  namespace: devworkspace-ops-crew
+  labels:
+    app: mcp-server-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
 ---
 apiVersion: v1
 kind: Service

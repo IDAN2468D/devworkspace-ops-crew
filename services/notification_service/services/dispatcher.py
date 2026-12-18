@@ -75,6 +75,23 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
     if topic == TOPIC_OPS_RUN_COMPLETED or event.event_type == TOPIC_OPS_RUN_COMPLETED:
         if payload.get("source") == "telegram":
             return
+        if payload.get("source") == "voice_webrtc":
+            task_id = str(payload.get("task_id") or "N/A")
+            title = str(payload.get("title") or payload.get("summary") or "משימה ללא כותרת")
+            priority = str(payload.get("priority") or "medium")
+            project = str(payload.get("project") or "כללי")
+            text = (
+                "🎙️ **משימה חדשה נוצרה משיחה קולית**\n"
+                "───────────────\n"
+                f"🆔 **מזהה:** `{task_id}`\n"
+                f"📌 **כותרת:** {title}\n"
+                f"⚡ **עדיפות:** `{priority}`\n"
+                f"📁 **פרויקט:** `{project}`"
+            )
+            await dispatcher.dispatch(
+                text=text, event_type=event.event_type, title="Voice Task Created", channels=["telegram"]
+            )
+            return
         summary = str(payload.get("summary") or "Ops run finished")
         text = (
             "🤖 **הרצת צוות הסוכנים הושלמה**\n"

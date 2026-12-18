@@ -15,10 +15,7 @@ from services.notification_service.telegram_ui import format_help_card, markdown
 logger = logging.getLogger(__name__)
 
 TELEGRAM_MAX_CHUNK_LEN = 3800
-_HITL_ACTION_ID_RE = re.compile(
-    r"(?:Action ID|מזהה)\s*:\s*`?([A-Za-z0-9_-]+)`?",
-    re.IGNORECASE,
-)
+_HITL_ACTION_ID_RE = re.compile(r"(?:Action ID|מזהה)\s*:\s*`?([A-Za-z0-9_-]+)`?", re.IGNORECASE)
 
 
 def _split_telegram_message(text: str, max_len: int = TELEGRAM_MAX_CHUNK_LEN) -> list[str]:
@@ -96,6 +93,7 @@ async def _register_telegram_bot_commands() -> None:
         {"command": "trigger", "description": "הפעלה מיידית של משימה מתוזמנת לפי מזהה"},
         {"command": "deletejob", "description": "מחיקת משימה מתוזמנת לפי מזהה"},
         {"command": "pending", "description": "צפייה בפעולות ממתינות בתור HITL"},
+        {"command": "call", "description": "🎙️ שיחה קולית ליצירת משימות"},
         {"command": "avatar", "description": "פתיחת אוואטר מדבר חי (Simli Mini App)"},
         {"command": "voice", "description": "הפעלה/כיבוי של מענה קולי אוטומטי בטלגרם"},
         {"command": "email", "description": "הפעלה/כיבוי של התראות מייל אוטומטיות על פעולות"},
@@ -186,15 +184,9 @@ def _extract_hitl_result_links(hitl_response: dict[str, Any]) -> list[tuple[str,
     return links
 
 
-def create_live_progress(
-    chat_id: str,
-    message_id: int,
-    min_interval_seconds: float = 1.0,
-) -> TelegramLiveProgress:
+def create_live_progress(chat_id: str, message_id: int, min_interval_seconds: float = 1.0) -> TelegramLiveProgress:
     """Create a throttled editMessageText tracker bound to the current bot token."""
     return TelegramLiveProgress(
-        chat_id=chat_id,
-        message_id=message_id,
-        bot_token=settings.telegram_bot_token,
-        min_interval_seconds=min_interval_seconds,
+        chat_id=chat_id, message_id=message_id,
+        bot_token=settings.telegram_bot_token, min_interval_seconds=min_interval_seconds,
     )

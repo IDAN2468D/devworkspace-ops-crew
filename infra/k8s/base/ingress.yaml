@@ -6,13 +6,43 @@ metadata:
   labels:
     app.kubernetes.io/part-of: devworkspace-ops-crew
   annotations:
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/websocket-services: "livekit-server"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "upgrade";
 spec:
   ingressClassName: nginx
+  # Mobile HTTPS / Microphone Permission Note:
+  # Mobile browsers require HTTPS for navigator.mediaDevices.getUserMedia().
+  # In production, enable TLS (cert-manager + tls: block) or expose via infra/k8s/base/infra/cloudflared.yaml.
   rules:
     - host: ops.devworkspace.local
       http:
         paths:
+          - path: /voice
+            pathType: Prefix
+            backend:
+              service:
+                name: voice-pwa
+                port:
+                  number: 80
+          - path: /control-plane
+            pathType: Prefix
+            backend:
+              service:
+                name: control-plane
+                port:
+                  number: 80
+          - path: /livekit
+            pathType: Prefix
+            backend:
+              service:
+                name: livekit-server
+                port:
+                  number: 7880
           - path: /mcp
             pathType: Prefix
             backend:

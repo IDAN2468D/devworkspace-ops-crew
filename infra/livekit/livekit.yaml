@@ -1,0 +1,23 @@
+# Self-Hosted LiveKit Server Configuration (Zero Paid Telephony Providers)
+#
+# Local Wi-Fi / LAN Mobile Testing:
+#   Set LIVEKIT_NODE_IP=<your-pc-lan-ip> (e.g. 192.168.1.42) in .env
+#   or pass `--node-ip <LAN_IP>` so mobile WebRTC ICE candidates resolve over LAN.
+#
+# Switching to LiveKit Cloud Free Tier (Zero Code Changes):
+#   Do not run this container; instead update ONLY these env vars in .env:
+#     LIVEKIT_URL=wss://<your-project>.livekit.cloud
+#     LIVEKIT_PUBLIC_URL=wss://<your-project>.livekit.cloud
+#     LIVEKIT_API_KEY=<cloud-api-key>
+#     LIVEKIT_API_SECRET=<cloud-api-secret>
+
+port: 7880
+
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50020
+  use_external_ip: false
+
+logging:
+  level: info

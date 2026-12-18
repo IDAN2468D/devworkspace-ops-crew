@@ -128,6 +128,24 @@ services:
       - prometheus
       - tempo
 
+  livekit-server:
+    image: livekit/livekit-server:latest
+    container_name: devworkspace-livekit-server
+    command: ["--config", "/etc/livekit.yaml"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_KEYS:-devkey: devsecret_local_change_me_32chars}"
+      LIVEKIT_NODE_IP: "${LIVEKIT_NODE_IP:-}"
+      NODE_IP: "${LIVEKIT_NODE_IP:-}"
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50020:50000-50020/udp"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
+
   # ============================================================
   # Microservices
   # ============================================================
@@ -349,6 +367,11 @@ services:
       VOICE_BRIEFING_CRON: ${VOICE_BRIEFING_CRON:-30 7 * * 0-5}
       OPS_CONTROL_MODE: ${OPS_CONTROL_MODE:-mock}
       VOICE_SUMMARY_TARGET_SECONDS: ${VOICE_SUMMARY_TARGET_SECONDS:-30}
+      VOICE_ACCESS_SECRET: ${VOICE_ACCESS_SECRET:-dev_voice_access_secret_change_me}
+      TELEGRAM_ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS:-}
+      VOICE_PWA_PUBLIC_URL: ${VOICE_PWA_PUBLIC_URL:-http://localhost:8090}
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit-server:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-/livekit}
     ports:
       - "8007:8007"
     volumes:
@@ -391,8 +414,14 @@ services:
       MARKET_WATCHLIST: ${MARKET_WATCHLIST:-USDILS,NVDA,MSFT,BTCUSD}
       MARKET_ALERT_THRESHOLD_PCT: ${MARKET_ALERT_THRESHOLD_PCT:-3.0}
       MCP_FIREWALL_MODE: ${MCP_FIREWALL_MODE:-enforce}
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      VOICE_TASKS_DB_PATH: /app/data/voice_tasks.db
+      VOICE_ROUTE_TO_APEV: ${VOICE_ROUTE_TO_APEV:-false}
     ports:
       - "8008:8008"
+    volumes:
+      - voice_tasks_data:/app/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -453,6 +482,13 @@ services:
       REDIS_ENABLED: "true"
       REDIS_URL: redis://redis:6379/0
       A2A_ENABLED: ${A2A_ENABLED:-true}
+      VOICE_ACCESS_SECRET: ${VOICE_ACCESS_SECRET:-dev_voice_access_secret_change_me}
+      TELEGRAM_ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS:-}
+      VOICE_PWA_PUBLIC_URL: ${VOICE_PWA_PUBLIC_URL:-http://localhost:8090}
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit-server:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-/livekit}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-devsecret_local_change_me_32chars}
     ports:
       - "8000:8000"
     depends_on:
@@ -466,9 +502,70 @@ services:
       - mcp-server-service
       - audit-service
       - redis
+      - livekit-server
+
+  voice-agent:
+    build:
+      context: .
+      dockerfile: services/voice_agent/Dockerfile
+    container_name: devworkspace-voice-agent
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit-server:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-/livekit}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-devsecret_local_change_me_32chars}
+      MCP_GATEWAY_URL: http://mcp-server-service:8008
+      VOICE_ACCESS_SECRET: ${VOICE_ACCESS_SECRET:-dev_voice_access_secret_change_me}
+      VOICE_PWA_PUBLIC_URL: ${VOICE_PWA_PUBLIC_URL:-http://localhost:8090}
+      TELEGRAM_ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS:-}
+      VOICE_HEALTH_PORT: ${VOICE_HEALTH_PORT:-8081}
+      VOICE_GEMINI_MODEL: ${VOICE_GEMINI_MODEL:-gemini-2.0-flash-live-001}
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8081:8081"
+    depends_on:
+      livekit-server:
+        condition: service_started
+      mcp-server-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  voice-pwa:
+    build:
+      context: .
+      dockerfile: web/voice-pwa/Dockerfile
+    container_name: devworkspace-voice-pwa
+    ports:
+      - "8090:80"
+    depends_on:
+      - api-gateway
+      - livekit-server
+
+  control-plane:
+    build:
+      context: .
+      dockerfile: web/control-plane/Dockerfile
+    container_name: devworkspace-control-plane
+    restart: unless-stopped
+    ports:
+      - "${CONTROL_PLANE_PORT:-8091}:80"
+    depends_on:
+      - api-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/control-plane/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres_data:
   mongo_data:
   chroma_data:
   es_data:
+  voice_tasks_data:

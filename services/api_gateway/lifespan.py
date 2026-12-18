@@ -50,6 +50,14 @@ class GatewaySettings(BaseSettings):
     simli_face_id: str = "14c60d62-6ebf-424d-b626-1f4f91c33b04"
     a2a_enabled: bool = True
 
+    livekit_url: str = "ws://livekit:7880"
+    livekit_public_url: str = "ws://localhost:7880"
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
+    voice_access_secret: str = ""
+    telegram_allowed_user_ids: str = ""
+    voice_launch_token_single_use: bool = True
+
 
 @lru_cache
 def get_gateway_settings() -> GatewaySettings:

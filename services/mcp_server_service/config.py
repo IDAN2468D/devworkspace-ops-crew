@@ -29,6 +29,11 @@ class MCPServerSettings(BaseSettings):
     jwt_algorithm: str = "HS256"
     auth_required: bool = False
 
+    voice_tasks_db_path: str = "data/voice_tasks.db"
+    voice_route_to_apev: bool = False
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "kafka:9092"
+
 
 @lru_cache
 def get_mcp_server_settings() -> MCPServerSettings:

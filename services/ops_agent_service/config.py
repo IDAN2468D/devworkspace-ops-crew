@@ -55,6 +55,12 @@ class OpsAgentSettings(BaseSettings):
     apev_max_replans: int = 2
     apev_verify_min_confidence: float = 0.65
 
+    # Phase 14: Specialist Agents (QA, DBA, Fitness, EvalQuality)
+    phase14_agents_enabled: bool = True
+    qa_e2e_timeout_seconds: int = 15
+    dba_explain_limit: int = 50
+    eval_quality_lookback_hours: int = 24
+
     # Phase 8: 8 Active Life-Ops & Lifestyle MCP Servers (empty/disabled by default)
     mcp_notion_url: str = ""
     mcp_notion_cmd: str = ""

@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI
 
 from services.api_gateway.a2a_router import create_a2a_router
+from services.api_gateway.ag_ui_router import router as ag_ui_router
 from services.api_gateway.lifespan import (  # noqa: F401
     GatewaySettings,
     NormalizePathMiddleware,
@@ -28,6 +29,7 @@ from services.api_gateway.proxy_routes import (
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
 from services.api_gateway.security import _ROUTE_ATTRS
 from services.api_gateway.simli_avatar import create_simli_avatar_router
+from services.api_gateway.voice_token import create_voice_token_router
 from services.api_gateway.webhooks import create_webhooks_router
 from shared.errors import register_error_handlers
 from shared.events import KafkaEventBus
@@ -59,6 +61,7 @@ register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 init_tracing(app, settings.service_name)
 app.include_router(create_simli_avatar_router(settings))
+app.include_router(create_voice_token_router(settings))
 
 ROUTE_MAP: list[tuple[str, str]] = [
     (prefix, str(getattr(settings, attr))) for prefix, attr in _ROUTE_ATTRS
@@ -101,7 +104,8 @@ async def aggregated_health() -> dict[str, Any]:
     }
 
 
-# Mount webhooks & A2A routers BEFORE the catch-all /api/v1/{full_path:path} proxy route
+# Mount webhooks, A2A & AG-UI routers BEFORE the catch-all /api/v1/{full_path:path} proxy route
 app.include_router(create_webhooks_router(settings=settings, event_bus=event_bus))
 app.include_router(create_a2a_router(settings=settings, event_bus=event_bus))
+app.include_router(ag_ui_router)
 app.include_router(proxy_router)

@@ -15,6 +15,10 @@ from services.ops_agent_service.agents_finance_markets import build_finance_mark
 from services.ops_agent_service.agents_governance import build_governance_agents
 from services.ops_agent_service.agents_lifestyle import build_lifestyle_agents
 from services.ops_agent_service.agents_personal import build_personal_agents
+from services.ops_agent_service.agents_phase14 import (
+    PHASE14_DOMAIN_KEYWORDS,
+    build_phase14_domain_agents,
+)
 from services.ops_agent_service.agents_security import (
     build_appsec_triage_agent,
     build_falsifier_agent,
@@ -117,7 +121,10 @@ def classify_domains(prompt: str, *, max_domains: int = 2) -> list[AgentDomain]:
         return ["core"]
 
     scores: dict[AgentDomain, int] = {
-        domain: _score_domain(lowered, DOMAIN_KEYWORDS[domain])
+        domain: _score_domain(
+            lowered,
+            (*DOMAIN_KEYWORDS[domain], *PHASE14_DOMAIN_KEYWORDS.get(domain, ())),
+        )
         for domain in DOMAIN_ORDER
     }
 
@@ -174,5 +181,6 @@ def build_domain_members(
             _add(build_lifestyle_agents(make_model(), mcp_bundle))
         elif domain == "finance":
             _add(build_finance_markets_agents(make_model(), mcp_bundle))
+        _add(build_phase14_domain_agents(domain, make_model, mcp_bundle))
 
     return members

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from agno.models.google import Gemini
 
 from services.ops_agent_service.agents import build_ops_supervisor
+from services.ops_agent_service.agents_phase14 import build_phase14_agents
 from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.domain_router import (
     build_domain_members,
@@ -50,7 +51,9 @@ def test_build_domain_members_deduplicated_and_reduced() -> None:
     assert len(names) == len(set(names))
     assert "IncidentSREAgent" in names
     assert "AppSecTriageAgent" in names
-    assert len(names) == 3
+    assert "QAPlaywrightAndE2EAgent" in names
+    assert "DatabaseAndMigrationGuardianAgent" in names
+    assert len(names) == 5
 
     fin_core_members = build_domain_members(["core", "finance"], bundle, _make_model)
     assert 5 <= len(fin_core_members) <= 9
@@ -107,3 +110,39 @@ def test_ops_run_resolve_runner_passes_prompt_to_supervisor() -> None:
     resolved = _resolve_runner(fake_ops_main, use_fast=False, prompt="בדוק שער דולר ומניות")
     assert captured == ["בדוק שער דולר ומניות"]
     assert any(m.name == "MarketAndPortfolioWatcherAgent" for m in resolved.members)
+
+
+def test_phase14_bilingual_keyword_routing() -> None:
+    assert "sre_security" in classify_domains("Run Playwright E2E smoke test and QA check")
+    assert "sre_security" in classify_domains("תריץ בדיקות קצה QA על השירות")
+    assert "sre_security" in classify_domains("Audit Alembic SQL migration and index safety")
+    assert "sre_security" in classify_domains("בדוק מיגרציה ואינדקס במסד נתונים")
+    assert "governance" in classify_domains("Analyze HITL rejections and eval prompt quality")
+    assert "governance" in classify_domains("נתח דחיות HITL ואיכות פרומפטים")
+    assert "personal" in classify_domains("בדוק כושר, שינה ב-Garmin ואימון Strava למוכנות")
+    assert "personal" in classify_domains("Check Strava workout and Garmin sleep readiness")
+
+
+def test_phase14_agents_builder_and_morning_brief_wiring() -> None:
+    settings = get_ops_settings()
+    assert settings.phase14_agents_enabled is True
+    assert settings.qa_e2e_timeout_seconds == 15
+    assert settings.dba_explain_limit == 50
+    assert settings.eval_quality_lookback_hours == 24
+
+    bundle = MCPToolBundle()
+
+    def _make_model() -> Gemini:
+        return Gemini(id="gemini-3.5-flash-lite", api_key=None)
+
+    assert build_phase14_agents(_make_model, bundle, enabled=False) == {}
+    built = build_phase14_agents(_make_model, bundle, enabled=True)
+    assert set(built.keys()) == {"qa_e2e", "dba_guardian", "fitness_wellness", "eval_quality"}
+
+    morning_team = build_ops_supervisor(bundle, prompt="תן לי בריף בוקר")
+    morning_names = {m.name for m in morning_team.members}
+    assert "FitnessAndWellnessCoachAgent" in morning_names
+
+    eval_team = build_ops_supervisor(bundle, prompt="נתח דחיות HITL ואיכות פרומפטים")
+    eval_names = {m.name for m in eval_team.members}
+    assert "EvalAndPromptQualityAgent" in eval_names
