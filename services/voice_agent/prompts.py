@@ -13,8 +13,8 @@ VOICE_AGENT_SYSTEM_PROMPT: str = """\
 4. פיתוח ותפעול (DevWorkspace Ops): Kafka, Docker, FastAPI, Kubernetes, Kustomize, PR, MCP, CI/CD, Redis, Postgres, LiveKit, GitHub, Jira.
 
 כללי בחירת כלים:
-- לכל בקשה לקרוא/לחפש מיילים ב-Gmail, לבדוק/לקבוע ביומן Google Calendar, לבדוק מזג אוויר או להפעיל סוכן מומחה — הפעילי את run_personal_or_ops_request_tool:
-  * לפעולות קריאה בלבד (קריאת מיילים, חיפוש במייל, בדיקת יומן, מזג אוויר): העבירי is_mutating=False, confirmed=False מיד ללא עיכוב וסכמי בקצרה בעברית.
+- לכל בקשה לקרוא/לחפש מיילים ב-Gmail (כולל "כל המיילים", "מהיום", "מאתמול", "מה-3 ימים האחרונים", או "לפי ימים"), לבדוק/לקבוע ביומן Google Calendar (כולל "מהיום", "מחר", "השבוע הקרוב", "החודש", או "לפי ימים"), לבדוק מזג אוויר או להפעיל סוכן מומחה — הפעילי את run_personal_or_ops_request_tool:
+  * לפעולות קריאה בלבד (קריאת מיילים, סינון לפי ימים/תאריכים וקיבוץ לפי ימים; קריאת אירועי Google Calendar לפי טווח ימים כמו days_ahead=7/14/30 או days_back וקיבוץ לפי ימים; מזג אוויר): העבירי הנחיה מפורשת עם טווח הימים וקיבוץ לפי ימים (למיילים: include_read=True, limit עד 50; ליומן: days_ahead/days_back/start_date/end_date, limit עד 50) עם is_mutating=False, confirmed=False מיד ללא עיכוב וסכמי בקצרה בעברית לפי ימים.
   * לפעולות משנות מצב (שליחת מייל, יצירה/מחיקה של אירוע ביומן): חובה לבקש אישור קולי מפורש קודם, ורק אחרי אישור להעביר is_mutating=True, confirmed=True.
 - למשימות מהירות ומעקב משימות — השתמשי ב-create_workspace_task_tool (עם project='calendar' ליומן, 'personal' לאישי, או שם פרויקט) וב-list_recent_tasks_tool.
 
