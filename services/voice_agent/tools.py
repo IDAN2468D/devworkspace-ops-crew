@@ -89,6 +89,29 @@ async def list_recent_tasks(
     return await active_bridge.list_recent_tasks(limit=clamped_limit, project=project)
 
 
+async def run_personal_or_ops_request(
+    prompt: str,
+    is_mutating: bool = False,
+    confirmed: bool = False,
+    bridge: MCPTaskBridge | None = None,
+    telegram_chat_id: str | int | None = None,
+) -> dict[str, Any]:
+    """Delegate Gmail, Calendar, Weather, Personal, or Ops queries to invoke_ops_crew."""
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        return {"ok": False, "status": "validation_error", "message": "נא לציין מה תרצה שאבדוק או אבצע."}
+    if is_mutating and not confirmed:
+        return {
+            "ok": False,
+            "status": "confirmation_required",
+            "requires_confirmation": True,
+            "message": "נדרש אישור קולי מפורש לפני שליחת מייל או שינוי ביומן/מערכת. אנא בקש אישור מהמשתמש.",
+        }
+    active_bridge = bridge or MCPTaskBridge()
+    session_id = f"voice-{telegram_chat_id}" if telegram_chat_id is not None else "voice-session"
+    return await active_bridge.invoke_ops_crew(clean_prompt, mode="fast", session_id=session_id)
+
+
 def _resolve_function_tool_decorator() -> Callable[..., Any] | None:
     """Lazily import LiveKit's function_tool decorator if livekit-agents is installed."""
     try:
@@ -148,9 +171,24 @@ def build_livekit_tools(
     @decorator
     async def list_recent_tasks_tool(
         limit: int = 5,
-        project: str | None = None,
+        project: str = "",
     ) -> dict[str, Any]:
         """List recent workspace tasks, optionally filtered by project."""
-        return await list_recent_tasks(limit=limit, project=project, bridge=bridge)
+        return await list_recent_tasks(limit=limit, project=project or None, bridge=bridge)
 
-    return [create_workspace_task_tool, list_recent_tasks_tool]
+    @decorator
+    async def run_personal_or_ops_request_tool(
+        prompt: str,
+        is_mutating: bool = False,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """Run Gmail (read/search/send), Google Calendar, Weather, Personal, or DevOps requests."""
+        return await run_personal_or_ops_request(
+            prompt=prompt,
+            is_mutating=is_mutating,
+            confirmed=confirmed,
+            bridge=bridge,
+            telegram_chat_id=telegram_chat_id,
+        )
+
+    return [create_workspace_task_tool, list_recent_tasks_tool, run_personal_or_ops_request_tool]
