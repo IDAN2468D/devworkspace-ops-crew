@@ -5,9 +5,17 @@ COPY services/notification_service/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY shared ./shared
+COPY evals/__init__.py ./evals/__init__.py
+COPY evals/owasp_agentic_2026.py ./evals/owasp_agentic_2026.py
 COPY services/__init__.py ./services/__init__.py
 COPY services/ops_agent_service/__init__.py ./services/ops_agent_service/__init__.py
 COPY services/ops_agent_service/guardrails.py ./services/ops_agent_service/guardrails.py
+COPY services/ops_agent_service/skill_scanner.py ./services/ops_agent_service/skill_scanner.py
+COPY services/ops_agent_service/shadow_router.py ./services/ops_agent_service/shadow_router.py
+COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
+COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py
+COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
+COPY services/audit_service/online_trace_eval.py ./services/audit_service/online_trace_eval.py
 COPY services/notification_service ./services/notification_service
 
 EXPOSE 8007
