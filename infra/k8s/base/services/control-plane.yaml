@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: control-plane
+  namespace: devworkspace-ops-crew
+  labels:
+    app: control-plane
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: control-plane
+  template:
+    metadata:
+      labels:
+        app: control-plane
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: control-plane
+          image: ghcr.io/idan2468d/devworkspace-control_plane:latest
+          ports:
+            - containerPort: 80
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /control-plane/
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /control-plane/
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: control-plane
+  namespace: devworkspace-ops-crew
+  labels:
+    app: control-plane
+spec:
+  selector:
+    app: control-plane
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

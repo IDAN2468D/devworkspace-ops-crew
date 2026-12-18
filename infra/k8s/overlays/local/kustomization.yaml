@@ -35,6 +35,15 @@ images:
   - name: ghcr.io/idan2468d/devworkspace-audit_service
     newName: devworkspace-audit_service
     newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-voice_agent
+    newName: devworkspace-voice_agent
+    newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-voice_pwa
+    newName: devworkspace-voice_pwa
+    newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-control_plane
+    newName: devworkspace-control_plane
+    newTag: local
 
 patches:
   - path: patch-local.yaml

@@ -22,6 +22,10 @@ from services.mcp_server_service.tools_registry_ext import (
     READ_ONLY_ROLES,
     _tool_spec,
 )
+from services.mcp_server_service.tools_voice_tasks import (
+    create_workspace_task,
+    list_recent_tasks,
+)
 
 TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "search_workspace_hybrid": _tool_spec(
@@ -79,6 +83,23 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "run_evals_suite": _tool_spec(
         run_evals_suite, "Run deterministic agent evaluation suite and return metrics and gate status",
         {"mode": {"type": "string", "enum": ["deterministic"], "default": "deterministic"}}, [], DEV_ADMIN_ROLES,
+    ),
+    "create_workspace_task": _tool_spec(
+        create_workspace_task, "Create and persist a workspace task from voice WebRTC or ops tools",
+        {
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "priority": {"type": "string", "enum": ["low", "medium", "high", "critical"], "default": "medium"},
+            "project": {"type": "string", "default": "general"},
+            "source": {"type": "string", "default": "voice_webrtc"},
+            "telegram_chat_id": {"type": "string"},
+        },
+        ["title"], DEV_ADMIN_ROLES,
+    ),
+    "list_recent_tasks": _tool_spec(
+        list_recent_tasks, "List recent persisted workspace tasks ordered by created_at DESC",
+        {"limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 50}, "project": {"type": "string"}},
+        [], READ_ONLY_ROLES,
     ),
     **EXTENDED_TOOL_SPECS,
     **CATALOG_TOOL_SPECS,

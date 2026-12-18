@@ -606,3 +606,75 @@ flowchart LR
 
 ## 4. חבילת בדיקות שלב 14 (`tests/`, כל קובץ `<=200 LOC`)
 - `tests/test_agents_qa.py`, `tests/test_agents_dba.py`, `tests/test_agents_fitness.py`, `tests/test_agents_eval_quality.py`, ועדכון `tests/test_domain_router.py` לניתוב מילות המפתח של שלב 14.
+
+---
+
+# SPEC — Phase 15 — Self-Hosted Voice Task Agent (`devworkspace-ops-crew`)
+
+מימוש ארכיטקטורת קול בזמן אמת (LiveKit WebRTC + Gemini Live API + Telegram `/call` + Mobile PWA + MCP SQLite Persistence) בתקרת `<=200 LOC` לכל מודול Python.
+
+## 1. מיקרוסרוויס `services/voice_agent/`
+- `config.py` (`VoiceAgentSettings`): קונפיגורציית `LIVEKIT_*` (מתג local/Cloud דרך env בלבד), `GEMINI_API_KEY`, `MCP_GATEWAY_URL`, `VOICE_ACCESS_SECRET`, `VOICE_PWA_PUBLIC_URL`, `TELEGRAM_ALLOWED_USER_IDS`, `VOICE_HEALTH_PORT=8081`, `VOICE_GEMINI_MODEL`.
+- `schemas.py` & `prompts.py`: סכמות Pydantic v2 (`VoiceTaskDraft`, `VoiceLaunchTokenPayload`, `VoiceTokenResponse`, `TaskCreatedEvent`) ופרומפט עברי-ישראלי המחייב סיכום של משפט אחד ואישור קולי מפורש לפני קריאת כלי כתיבה.
+- `mcp_bridge.py` (`MCPTaskBridge`): לקוח `httpx.AsyncClient` אל `POST /api/v1/mcp-server/tools/{create_workspace_task,list_recent_tasks}` עם כותרות `X-MCP-Caller: voice-agent`, `X-User-Role: developer`, `X-Tenant-ID: default`, Timeout של `10s` והודעות שגיאה בעברית.
+- `tools.py` & `worker.py`: `create_workspace_task` החוסם `confirmed=False` ללא פנייה ל-Bridge, `list_recent_tasks`, עטיפת `build_livekit_tools`, LiveKit Worker עם Gemini Live `RealtimeModel`, VAD/Barge-in, פרסום ל-data channel `voice_tasks` ו-`aiohttp` `GET /health` בפורט `8081`.
+
+## 2. Gateway Voice Auth & MCP Persistent Voice Tasks
+- **`services/api_gateway/voice_token.py` [NEW]:** `POST /api/v1/voice/token` מאמת `X-Voice-Access-Key` (`hmac.compare_digest`) או `launch_token` חד-פעמי HS256 (`purpose == "voice_launch"`, `sub` ב-Allowlist, מניעת Replay דרך `_UsedJtiStore`), מנפיק LiveKit Room JWT ל-15 דקות (`ops-voice-<12hex>`, `livekit.api.AccessToken` עם Fallback ל-`PyJWT`) ומחזיר `{token, room_name, livekit_url}`.
+- **`services/mcp_server_service/tools_voice_tasks.py` [NEW] & `tools_registry.py` [UPDATE]:** `create_workspace_task` (`DEV_ADMIN_ROLES`) ו-`list_recent_tasks` (`READ_ONLY_ROLES`) מעל SQLite (`VOICE_TASKS_DB_PATH`, ברירת מחדל `data/voice_tasks.db`), ניתוב אופציונלי `VOICE_ROUTE_TO_APEV=true` ל-`/api/v1/ops/apev/run` ופרסום `ops.run.completed` ל-Kafka (`TOOL_REGISTRY`: `27 -> 29` כלים).
+
+## 3. Telegram `/call` & Notification Dispatch (`services/notification_service/`)
+- **`services/voice_call_handler.py` [NEW], `command_router.py` & `telegram_client.py` [UPDATE]:** אימות קשיח `is_voice_user_authorized`, הנפקת `launch_token` ל-120 שניות, ושליחת כפתורי `🎙️ פתח שיחה בטלגרם` (`web_app`) ו-`🌐 פתח בדפדפן (לרכב/בלוטות')` (`url`), לצד פקודת `/call` וכפתור `"🎙️ שיחה קולית"`.
+- **`services/dispatcher.py` [UPDATE]:** טיפול מפורש באירוע `ops.run.completed` עם `source == "voice_webrtc"` (שדות `task_id`, `title`, `priority`, `project` עם ברירות מחדל בטוחות) ושליחה לערוץ `telegram`.
+
+## 4. Mobile PWA, LiveKit, Compose & Kubernetes
+- **`web/voice-pwa/`:** `index.html` (RTL עברית), `styles.css` (Liquid Glass), `app.js` (מחיקת `launch_token` עם `history.replaceState`, חיבור LiveKit WebRTC, Waveform ב-`<canvas>`, Wake Lock ו-data channel), `manifest.json`, `icon.svg`, `nginx.conf` (`/api/v1/voice/` ו-`/livekit/` WebSocket proxy) ו-`Dockerfile`.
+- **תשתית:** `infra/livekit/livekit.yaml`, שירותי `livekit-server`, `voice-agent`, `voice-pwa` ו-Volume מתמיד `voice_tasks_data:/app/data` ב-`docker-compose.yml` ו-`.env.example`, ומניפסטים חדשים/מעודכנים תחת `infra/k8s/base/{infra/livekit.yaml,services/voice-agent.yaml,services/voice-pwa.yaml,services/mcp-server-service.yaml,configmap.yaml,secret.example.yaml,ingress.yaml,kustomization.yaml}` ו-`overlays/local`.
+
+## 5. חבילת בדיקות שלב 15 (`tests/voice_agent/`)
+- `tests/voice_agent/test_voice_token.py`, `tests/voice_agent/test_voice_tools.py`, `tests/voice_agent/test_telegram_call.py` ועדכון ספירת הכלים (`29`) ב-`tests/test_mcp_server.py` ו-`tests/test_mcp_new_tools.py`.
+
+---
+
+# SPEC — Phase 16 — Enterprise Standards, AG-UI Control Plane & Autonomous Intelligence (`devworkspace-ops-crew`)
+
+מימוש 6 מסלולי תקנים ארגוניים ותצפיתיות מעל המיקרוסרוויסים הקיימים בתקרת `<=200 LOC` לכל מודול Python, עם `in_memory_fallback` מלא וללא שינויים ב-`app/`.
+
+## 1. Track 1 — MCP `2026-07-28` Specification (`services/mcp_server_service/`)
+- **`protocol_2026.py` [NEW, `<=200 LOC`]:**
+  - תמיכה ב-Stateless Core (`MCP-Protocol-Version: 2026-07-28`) ללא חובת לחיצת יד של Session.
+  - מימוש `server/discover` המחזיר יכולות שרת, גרסת פרוטוקול והרחבות (`io.modelcontextprotocol/tasks`, `io.modelcontextprotocol/apps`).
+  - חילוץ ואימות כותרות `Mcp-Method` ו-`Mcp-Name` (SEP-2243), הוספת רמזי Cache (`ttlMs`, `cacheScope`, SEP-2549) לרשימות `tools/list`, `prompts/list`, `resources/list`, מימוש `MRTR` (`resultType: "input_required"` + `inputRequests`/`inputResponses`, SEP-2322) ובנאי `build_mcp_app_payload(app_type, title, data)`.
+- **`tasks_extension.py` [NEW, `<=200 LOC`]:** הרחבת `io.modelcontextprotocol/tasks` (`tasks/create`, `tasks/get`, `tasks/update`, `subscriptions/listen`) עם אחסון In-Memory בטוח לבדיקות ול-K8s Stateless.
+- **`server.py` [UPDATE, `<=200 LOC`]:** חיווט `server/discover`, `tasks/*`, כותרות `Mcp-Method`/`Mcp-Name`, `MRTR` ורמזי Cache תוך שימור מלא של 29 הכלים ונקודות ה-JSON-RPC/REST הקיימות.
+
+## 2. Track 2 — Ops Control Plane (`AG-UI` + `A2UI`)
+- **`services/api_gateway/ag_ui_router.py` [NEW, `<=200 LOC`] & `main.py` [UPDATE, `<=200 LOC`]:**
+  - ייצוא `router = APIRouter(prefix="/api/v1/ag-ui", tags=["ag-ui"])` וחיווטו ב-`api_gateway/main.py` לפני נתיב ה-Proxy הכללי.
+  - `POST /api/v1/ag-ui/stream` (`text/event-stream`): משדר `RUN_STARTED`, `STATE_SNAPSHOT`, `TOOL_CALL_START`, `A2UI_SURFACE_UPDATE`, `HITL_INTERRUPT` (בסיכון `HIGH`/`CRITICAL`), `TEXT_MESSAGE_CONTENT` ו-`RUN_FINISHED`.
+  - `GET /api/v1/ag-ui/surfaces/demo`: מחזיר משטחי `A2UI` דקלרטיביים מאומתי Pydantic (כרטיס HITL v2, APEV DAG, KG Blast Radius, Audit Replay) עם `sanitize_a2ui_surface` החוסם תגיות `<script>` ו-HTML גולמי.
+- **`web/control-plane/` [NEW]:** `index.html`, `styles.css`, `app.js`, `nginx.conf`, `Dockerfile` — ממשק Control Plane כהה (RTL עברית + אנגלית) הצורך את `/api/v1/ag-ui/stream` ו-`/api/v1/ag-ui/surfaces/demo` עם מצב Demo אופליין.
+
+## 3. Track 3 — Agentic Identity & OWASP Agentic Top 10 2026
+- **`shared/token_exchange.py` [NEW, `<=200 LOC`]:**
+  - `exchange_delegated_token(...)` (`RFC 8693`): אכיפת צמצום הרשאות קשיח (`requested_scopes ⊆ subject_scopes`, `ttl_seconds <= 300`), הטמעת `sub`, `act` (שרשרת שחקנים מקוננת), `aud`/`resource` (`RFC 8707`), `scope`, `iss` (`RFC 9207`), `exp`, `iat`, `jti`.
+  - `verify_delegated_token(...)` ו-`verify_spiffe_id(spiffe_id, trust_domain="devworkspace.local")` לאימות `spiffe://<trust_domain>/ns/<ns>/sa/<service>`.
+- **`services/auth_service/token_exchange_router.py` [NEW, `<=200 LOC`] & `main.py` [UPDATE, `<=200 LOC`]:**
+  - ייצוא `router` וחיווטו ב-`auth_service/main.py`: `POST /oauth/token` (`urn:ietf:params:oauth:grant-type:token-exchange`), `GET /.well-known/oauth-client-metadata` (`CIMD`) ו-`POST /auth/spiffe/verify`.
+- **`evals/owasp_agentic_2026.py` [NEW, `<=200 LOC`]:** מריץ ביקורת דטרמיניסטית `run_owasp_agentic_audit()` על `ASI01`–`ASI10` (Guardrails, Token Attenuation, MCP Pinning, `<untrusted_data>`) ומחזיר `OwaspAuditReport` (10/10 בדיקות).
+
+## 4. Track 4 — Procedural Agent Skills (`SKILL.md` + `SkillScanner`) (`services/ops_agent_service/`)
+- **`skill_scanner.py` [NEW, `<=200 LOC`]:** סורק סטטי בסגנון `SkillSpector` (`scan_skill_content` → `SkillScanReport(safe, risk_score, severity, findings)`) המאתר Prompt Injection, תווי zero-width/BiDi (`\u200b`, `\u202e`), דליפת סודות (`os.environ`, `.env`, `curl.*token`, `base64`), פקודות RCE (`rm -rf`, `eval(`, `exec(`, `subprocess`) ו-`allowed_tools: ["*"]`.
+- **`skill_registry.py` [NEW, `<=200 LOC`]:** מפענח `parse_skill_md` (YAML frontmatter + Markdown), מחלקת `SkillRegistry` (רישום מותנה ב-`safe=True`), `match_skills_for_prompt` בשיטת Progressive Disclosure דו-לשונית (HE/EN), ו-`distill_run_to_skill_proposal` המפיק הצעת `skill_register_proposal` (`MEDIUM` HITL) סרוקה מראש ללא הפעלה אוטומטית.
+
+## 5. Track 5 & Track 6 — OTel GenAI SemConv v0.1.0, Online Trace Eval & Shadow/Canary Rollouts
+- **`shared/genai_semconv.py` [NEW, `<=200 LOC`]:** קבועים ובנאי תכונות `build_agent_span_attrs`, `build_tool_span_attrs`, `build_mcp_span_attrs`, `build_a2a_span_attrs` (`gen_ai.*`, `mcp.method.name`, `a2a.task.id`) ועזר `record_genai_span` התואם ל-OTel חי ולאספני טסטים בזיכרון.
+- **`services/audit_service/online_trace_eval.py` [NEW, `<=200 LOC`]:** `OnlineTraceEvaluator(sample_rate=0.1, drift_threshold=0.75)` הדוגם ריצות `agent_runs`, מדרג Latency SLA / Guardrails / Tool Groundedness / SemConv (`0.0..1.0`), ומחזיר אירוע `eval.online.drift_detected` בירידת ממוצע החלון מתחת לסף.
+- **`services/ops_agent_service/shadow_router.py` [NEW, `<=200 LOC`]:** `ShadowCanaryRouter` למצב `shadow` (הרצת מועמד ב-Read-Only קשיח `side_effects_allowed=False` ותיעוד `ShadowComparisonResult`) ולמצב `canary` (פיצול דטרמיניסטי לפי `tenant_id:session_id` עם `auto_rolled_back=True` בחריגת שגיאות/איכות).
+
+## 6. תשתית Docker Compose ו-Kubernetes (`Phase 16.6`)
+- **`docker-compose.yml` & `.env.example`:** הוספת שירות `control-plane` (`web/control-plane/Dockerfile`, פורט `${CONTROL_PLANE_PORT:-8091}:80`, `depends_on: [api-gateway]`, Healthcheck ב-`/control-plane/`) ומשתני סביבה של שלב 16 (`CONTROL_PLANE_PORT=8091`, `MCP_PROTOCOL_VERSION=2026-07-28`, `ONLINE_EVAL_SAMPLE_RATE=0.1`, `SHADOW_MODE_ENABLED=false`, `SPIFFE_TRUST_DOMAIN=devworkspace.local`, `SKILL_SCANNER_STRICT=true`).
+- **`infra/k8s/`:** יצירת `base/services/control-plane.yaml` (Deployment + ClusterIP `control-plane:80`), עדכון `base/{kustomization,ingress,configmap}.yaml` (נתיב `/control-plane` -> `control-plane:80`, `/api/v1/ag-ui` -> `api-gateway:8000`), ועדכון `overlays/local/kustomization.yaml` ו-`scripts/deploy-local.ps1` לבניית `devworkspace-control_plane:local`.
+
+## 7. חבילת בדיקות שלב 16 (`tests/`, כל קובץ `<=200 LOC`)
+- `tests/test_phase16_mcp_2026.py`, `tests/test_phase16_control_plane.py`, `tests/test_phase16_identity_owasp.py`, `tests/test_phase16_skills_scanner.py`, `tests/test_phase16_otel_shadow.py`.

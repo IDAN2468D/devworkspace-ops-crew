@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-agent
+  namespace: devworkspace-ops-crew
+  labels:
+    app: voice-agent
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: voice-agent
+  template:
+    metadata:
+      labels:
+        app: voice-agent
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: voice-agent
+          image: ghcr.io/idan2468d/devworkspace-voice_agent:latest
+          ports:
+            - containerPort: 8081
+              name: health
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          env:
+            - name: MCP_GATEWAY_URL
+              value: "http://mcp-server-service:8008"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: voice-agent
+  namespace: devworkspace-ops-crew
+  labels:
+    app: voice-agent
+spec:
+  selector:
+    app: voice-agent
+  ports:
+    - name: health
+      port: 8081
+      targetPort: 8081

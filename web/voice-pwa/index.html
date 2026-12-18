@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>סוכן משימות קולי</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <header class="glass-header">
+      <div class="brand">
+        <img src="icon.svg" alt="" class="brand-icon" width="32" height="32" />
+        <div>
+          <h1>סוכן משימות קולי</h1>
+          <p class="subtitle">DevWorkspace Ops Crew • Gemini Live</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="statusBadge" class="status-badge status-idle" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="statusText">מנותק</span>
+        </span>
+        <button id="keyToggleBtn" class="icon-btn" type="button" title="מפתח גישה מהירה" aria-label="מפתח גישה מהירה">
+          🔑
+        </button>
+      </div>
+    </header>
+
+    <section id="keyPanel" class="glass-card key-panel hidden" aria-label="הגדרת מפתח גישה">
+      <label for="accessKeyInput">מפתח גישה מהירה למסך הבית (אופציונלי):</label>
+      <div class="key-row">
+        <input id="accessKeyInput" type="password" placeholder="X-Voice-Access-Key" autocomplete="off" />
+        <button id="saveKeyBtn" class="secondary-btn" type="button">שמור</button>
+      </div>
+      <small class="hint">נשמר מקומית בדפדפן להפעלה בנגיעה אחת ללא טלגרם.</small>
+    </section>
+
+    <section class="glass-card stage-card" id="stageCard">
+      <div class="waveform-wrap">
+        <canvas id="waveformCanvas" width="600" height="140" aria-label="מד אודיו חי"></canvas>
+      </div>
+
+      <p id="helperText" class="helper-text">לחץ כדי להתחיל שיחה קולית חופשית בעברית</p>
+
+      <div class="controls">
+        <button id="callBtn" class="call-btn" type="button">
+          <span class="call-btn-icon" id="callBtnIcon">🎙️</span>
+          <span id="callBtnLabel">התחל שיחה</span>
+        </button>
+
+        <button id="muteBtn" class="mute-btn" type="button" disabled aria-pressed="false">
+          <span id="muteIcon">🔊</span>
+          <span id="muteLabel">השתק מיקרופון</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="glass-card feed-card" aria-label="משימות שנוצרו בשיחה">
+      <div class="feed-header">
+        <h2>משימות שנוצרו בשיחה</h2>
+        <span id="taskCount" class="count-pill">0</span>
+      </div>
+      <ul id="taskFeed" class="task-feed">
+        <li id="emptyFeedItem" class="empty-feed">עדיין לא נוצרו משימות בשיחה זו.</li>
+      </ul>
+    </section>
+  </main>
+
+  <div id="remoteAudioContainer" class="sr-only" aria-hidden="true"></div>
+</body>
+</html>

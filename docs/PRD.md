@@ -316,3 +316,54 @@
 
 - **תקרת מודולריות ובידוד קבצים:** כל קובץ Python חדש/מעודכן `<=200 LOC` (`agents_phase14.py <= 120 LOC`), **0 עריכות** ב-`agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py` ו-`app/`.
 - **בטיחות ואופליין:** כל כתיבה מנותבת דרך `HITL`, קריאות DB מוגבלות ל-Read-Only בלבד, ו-4 קובצי בדיקות חדשים (`test_agents_qa.py`, `test_agents_dba.py`, `test_agents_fitness.py`, `test_agents_eval_quality.py`) פועלים 100% אופליין.
+
+---
+
+# PRD — Phase 15 — Self-Hosted Voice Task Agent (`devworkspace-ops-crew`)
+
+- **תאריך עדכון:** `2026-12-17`
+
+## מטרת העדכון (Phase 15)
+
+הקמת **סוכן משימות קולי בזמן אמת ב-Self-Hosted WebRTC** (ללא ספקי טלפוניה בתשלום) המאפשר למפתח לדבר בעברית ישראלית טבעית מהטלגרם או מהרכב/בלוטות' דרך אפליקציית Mobile PWA, ליצור משימות ב-Workspace לאחר אישור קולי מפורש, לשמור אותן בהתמדה ב-SQLite דרך `mcp-server-service` ולקבל אישור חזרה בטלגרם.
+
+## דרישות פונקציונליות (Phase 15 — FR-15.1 עד FR-15.5)
+
+| מזהה | מודול / שירות | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-15.1** | **`voice-agent` (`services/voice_agent/`)** | Worker מבוסס LiveKit Agents + Gemini Live API (`RealtimeModel`) עם VAD/Barge-in, פרומפט עברי השומר מונחי DevOps באנגלית, חובת אישור קולי של משפט אחד (`confirmed=True`) לפני כתיבה, גשר `MCPTaskBridge` עם Fallback עברי ו-`GET /health` בפורט `8081`. | P0 |
+| **FR-15.2** | **Voice Token & Auth (`api_gateway/voice_token.py`)** | נקודת קצה `POST /api/v1/voice/token` התומכת ב-`X-Voice-Access-Key` (השוואת זמן קבוע) או ב-`launch_token` חד-פעמי חתום HS256 (`purpose="voice_launch"`, Allowlist של `TELEGRAM_ALLOWED_USER_IDS`, מניעת Replay ע"י `jti` TTL store), ומנפיקה LiveKit Room JWT ל-15 דקות (`ops-voice-*`) ללא דליפת סודות. | P0 |
+| **FR-15.3** | **MCP Persistent Voice Tasks (`tools_voice_tasks.py`)** | רישום 2 כלי MCP חדשים ב-`TOOL_REGISTRY` (`27 -> 29` כלים): `create_workspace_task` (`DEV_ADMIN_ROLES`) ו-`list_recent_tasks` (`READ_ONLY_ROLES`) עם התמדה ב-SQLite (`VOICE_TASKS_DB_PATH`), ניתוב אופציונלי ל-APEV (`VOICE_ROUTE_TO_APEV`) ופרסום אירוע `ops.run.completed` ל-Kafka. | P0 |
+| **FR-15.4** | **Telegram `/call` & Completion Dispatch** | פקודת `/call` וכפתור מקלדת `"🎙️ שיחה קולית"` ב-`notification-service` האוכפים Allowlist, מנפיקים `launch_token` ל-120 שניות ושולחים 2 כפתורים (`🎙️ פתח שיחה בטלגרם` Mini App + `🌐 פתח בדפדפן (לרכב/בלוטות')`); ועיצוב ייעודי ב-`dispatcher.py` לאירועי `ops.run.completed` ממקור `voice_webrtc`. | P0 |
+| **FR-15.5** | **Mobile-First PWA, LiveKit & Infra** | אפליקציית `web/voice-pwa/` (עברית RTL, Liquid Glass כהה, LiveKit WebRTC, מחיקת `launch_token` מההיסטוריה ב-`replaceState`, Waveform חי, Wake Lock ו-Nginx proxy ל-`/api/v1/voice/` ו-`/livekit/`), תצורת `infra/livekit/livekit.yaml`, שירותי `livekit-server`/`voice-agent`/`voice-pwa` ב-Docker Compose ו-Kubernetes Kustomize (`local` + `prod`). | P0 |
+
+## דרישות לא-פונקציונליות וממשל (Phase 15 NFRs)
+
+- **תקרת מודולריות (`AGENTS.md`):** כל קבצי ה-Python החדשים והמעודכנים תחת `services/` עומדים בתקרת `<=200 LOC` (`scripts/check_line_limits.py` PASS) ו-`0` עריכות ב-`app/`.
+- **אפס תלות בספקי טלפוניה בתשלום:** LiveKit עצמאי מקומי עם מתג משתני סביבה בלבד ל-LiveKit Cloud Free Tier, וכיסוי בדיקות אופליין מלא ב-`tests/voice_agent/`.
+
+---
+
+# PRD — Phase 16 — Enterprise Standards, AG-UI Control Plane & Autonomous Intelligence (`devworkspace-ops-crew`)
+
+- **תאריך עדכון:** `2026-12-18`
+
+## מטרת העדכון (Phase 16)
+
+יישור `DevWorkspace Ops Crew` לסטנדרטים הארגוניים של 2026 — פרוטוקול `MCP 2026-07-28`, ממשק שליטה וניהול חי (`Ops Control Plane` מעל `AG-UI` + `A2UI`), זהות סוכנית והאצלת הרשאות (`RFC 8693`/`8707`/`9207` + `CIMD` + `SPIFFE` + `OWASP Agentic Top 10 2026`), כישורים פרוצדורליים מאומתים (`Agent Skills SKILL.md` + `SkillScanner`), תצפיתיות `OpenTelemetry GenAI SemConv v0.1.0` עם הערכת Traces מקוונת (`Online Trace Eval`), ופריסות `Shadow & Canary` בטוחות עם Rollback אוטומטי — תוך שמירה קשיחה על תקרת `<=200 LOC` לכל קובץ Python ו-`0` עריכות ב-`app/`.
+
+## דרישות פונקציונליות (Phase 16 — FR-16.1 עד FR-16.6)
+
+| מזהה | מסלול / מודול | דרישה פונקציונלית | עדיפות |
+| :--- | :--- | :--- | :---: |
+| **FR-16.1** | **MCP `2026-07-28` Specification** (`protocol_2026.py`, `tasks_extension.py`, `server.py`) | תמיכה ב-Stateless Core (`MCP-Protocol-Version: 2026-07-28`), `server/discover`, כותרות `Mcp-Method`/`Mcp-Name` (SEP-2243), `MRTR` (`resultType: "input_required"` + `inputResponses`, SEP-2322), הרחבת `io.modelcontextprotocol/tasks` (`tasks/create|get|update`, `subscriptions/listen`), רמזי Cache (`ttlMs`/`cacheScope`, SEP-2549) ו-`MCP Apps` תוך תאימות מלאה ל-29 הכלים הקיימים. | P0 |
+| **FR-16.2** | **Ops Control Plane (`AG-UI` + `A2UI`)** (`ag_ui_router.py`, `web/control-plane/`) | חשיפת `POST /api/v1/ag-ui/stream` (`SSE` עם `RUN_STARTED`, `STATE_SNAPSHOT`, `TOOL_CALL_START`, `A2UI_SURFACE_UPDATE`, `HITL_INTERRUPT`, `TEXT_MESSAGE_CONTENT`, `RUN_FINISHED`) ו-`GET /api/v1/ag-ui/surfaces/demo` עם משטחי `A2UI` דקלרטיביים מאומתי Pydantic (`sanitize_a2ui_surface` ללא HTML/XSS) וממשק `web/control-plane/` RTL כהה ל-HITL v2, APEV DAG, KG Blast Radius ו-Audit Replay. | P0 |
+| **FR-16.3** | **Agentic Identity & OWASP 2026** (`shared/token_exchange.py`, `token_exchange_router.py`, `evals/owasp_agentic_2026.py`) | האצלת טוקנים `RFC 8693` עם צמצום הרשאות קשיח (`scope attenuation`, `ttl<=300s`), מחווני משאב `RFC 8707`, אימות מנפיק `RFC 9207`, נקודות קצה `POST /oauth/token`, `GET /.well-known/oauth-client-metadata` (`CIMD`) ו-`POST /auth/spiffe/verify` (`SPIFFE`), ומבחן ביקורת דטרמיניסטי `OWASP Agentic Top 10 2026` (`ASI01`–`ASI10`). | P0 |
+| **FR-16.4** | **Procedural Agent Skills (`SKILL.md` + `SkillScanner`)** (`skill_registry.py`, `skill_scanner.py`) | סורק אבטחה סטטי בסגנון `SkillSpector` לחסימת הזרקות פרומפט, תווי Unicode סמויים, דליפת סודות, RCE ו-wildcard tools; רישום `SKILL.md` עם Progressive Disclosure דו-לשוני (HE/EN); וזיקוק ריצות APEV מוצלחות להצעת `skill_register_proposal` (`MEDIUM` HITL, ללא הפעלה אוטומטית). | P0 |
+| **FR-16.5** | **OTel GenAI SemConv v0.1.0 & Online Trace Eval** (`shared/genai_semconv.py`, `online_trace_eval.py`) | קבועי ובנאי Spans תקניים ל-`gen_ai.*`, `mcp.*` ו-`a2a.*` עם `record_genai_span` בטוח לאופליין; ודגימת `OnlineTraceEvaluator` על ריצות חיות לחישוב ציון SLA/Guardrails/Groundedness/SemConv והפקת `eval.online.drift_detected` בירידה מתחת לסף. | P1 |
+| **FR-16.6** | **Shadow & Canary Agent Rollouts** (`shadow_router.py`) | נתב `ShadowCanaryRouter` התומך במצב `shadow` (הרצה מקבילה למועמד במצב Read-Only קשיח `side_effects_allowed=False` ללא השפעה על הפלט הראשי) ובמצב `canary` (פיצול דטרמיניסטי לפי `tenant_id:session_id` עם Rollback אוטומטי בחריגת שגיאות/איכות). | P1 |
+
+## דרישות לא-פונקציונליות וממשל (Phase 16 NFRs)
+
+- **תקרת מודולריות (`AGENTS.md`):** כל קובץ Python חדש או מעודכן נשמר `<=200 LOC` (`scripts/check_line_limits.py` PASS), עם **0 עריכות ב-`app/`**.
+- **עבודה אופליין ותאימות לאחור:** 100% כיסוי בדיקות אופליין ללא תלות ברשת חיצונית (`tests/test_phase16_*.py`), שמירה על כל הטסטים הקיימים ו-`80/80` Evals דטרמיניסטיים ב-`--strict`.

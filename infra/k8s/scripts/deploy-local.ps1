@@ -28,7 +28,8 @@ $Services = @(
     "scheduler_service",
     "notification_service",
     "mcp_server_service",
-    "audit_service"
+    "audit_service",
+    "voice_agent"
 )
 
 Write-Host "==> Verifying Kubernetes cluster connectivity..." -ForegroundColor Cyan
@@ -50,12 +51,16 @@ Write-Host "  Active context: $currentContext" -ForegroundColor Gray
 Invoke-Checked { kubectl cluster-info | Out-Null } "Unable to connect to Kubernetes cluster '$currentContext'."
 
 if (-not $SkipBuild) {
-    Write-Host "==> Building 10 microservice images with :local tag..." -ForegroundColor Cyan
+    Write-Host "==> Building $($Services.Count) microservice images + voice_pwa with :local tag..." -ForegroundColor Cyan
     foreach ($svc in $Services) {
         $tag = "devworkspace-${svc}:local"
         Write-Host "  Building $tag ..." -ForegroundColor Gray
         Invoke-Checked { docker build -f "services/$svc/Dockerfile" -t $tag . } "Docker build failed for $svc"
     }
+    Write-Host "  Building devworkspace-voice_pwa:local ..." -ForegroundColor Gray
+    Invoke-Checked { docker build -f "web/voice-pwa/Dockerfile" -t "devworkspace-voice_pwa:local" . } "Docker build failed for voice_pwa"
+    Write-Host "  Building devworkspace-control_plane:local ..." -ForegroundColor Gray
+    Invoke-Checked { docker build -f "web/control-plane/Dockerfile" -t "devworkspace-control_plane:local" . } "Docker build failed for control_plane"
 }
 
 Write-Host "==> Ensuring namespace '$Namespace' exists..." -ForegroundColor Cyan

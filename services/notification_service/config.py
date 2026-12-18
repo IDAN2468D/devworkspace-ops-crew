@@ -17,12 +17,16 @@ class NotificationSettings(BaseSettings):
 
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    telegram_allowed_user_ids: str = ""
     telegram_webhook_secret: str = ""
     telegram_polling_enabled: bool = True
     telegram_auto_execute: bool = False
     telegram_voice_reply_enabled: bool = True
     telegram_voice_name: str = "he-IL-HilaNeural"
     simli_mini_app_url: str = ""
+    voice_access_secret: str = ""
+    voice_pwa_public_url: str = "http://localhost:8090"
+    voice_launch_token_ttl_seconds: int = 120
 
     use_real_mcp: bool = False
     google_user_token_path: str = "./secrets/google_user_token.json"

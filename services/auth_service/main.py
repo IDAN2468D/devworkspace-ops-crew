@@ -27,6 +27,9 @@ from services.auth_service.routers.tokens import (  # noqa: F401
 from services.auth_service.routers.tokens import (
     router as tokens_router,
 )
+from services.auth_service.token_exchange_router import (
+    router as token_exchange_router,
+)
 from shared.errors import register_error_handlers
 from shared.events import KafkaEventBus
 from shared.observability import register_observability
@@ -62,6 +65,7 @@ init_tracing(app, settings.service_name)
 
 app.include_router(oauth_router)
 app.include_router(tokens_router)
+app.include_router(token_exchange_router)
 
 
 @app.get("/health")

@@ -351,3 +351,59 @@ cmd /c docker compose config -q
 
 ## שלב 14.5: אימות מלא (7 שערי אימות)
 - [x] הרצת כל 7 שערי האימות בהצלחה: `check_line_limits.py` PASS (12/12 קבצי Python `<=200 LOC`), `ruff check .` (0 errors), `pytest tests/ -v` (**451/451 passed**), `evals.runner --mode deterministic --strict` (**80/80**, `100%`), `docker compose config -q` PASS, ו-`kubectl kustomize` (`local` + `prod` PASS), עם `0` עריכות ב-`app/`, `agents.py`, `ops_run.py`, `ops_apev.py`, `apev_orchestrator.py`.
+
+---
+
+# PLAN — Phase 15 — Self-Hosted Voice Task Agent
+
+מדיניות Spec-First, תקרת `<=200 LOC` לכל קובץ Python (`scripts/check_line_limits.py`), **0 ספקי טלפוניה בתשלום** ו-**0 עריכות ב-`app/`**.
+
+## שלב 15.1: מיקרוסרוויס `services/voice_agent/`
+- [x] יצירת `services/voice_agent/{__init__,config,schemas,prompts,mcp_bridge,tools,worker}.py`, `requirements.txt` ו-`Dockerfile` (כולם `<=200 LOC`), עם LiveKit Agents, Gemini Live API, אישור קולי מפורש (`confirmed=True`) ו-`GET /health` בפורט `8081`.
+
+## שלב 15.2: Gateway Voice Token & MCP SQLite Voice Tasks
+- [x] יצירת `services/api_gateway/voice_token.py` (`POST /api/v1/voice/token` עם `X-Voice-Access-Key` / `launch_token` חד-פעמי + LiveKit JWT ל-15 דקות) וחיווט ב-`lifespan.py` ו-`main.py`.
+- [x] יצירת `services/mcp_server_service/tools_voice_tasks.py` (התמדת SQLite ב-`VOICE_TASKS_DB_PATH`, ניתוב אופציונלי ל-APEV ופרסום `ops.run.completed`) ורישום `create_workspace_task` ו-`list_recent_tasks` ב-`tools_registry.py` (`27 -> 29` כלים).
+
+## שלב 15.3: Telegram `/call` ו-Voice Task Dispatch
+- [x] יצירת `services/notification_service/services/voice_call_handler.py` וחיווט `/call` ו-`"🎙️ שיחה קולית"` ב-`command_router.py` ו-`telegram_client.py` (אימות Allowlist + `launch_token` ל-120 שניות + 2 כפתורי פתיחה).
+- [x] עדכון `services/notification_service/services/dispatcher.py` לעיצוב ושליחת אישורי `ops.run.completed` ממקור `voice_webrtc` לטלגרם.
+
+## שלב 15.4: Mobile PWA, LiveKit, Docker Compose & Kustomize
+- [x] יצירת `web/voice-pwa/` (עברית RTL, LiveKit WebRTC, Waveform, Wake Lock, Nginx proxy ו-Dockerfile) ו-`infra/livekit/livekit.yaml`.
+- [x] עדכון `docker-compose.yml`, `.env.example`, מניפסטים של `infra/k8s/base/` ו-`overlays/local`, ו-`scripts/deploy-local.ps1`.
+
+## שלב 15.5: בדיקות אוטומטיות, תיעוד ואימות מלא
+- [x] יצירת `tests/voice_agent/{__init__,test_voice_token,test_voice_tools,test_telegram_call}.py` (16 בדיקות) ועדכון ספירת כלי ה-MCP ל-`29` ב-`tests/test_mcp_server.py` ו-`tests/test_mcp_new_tools.py`.
+- [x] עדכון `docs/{PRD,SPEC,PLAN,STATE}.md` והרצת כלל שערי האימות (`ruff`, `check_line_limits.py`, `pytest`, `evals --strict`, `docker compose config`, `kubectl kustomize` `local` + `prod`).
+
+---
+
+# PLAN — Phase 16 — Enterprise Standards, AG-UI Control Plane & Autonomous Intelligence
+
+מדיניות Spec-First, תקרת `<=200 LOC` לכל קובץ Python (`scripts/check_line_limits.py`), **0 עריכות ב-`app/`**, ותמיכה אופליין מלאה בבדיקות.
+
+## שלב 16.0: Spec-First Governance Docs & Router Wiring
+- [x] עדכון `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md` בסעיף Phase 16 המכסה את כלל 6 המסלולים.
+- [x] חיווט `services/api_gateway/ag_ui_router.py` ב-`services/api_gateway/main.py` ו-`services/auth_service/token_exchange_router.py` ב-`services/auth_service/main.py` (`<=200 LOC`).
+
+## שלב 16.1: Track 1 — MCP `2026-07-28` Specification
+- [x] יצירת `services/mcp_server_service/protocol_2026.py` (`188 LOC`) ו-`tasks_extension.py` (`191 LOC`), עדכון `server.py` (`193 LOC`), וכתיבת `tests/test_phase16_mcp_2026.py` (`171 LOC`).
+
+## שלב 16.2: Track 2 — Ops Control Plane (`AG-UI` + `A2UI`)
+- [x] יצירת `services/api_gateway/ag_ui_router.py` (`170 LOC`), תיקיית `web/control-plane/` (`index.html`, `styles.css`, `app.js`, `nginx.conf`, `Dockerfile`), וכתיבת `tests/test_phase16_control_plane.py` (`176 LOC`).
+
+## שלב 16.3: Track 3 — Agentic Identity (`RFC 8693`/`8707`/`9207`, `CIMD`, `SPIFFE`) & OWASP 2026
+- [x] יצירת `shared/token_exchange.py` (`178 LOC`), `services/auth_service/token_exchange_router.py` (`114 LOC`), `evals/owasp_agentic_2026.py` (`185 LOC`), וכתיבת `tests/test_phase16_identity_owasp.py` (`167 LOC`).
+
+## שלב 16.4: Track 4 — Procedural Agent Skills (`SKILL.md` + `SkillScanner`)
+- [x] יצירת `services/ops_agent_service/skill_scanner.py` (`173 LOC`) ו-`skill_registry.py` (`198 LOC`), וכתיבת `tests/test_phase16_skills_scanner.py` (`158 LOC`).
+
+## שלב 16.5: Track 5 & Track 6 — OTel GenAI SemConv v0.1.0, Online Trace Eval & Shadow/Canary
+- [x] יצירת `shared/genai_semconv.py` (`199 LOC`), `services/audit_service/online_trace_eval.py` (`183 LOC`), `services/ops_agent_service/shadow_router.py` (`175 LOC`), וכתיבת `tests/test_phase16_otel_shadow.py` (`190 LOC`).
+
+## שלב 16.6: Docker Compose + Kubernetes Sync & Local K8s Rollout
+- [x] הוספת `control-plane` (`8091:80`) ל-`docker-compose.yml`, הוספת משתני Phase 16 ב-`.env.example` וב-`infra/k8s/base/configmap.yaml`, יצירת `infra/k8s/base/services/control-plane.yaml`, עדכון `kustomization.yaml`, `ingress.yaml`, `overlays/local/kustomization.yaml` ו-`infra/k8s/scripts/deploy-local.ps1`, ופריסה חיה ב-K8s המקומי (`control-plane` ו-`api-gateway` `1/1 Running`).
+
+## שלב 16.7: אימות מלא (6 שערי `AGENTS.md` + Kustomize)
+- [x] הרצת `check_line_limits.py` (PASS, `0` חריגות `>200 LOC`), `ruff check .` (0 errors), `pytest tests/ -v` (**518/518 passed**), `evals.runner --mode deterministic --strict` (**80/80**, `100%`), `docker compose config -q` (exit 0), `kubectl kustomize` (`local` + `prod` exit 0), ואימות `git diff --name-only app/` ריק.

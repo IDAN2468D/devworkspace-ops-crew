@@ -1,0 +1,168 @@
+(() => {
+  const ACCESS_KEY_STORAGE = "devworkspace_voice_access_key";
+  const params = new URLSearchParams(window.location.search);
+  let launchToken = params.get("launch_token") || "";
+  if (launchToken) window.history.replaceState({}, document.title, window.location.pathname);
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    badge: $("statusBadge"), statusText: $("statusText"), stage: $("stageCard"),
+    helper: $("helperText"), callBtn: $("callBtn"), callIcon: $("callBtnIcon"),
+    callLabel: $("callBtnLabel"), muteBtn: $("muteBtn"), muteIcon: $("muteIcon"),
+    muteLabel: $("muteLabel"), canvas: $("waveformCanvas"), feed: $("taskFeed"),
+    count: $("taskCount"), keyToggle: $("keyToggleBtn"), keyPanel: $("keyPanel"),
+    keyInput: $("accessKeyInput"), saveKey: $("saveKeyBtn"), audioBox: $("remoteAudioContainer"),
+  };
+
+  let room = null, isMuted = false, wakeLock = null, audioCtx = null, micStream = null, rafId = null, tasks = 0;
+  els.keyInput.value = localStorage.getItem(ACCESS_KEY_STORAGE) || "";
+
+  function setStatus(state, label, helper) {
+    els.badge.className = `status-badge status-${state}`;
+    els.statusText.textContent = label;
+    if (helper) els.helper.textContent = helper;
+    const active = state === "connected";
+    els.stage.classList.toggle("active-call", active);
+    els.callBtn.classList.toggle("in-call", active);
+    els.callIcon.textContent = active ? "📞" : "🎙️";
+    els.callLabel.textContent = active ? "סיים שיחה" : "התחל שיחה";
+    els.muteBtn.disabled = !active;
+  }
+
+  async function toggleWakeLock(enable) {
+    if (enable && "wakeLock" in navigator) {
+      try { wakeLock = await navigator.wakeLock.request("screen"); } catch { /* optional */ }
+    } else if (!enable && wakeLock) {
+      try { await wakeLock.release(); } catch { /* ignore */ }
+      wakeLock = null;
+    }
+  }
+
+  function startWaveform(stream) {
+    stopWaveform();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || !stream) return;
+    audioCtx = new AudioCtx();
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 128;
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const ctx = els.canvas.getContext("2d");
+    const draw = () => {
+      rafId = requestAnimationFrame(draw);
+      analyser.getByteFrequencyData(data);
+      const { width, height } = els.canvas;
+      ctx.clearRect(0, 0, width, height);
+      const barW = width / data.length;
+      for (let i = 0; i < data.length; i += 1) {
+        const h = (isMuted ? 0.06 : Math.max(0.06, data[i] / 255)) * (height - 18);
+        ctx.fillStyle = isMuted ? "#64748b" : "#38bdf8";
+        ctx.fillRect(i * barW + 2, (height - h) / 2, Math.max(3, barW - 4), h);
+      }
+    };
+    draw();
+  }
+
+  function stopWaveform() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+    if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+    els.canvas.getContext("2d").clearRect(0, 0, els.canvas.width, els.canvas.height);
+  }
+
+  function appendTask(item) {
+    const empty = $("emptyFeedItem");
+    if (empty) empty.remove();
+    tasks += 1;
+    els.count.textContent = String(tasks);
+    const li = document.createElement("li");
+    li.className = "task-item";
+    li.innerHTML = `<div class="task-top"><span class="task-id"></span><span class="task-priority"></span></div>
+      <div class="task-title"></div><div class="task-meta"></div>`;
+    li.querySelector(".task-id").textContent = item.task_id || `TASK-${tasks}`;
+    li.querySelector(".task-priority").textContent = item.priority || "medium";
+    li.querySelector(".task-title").textContent = item.title || item.summary || "משימה חדשה";
+    li.querySelector(".task-meta").textContent = `פרויקט: ${item.project || "general"}`;
+    els.feed.prepend(li);
+  }
+
+  async function fetchLiveKitCredentials() {
+    const savedKey = localStorage.getItem(ACCESS_KEY_STORAGE) || "";
+    const headers = { "Content-Type": "application/json" };
+    const body = {};
+    if (launchToken) {
+      body.launch_token = launchToken;
+      launchToken = "";
+    } else if (savedKey) {
+      headers["X-Voice-Access-Key"] = savedKey;
+    } else {
+      throw new Error("נדרש קישור מטלגרם (/call) או מפתח גישה שמור.");
+    }
+    const res = await fetch("/api/v1/voice/token", { method: "POST", headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      throw new Error(res.status === 401 ? "אין הרשאה או שהקישור פג תוקף — הפק /call חדש בטלגרם." : `שגיאת שרת (${res.status})`);
+    }
+    return res.json();
+  }
+
+  async function startCall() {
+    if (!window.LivekitClient) return setStatus("error", "שגיאה", "ספריית LiveKit לא נטענה.");
+    setStatus("connecting", "מתחבר...", "מאמת גישה ומתחבר לחדר הקולי...");
+    try {
+      const { token, livekit_url: livekitUrl } = await fetchLiveKitCredentials();
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const { Room, RoomEvent, Track } = window.LivekitClient;
+      room = new Room({ adaptiveStream: true, dynacast: true });
+      room.on(RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === Track.Kind.Audio) els.audioBox.appendChild(track.attach());
+      });
+      room.on(RoomEvent.DataReceived, (payload) => {
+        try {
+          const msg = JSON.parse(new TextDecoder().decode(payload));
+          if (msg.task_id || msg.type === "task_created") appendTask(msg);
+        } catch { /* ignore non-JSON data packets */ }
+      });
+      room.on(RoomEvent.Disconnected, () => cleanupCall("השיחה הסתיימה."));
+      const url = livekitUrl.startsWith("/") ? `${window.location.origin.replace(/^http/, "ws")}${livekitUrl}` : livekitUrl;
+      await room.connect(url, token);
+      await room.localParticipant.setMicrophoneEnabled(true);
+      isMuted = false;
+      startWaveform(micStream);
+      await toggleWakeLock(true);
+      setStatus("connected", "מחובר", "דבר בחופשיות — הסוכן מקשיב ומאשר לפני יצירת משימה.");
+    } catch (err) {
+      await cleanupCall(err.message || "החיבור נכשל.");
+      setStatus("error", "שגיאה", err.message || "החיבור נכשל.");
+    }
+  }
+
+  async function cleanupCall(helperMsg) {
+    if (room) { try { await room.disconnect(); } catch { /* ignore */ } room = null; }
+    els.audioBox.innerHTML = "";
+    stopWaveform();
+    await toggleWakeLock(false);
+    isMuted = false;
+    els.muteBtn.classList.remove("muted");
+    els.muteIcon.textContent = "🔊";
+    els.muteLabel.textContent = "השתק מיקרופון";
+    setStatus("idle", "מנותק", helperMsg || "לחץ כדי להתחיל שיחה קולית חופשית בעברית");
+  }
+
+  els.callBtn.addEventListener("click", () => (room ? cleanupCall() : startCall()));
+  els.muteBtn.addEventListener("click", async () => {
+    if (!room) return;
+    isMuted = !isMuted;
+    await room.localParticipant.setMicrophoneEnabled(!isMuted);
+    els.muteBtn.classList.toggle("muted", isMuted);
+    els.muteBtn.setAttribute("aria-pressed", String(isMuted));
+    els.muteIcon.textContent = isMuted ? "🔇" : "🔊";
+    els.muteLabel.textContent = isMuted ? "בטל השתקה" : "השתק מיקרופון";
+  });
+  els.keyToggle.addEventListener("click", () => els.keyPanel.classList.toggle("hidden"));
+  els.saveKey.addEventListener("click", () => {
+    localStorage.setItem(ACCESS_KEY_STORAGE, els.keyInput.value.trim());
+    els.keyPanel.classList.add("hidden");
+    els.helper.textContent = "מפתח הגישה נשמר מקומית.";
+  });
+})();

@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-pwa
+  namespace: devworkspace-ops-crew
+  labels:
+    app: voice-pwa
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: voice-pwa
+  template:
+    metadata:
+      labels:
+        app: voice-pwa
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: voice-pwa
+          image: ghcr.io/idan2468d/devworkspace-voice_pwa:latest
+          ports:
+            - containerPort: 80
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /voice/
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /voice/
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: voice-pwa
+  namespace: devworkspace-ops-crew
+  labels:
+    app: voice-pwa
+spec:
+  selector:
+    app: voice-pwa
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

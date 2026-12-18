@@ -14,6 +14,7 @@ resources:
   - infra/observability.yaml
   - infra/tracing.yaml
   - infra/cloudflared.yaml
+  - infra/livekit.yaml
   - services/api-gateway.yaml
   - services/auth-service.yaml
   - services/hitl-service.yaml
@@ -24,4 +25,7 @@ resources:
   - services/notification-service.yaml
   - services/mcp-server-service.yaml
   - services/audit-service.yaml
+  - services/voice-agent.yaml
+  - services/voice-pwa.yaml
+  - services/control-plane.yaml
   - ingress.yaml

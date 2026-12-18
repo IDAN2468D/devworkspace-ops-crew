@@ -2,10 +2,12 @@ import inspect
 import time
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 
 from services.mcp_server_service import prompts as mcp_prompts
+from services.mcp_server_service import protocol_2026 as mcp_2026
 from services.mcp_server_service import resources as mcp_resources
+from services.mcp_server_service import tasks_extension as mcp_tasks
 from services.mcp_server_service import tools_registry as mcp_tools
 from services.mcp_server_service.config import get_mcp_server_settings
 from services.mcp_server_service.resources import RESOURCE_REGISTRY
@@ -17,11 +19,7 @@ from shared.rbac import check_mcp_tool_permission, check_permission, parse_role
 from shared.tracing import init_tracing
 
 settings = get_mcp_server_settings()
-app = FastAPI(
-    title="DevWorkspace Custom MCP Server",
-    version="2.1.0",
-    description="Unified MCP Gateway (Streamable HTTP / JSON-RPC 2.0) exposing Ops & Dev tools, prompts, and resources",
-)
+app = FastAPI(title="DevWorkspace Custom MCP Server", version="2.2.0", description="Unified MCP Gateway (JSON-RPC 2.0 / MCP 2026-07-28)")
 metrics_registry = register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
 init_tracing(app, settings.service_name)
@@ -31,9 +29,7 @@ def _resolve_caller(request: Request) -> str:
     return "ops-agent" if request.headers.get("x-mcp-caller", "").strip().lower() == "ops-agent" else "external"
 
 
-def _verify_mcp_auth(
-    request: Request, *, tool_name: str | None = None, arguments: dict[str, Any] | None = None
-) -> tuple[str, str]:
+def _verify_mcp_auth(request: Request, *, tool_name: str | None = None, arguments: dict[str, Any] | None = None) -> tuple[str, str]:
     tenant_id = request.headers.get("x-tenant-id", "").strip() or DEFAULT_TENANT_ID
     role = parse_role(request.headers.get("x-user-role") or DEFAULT_ROLE).value
     if settings.auth_required:
@@ -52,9 +48,7 @@ def _verify_mcp_auth(
     return role, tenant_id
 
 
-async def _invoke_tool(
-    name: str, arguments: dict[str, Any], *, caller: str = "external", role: str = DEFAULT_ROLE, tenant_id: str = DEFAULT_TENANT_ID
-) -> Any:
+async def _invoke_tool(name: str, arguments: dict[str, Any], *, caller: str = "external", role: str = DEFAULT_ROLE, tenant_id: str = DEFAULT_TENANT_ID) -> Any:
     entry = mcp_tools.get_tool_entry(name)
     if not entry:
         raise HTTPException(status_code=404, detail=f"Unknown MCP tool '{name}'")
@@ -79,10 +73,8 @@ async def _invoke_tool(
         raise HTTPException(status_code=502, detail=f"MCP tool '{name}' failed: {exc}") from exc
     finally:
         metrics_registry.observe_custom_latency(
-            "mcp_tool_latency_seconds",
-            "Latency of Custom MCP Server tool executions in seconds.",
-            {"service": settings.service_name, "tool": name, "status": status_label, "caller": caller},
-            time.perf_counter() - t0,
+            "mcp_tool_latency_seconds", "Latency of Custom MCP Server tool executions in seconds.",
+            {"service": settings.service_name, "tool": name, "status": status_label, "caller": caller}, time.perf_counter() - t0,
         )
 
 
@@ -98,10 +90,7 @@ async def _read_resource_with_metrics(uri: str, *, role: str, tenant_id: str) ->
         status_label = "not_found"
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     finally:
-        metrics_registry.inc_counter(
-            "mcp_resource_reads_total", "Total number of Custom MCP Server resource reads.",
-            {"service": settings.service_name, "template": template, "status": status_label},
-        )
+        metrics_registry.inc_counter("mcp_resource_reads_total", "Total number of Custom MCP Server resource reads.", {"service": settings.service_name, "template": template, "status": status_label})
 
 
 def _get_prompt_with_metrics(name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -115,10 +104,7 @@ def _get_prompt_with_metrics(name: str, arguments: dict[str, Any] | None = None)
         status_label = "client_error"
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
-        metrics_registry.inc_counter(
-            "mcp_prompt_requests_total", "Total number of Custom MCP Server prompt requests.",
-            {"service": settings.service_name, "prompt_name": name, "status": status_label},
-        )
+        metrics_registry.inc_counter("mcp_prompt_requests_total", "Total number of Custom MCP Server prompt requests.", {"service": settings.service_name, "prompt_name": name, "status": status_label})
 
 
 @app.get("/health")
@@ -139,8 +125,7 @@ def list_tools(request: Request) -> dict[str, Any]:
 @app.post("/api/v1/mcp-server/tools/{tool_name}")
 async def call_tool_rest(tool_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
     role, tenant_id = _verify_mcp_auth(request, tool_name=tool_name, arguments=body)
-    res = await _invoke_tool(tool_name, body, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)
-    return {"tool": tool_name, "result": res}
+    return {"tool": tool_name, "result": await _invoke_tool(tool_name, body, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)}
 
 
 @app.get("/api/v1/mcp-server/resources")
@@ -165,29 +150,42 @@ def get_prompt_rest(prompt_name: str, body: dict[str, Any], request: Request) ->
 
 @app.post("/mcp")
 @app.post("/api/v1/mcp-server/rpc")
-async def mcp_jsonrpc(payload: dict[str, Any], request: Request) -> dict[str, Any]:
-    """Streamable HTTP JSON-RPC 2.0 endpoint for internal agents and external MCP clients."""
+async def mcp_jsonrpc(payload: dict[str, Any], request: Request, response: Response) -> dict[str, Any]:
+    """Streamable HTTP JSON-RPC 2.0 endpoint (MCP 2024-11-05 & stateless 2026-07-28)."""
     req_id, method, params = payload.get("id"), str(payload.get("method") or ""), payload.get("params") or {}
+    try:
+        hdr_meta = mcp_2026.extract_and_validate_mcp_headers(request.headers, method, params)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    mcp_2026.apply_response_headers(response.headers, hdr_meta)
     is_tool_call = method == "tools/call"
-    role, tenant_id = _verify_mcp_auth(
-        request,
-        tool_name=str(params.get("name") or "") if is_tool_call else None,
-        arguments=(params.get("arguments") or {}) if is_tool_call else None,
-    )
+    role, tenant_id = _verify_mcp_auth(request, tool_name=str(params.get("name") or "") if is_tool_call else None, arguments=(params.get("arguments") or {}) if is_tool_call else None)
     if method == "initialize":
-        result: Any = {"protocolVersion": "2024-11-05", "serverInfo": {"name": settings.service_name, "version": "2.1.0"}, "capabilities": {"tools": {}, "resources": {}, "prompts": {}}}
+        result: Any = mcp_2026.build_initialize_result(settings.service_name, str(hdr_meta["protocol_version"]))
+    elif method == "server/discover":
+        result = mcp_2026.build_server_discover(settings.service_name, tools_count=len(TOOL_REGISTRY), resources_count=len(RESOURCE_REGISTRY), prompts_count=len(mcp_prompts.PROMPT_REGISTRY))
+    elif method in mcp_tasks.TASK_RPC_METHODS:
+        try:
+            result = mcp_tasks.handle_tasks_rpc(method, params, tenant_id=tenant_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     elif method == "tools/list":
-        result = {"tools": mcp_tools.list_tool_definitions()}
+        result = mcp_2026.attach_cache_hints({"tools": mcp_tools.list_tool_definitions()}, method)
     elif is_tool_call:
-        result = {"content": await _invoke_tool(str(params.get("name") or ""), params.get("arguments") or {}, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)}
-    elif method == "resources/list":
-        result = {"resources": mcp_resources.list_static_resources()}
-    elif method == "resources/templates/list":
-        result = {"resourceTemplates": mcp_resources.list_resource_templates()}
+        tool_name, tool_args = str(params.get("name") or ""), params.get("arguments") or {}
+        mrtr_res = None
+        if mcp_2026.is_stateless_2026(request.headers) or any(k in params for k in mcp_2026.MRTR_TRIGGER_KEYS):
+            mrtr_res, tool_args = mcp_2026.evaluate_mrtr_tool_call(tool_name, tool_args, mcp_tools.get_tool_entry(tool_name), params)
+        result = mrtr_res if mrtr_res is not None else {"content": await _invoke_tool(tool_name, tool_args, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)}
+    elif method in ("resources/list", "resources/templates/list"):
+        body = {"resources": mcp_resources.list_static_resources()} if method == "resources/list" else {"resourceTemplates": mcp_resources.list_resource_templates()}
+        result = mcp_2026.attach_cache_hints(body, method)
     elif method == "resources/read":
         result = await _read_resource_with_metrics(str(params.get("uri") or ""), role=role, tenant_id=tenant_id)
     elif method == "prompts/list":
-        result = {"prompts": mcp_prompts.list_prompts()}
+        result = mcp_2026.attach_cache_hints({"prompts": mcp_prompts.list_prompts()}, method)
     elif method == "prompts/get":
         result = _get_prompt_with_metrics(str(params.get("name") or ""), params.get("arguments") or {})
     else:

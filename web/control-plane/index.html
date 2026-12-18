@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090b10" />
+  <title>לוח בקרה תפעולי • Ops Control Plane (AG-UI + A2UI)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <main class="shell">
+    <header class="glass-bar top-header">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">OP</div>
+        <div>
+          <h1>לוח בקרה תפעולי • Ops Control Plane</h1>
+          <p class="subtitle">DevWorkspace Ops Crew • AG-UI SSE + A2UI Declarative Surfaces</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="connectionBadge" class="status-pill status-idle" role="status" aria-live="polite">
+          <span class="dot"></span>
+          <span id="connectionLabel">טוען משטחים...</span>
+        </span>
+        <button id="dirToggleBtn" class="ghost-btn" type="button" title="החלף כיוון RTL/LTR">RTL / EN</button>
+        <button id="refreshBtn" class="ghost-btn" type="button">רענן משטחים</button>
+      </div>
+    </header>
+
+    <section class="glass-card stream-panel" aria-label="הפעלת זרם AG-UI">
+      <div class="panel-head">
+        <h2>זרם אירועי AG-UI בזמן אמת • Live AG-UI Stream</h2>
+        <span id="runMeta" class="mono-meta">idle</span>
+      </div>
+      <form id="streamForm" class="stream-form">
+        <input
+          id="promptInput"
+          type="text"
+          value="בדוק השפעת פריסה של api-gateway והפעל שער HITL v2"
+          placeholder="הזן פקודת Ops או שאילתת אבחון..."
+          required
+        />
+        <select id="riskSelect" aria-label="רמת סיכון">
+          <option value="LOW">Risk: LOW</option>
+          <option value="MEDIUM">Risk: MEDIUM</option>
+          <option value="HIGH" selected>Risk: HIGH (HITL)</option>
+          <option value="CRITICAL">Risk: CRITICAL (HITL)</option>
+        </select>
+        <select id="surfaceSelect" aria-label="משטח יעד A2UI">
+          <option value="hitl_v2_approval" selected>HITL v2 Approval</option>
+          <option value="apev_dag_status">APEV DAG Pipeline</option>
+          <option value="kg_blast_radius">Bi-Temporal KG Blast Radius</option>
+          <option value="audit_replay_diff">Audit Replay Diff</option>
+        </select>
+        <button id="runStreamBtn" class="primary-btn" type="submit">הפעל זרם AG-UI</button>
+      </form>
+
+      <div class="timeline-wrap">
+        <div class="timeline-head">
+          <span>ציר אירועי SSE • AG-UI Event Timeline</span>
+          <span id="eventCount" class="count-pill">0</span>
+        </div>
+        <ol id="eventTimeline" class="event-timeline">
+          <li class="empty-note">לחץ "הפעל זרם AG-UI" כדי לצפות ברצף האירועים החי.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section aria-label="משטחי A2UI דקלרטיביים">
+      <div class="section-head">
+        <h2>משטחי A2UI דקלרטיביים • Declarative A2UI Surfaces</h2>
+        <span class="subtitle">Zero raw HTML • Schema-validated JSON rendering</span>
+      </div>
+      <div id="surfaceGrid" class="surface-grid"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
