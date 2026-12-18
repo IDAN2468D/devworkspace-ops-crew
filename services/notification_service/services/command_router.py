@@ -11,6 +11,7 @@ from services.notification_service.multimodal import (
     has_photo_message,
     has_voice_message,
 )
+from services.notification_service.services import phase16_commands
 from services.notification_service.services.batch_commands import handle_approve_low_command
 from services.notification_service.services.dispatcher import resolve_hook, settings
 from services.notification_service.services.ops_commands import handle_ops_command
@@ -99,7 +100,8 @@ async def _dispatch_slash_command(
             chat_id,
             f"{_build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
-            "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד",
+            "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
+            f"{phase16_commands.PHASE16_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
 
@@ -107,6 +109,8 @@ async def _dispatch_slash_command(
         return await handle_weather_command(chat_id, args)
     if cmd == "/ops":
         return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
+    if cmd in phase16_commands.PHASE16_COMMANDS:
+        return await phase16_commands.handle_phase16_command(cmd, chat_id, args, send_safe, control_plane_url=settings.control_plane_url)
 
     if cmd in ("/task", "/run"):
         if not args:

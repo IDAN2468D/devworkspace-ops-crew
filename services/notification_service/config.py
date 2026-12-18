@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +28,7 @@ class NotificationSettings(BaseSettings):
     voice_access_secret: str = ""
     voice_pwa_public_url: str = "http://localhost:8090"
     voice_launch_token_ttl_seconds: int = 120
+    control_plane_url: str = Field(default="http://localhost:8091/control-plane/")
 
     use_real_mcp: bool = False
     google_user_token_path: str = "./secrets/google_user_token.json"
