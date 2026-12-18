@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from services.voice_agent.mcp_bridge import MCPTaskBridge
 from services.voice_agent.schemas import TaskPriority, VoiceTaskDraft
+from services.voice_agent.tools_google import build_google_read_tools
 
 logger = logging.getLogger(__name__)
 
@@ -191,4 +192,9 @@ def build_livekit_tools(
             telegram_chat_id=telegram_chat_id,
         )
 
-    return [create_workspace_task_tool, list_recent_tasks_tool, run_personal_or_ops_request_tool]
+    return [
+        create_workspace_task_tool,
+        list_recent_tasks_tool,
+        *build_google_read_tools(decorator),
+        run_personal_or_ops_request_tool,
+    ]
