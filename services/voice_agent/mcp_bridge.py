@@ -82,7 +82,7 @@ class MCPTaskBridge:
                 timeout=effective_timeout,
             )
         except httpx.TimeoutException:
-            logger.warning("MCP tool '%s' timed out after %.1fs", tool_name, self.timeout)
+            logger.warning("MCP tool '%s' timed out after %.1fs", tool_name, effective_timeout)
             return {"ok": False, "error": "timeout", "message": _TIMEOUT_HE_MSG}
         except httpx.HTTPError as exc:
             logger.warning("MCP tool '%s' unreachable: %s", tool_name, exc)
@@ -174,5 +174,5 @@ class MCPTaskBridge:
         return await self._post_tool(
             "invoke_ops_crew",
             payload,
-            timeout_override=max(self.timeout, 30.0),
+            timeout_override=max(self.timeout, 60.0),
         )

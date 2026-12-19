@@ -20,6 +20,7 @@ from services.ops_agent_service.memory import ConversationMemoryStore
 from services.ops_agent_service.model_router import ModelRouter
 from services.ops_agent_service.routers.ops_apev import router as apev_router
 from services.ops_agent_service.routers.ops_catalog import router as catalog_router
+from services.ops_agent_service.routers.ops_google_read import router as google_read_router
 from services.ops_agent_service.routers.ops_graph import FeedbackRequest
 from services.ops_agent_service.routers.ops_graph import router as graph_router
 from services.ops_agent_service.routers.ops_run import (
@@ -158,6 +159,7 @@ app.include_router(run_router)
 app.include_router(apev_router)
 app.include_router(graph_router)
 app.include_router(catalog_router)
+app.include_router(google_read_router)
 
 
 @app.get("/health")

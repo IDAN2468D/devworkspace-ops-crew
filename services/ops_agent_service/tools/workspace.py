@@ -1,9 +1,11 @@
 import json
-from datetime import UTC, datetime
-from typing import Any
 
 from pydantic import BaseModel, Field
 
+from services.ops_agent_service.tools.google_read_helpers import (
+    fetch_live_calendar_by_day,
+    fetch_live_gmail_by_day,
+)
 from services.ops_agent_service.tools.registry import (
     _enqueue_hitl,
     enforce_tool_rbac,
@@ -14,7 +16,10 @@ from shared.google_auth import google_api_request
 
 
 class FetchEmailsArgs(BaseModel):
-    limit: int = Field(default=5, ge=1, le=50)
+    limit: int = Field(default=20, ge=1, le=50)
+    query: str = Field(default="", max_length=300)
+    days: int | None = Field(default=None, ge=1, le=365)
+    include_read: bool = Field(default=True)
 
 
 class GmailMessageArgs(BaseModel):
@@ -46,41 +51,31 @@ class CalendarEventArgs(BaseModel):
     description: str = Field(default="", max_length=5000)
 
 
-def fetch_unread_emails_mock(limit: int = 5) -> str:
-    """Fetch recent unread Gmail messages (live Gmail API when USE_REAL_MCP=true, else local mock)."""
+class FetchCalendarArgs(BaseModel):
+    limit: int = Field(default=50, ge=1, le=50)
+    days_ahead: int = Field(default=14, ge=0, le=365)
+    days_back: int = Field(default=0, ge=0, le=365)
+    start_date: str = Field(default="", max_length=64)
+    end_date: str = Field(default="", max_length=64)
+
+
+def fetch_unread_emails_mock(limit: int = 20, query: str = "", days: int | None = None, include_read: bool = True) -> str:
+    """Fetch Gmail messages (all or unread, up to 50) with optional Gmail query/days filter and day grouping."""
     enforce_tool_rbac("fetch_unread_emails_mock")
-    args = validate_tool_args(FetchEmailsArgs, limit=limit)
+    args = validate_tool_args(FetchEmailsArgs, limit=limit, query=query, days=days, include_read=include_read)
     if settings.use_real_mcp:
         try:
-            list_resp = google_api_request(
-                "GET", "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-                settings.google_user_token_path, params={"q": "is:unread", "maxResults": max(1, min(args.limit, 10))},
+            live = fetch_live_gmail_by_day(
+                settings.google_user_token_path,
+                limit=args.limit, query=args.query, days=args.days, include_read=args.include_read,
             )
-            if list_resp is not None and list_resp.status_code == 200:
-                items: list[dict[str, Any]] = []
-                for msg in (list_resp.json().get("messages") or [])[: args.limit]:
-                    msg_id = msg.get("id")
-                    if not msg_id:
-                        continue
-                    detail_resp = google_api_request(
-                        "GET", f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{msg_id}",
-                        settings.google_user_token_path,
-                        params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]},
-                    )
-                    if detail_resp is not None and detail_resp.status_code == 200:
-                        d = detail_resp.json()
-                        hdrs = {h["name"].lower(): h["value"] for h in (d.get("payload") or {}).get("headers", []) if "name" in h and "value" in h}
-                        items.append({
-                            "id": msg_id, "from": hdrs.get("from", ""), "subject": hdrs.get("subject", "(No Subject)"),
-                            "date": hdrs.get("date", ""), "snippet": d.get("snippet", ""),
-                            "url": f"https://mail.google.com/mail/u/0/#inbox/{msg_id}",
-                        })
-                return json.dumps({"mode": "live", "unread_emails": items}, ensure_ascii=False)
+            if live is not None:
+                return json.dumps(live, ensure_ascii=False)
         except Exception:
             pass
     mock_emails = [
-        {"id": "msg_101", "from": "recruiter@startup.io", "subject": "Back End AI Engineer - Technical Interview", "snippet": "נשמח לתאם שיחת היכרות טכנית השבוע על ניסיון ב-Python ו-Multi-Agent.", "url": "https://mail.google.com/mail/u/0/#inbox/msg_101"},
-        {"id": "msg_102", "from": "notifications@github.com", "subject": "[mcp-ai-ide-core] CI workflow failed on main", "snippet": "Pytest failed on test_hitl_gate.py after PR #14.", "url": "https://mail.google.com/mail/u/0/#inbox/msg_102"},
+        {"id": "msg_101", "day": "2026-12-18", "from": "recruiter@startup.io", "subject": "Back End AI Engineer - Technical Interview", "snippet": "נשמח לתאם שיחת היכרות טכנית השבוע על ניסיון ב-Python ו-Multi-Agent.", "url": "https://mail.google.com/mail/u/0/#inbox/msg_101"},
+        {"id": "msg_102", "day": "2026-12-17", "from": "notifications@github.com", "subject": "[mcp-ai-ide-core] CI workflow failed on main", "snippet": "Pytest failed on test_hitl_gate.py after PR #14.", "url": "https://mail.google.com/mail/u/0/#inbox/msg_102"},
     ]
     return json.dumps(mock_emails[: args.limit], ensure_ascii=False)
 
@@ -104,33 +99,30 @@ def list_drive_inbox_mock() -> str:
     ], ensure_ascii=False)
 
 
-def list_upcoming_calendar_events_mock() -> str:
-    """List upcoming Google Calendar events (live Calendar API when USE_REAL_MCP=true, else local mock)."""
+def list_upcoming_calendar_events_mock(
+    limit: int = 50, days_ahead: int = 14, days_back: int = 0, start_date: str = "", end_date: str = "",
+) -> str:
+    """List Google Calendar events (up to 50) across a day/date range, grouped by day."""
     enforce_tool_rbac("list_upcoming_calendar_events_mock")
+    args = validate_tool_args(
+        FetchCalendarArgs, limit=limit, days_ahead=days_ahead, days_back=days_back,
+        start_date=start_date, end_date=end_date,
+    )
     if settings.use_real_mcp:
         try:
-            resp = google_api_request(
-                "GET", "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+            live = fetch_live_calendar_by_day(
                 settings.google_user_token_path,
-                params={"timeMin": datetime.now(UTC).isoformat(), "singleEvents": "true", "orderBy": "startTime", "maxResults": 10},
+                limit=args.limit, days_ahead=args.days_ahead, days_back=args.days_back,
+                start_date=args.start_date, end_date=args.end_date,
             )
-            if resp is not None and resp.status_code == 200:
-                events = [
-                    {
-                        "id": ev.get("id"), "summary": ev.get("summary", "(ללא כותרת)"),
-                        "start": (ev.get("start") or {}).get("dateTime") or (ev.get("start") or {}).get("date"),
-                        "end": (ev.get("end") or {}).get("dateTime") or (ev.get("end") or {}).get("date"),
-                        "html_link": ev.get("htmlLink"),
-                    }
-                    for ev in (resp.json().get("items") or [])
-                ]
-                return json.dumps({"mode": "live", "events": events}, ensure_ascii=False)
+            if live is not None:
+                return json.dumps(live, ensure_ascii=False)
         except Exception:
             pass
     return json.dumps({
         "events": [
-            {"id": "evt_201", "summary": "Daily Standup", "start": "2026-11-29T09:30:00+02:00", "end": "2026-11-29T10:00:00+02:00"},
-            {"id": "evt_202", "summary": "Architecture Review", "start": "2026-11-29T14:00:00+02:00", "end": "2026-11-29T15:00:00+02:00"},
+            {"id": "evt_201", "day": "2026-11-29", "summary": "Daily Standup", "start": "2026-11-29T09:30:00+02:00", "end": "2026-11-29T10:00:00+02:00", "location": ""},
+            {"id": "evt_202", "day": "2026-11-29", "summary": "Architecture Review", "start": "2026-11-29T14:00:00+02:00", "end": "2026-11-29T15:00:00+02:00", "location": ""},
         ],
         "free_slots": [
             {"start": "2026-11-29T11:00:00+02:00", "end": "2026-11-29T12:30:00+02:00"},
