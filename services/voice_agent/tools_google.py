@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from typing import Any
+from typing import Annotated, Any
 
 import httpx
+from pydantic import Field
 
 _DEFAULT_OPS_URL = "http://ops-agent-service:8004"
 
@@ -72,10 +73,10 @@ def build_google_read_tools(decorator: Callable[..., Any]) -> list[Any]:
 
     @decorator
     async def read_gmail_emails_tool(
-        limit: int = 20,
-        query: str = "",
-        days: int = 0,
-        include_read: bool = True,
+        limit: Annotated[int, Field(default=20)] = 20,
+        query: Annotated[str, Field(default="")] = "",
+        days: Annotated[int, Field(default=0)] = 0,
+        include_read: Annotated[bool, Field(default=True)] = True,
     ) -> dict[str, Any]:
         """Read Gmail emails directly (fast, <1s) with optional days filter, query, and by-day grouping."""
         return await read_gmail_by_day_direct(
@@ -84,11 +85,11 @@ def build_google_read_tools(decorator: Callable[..., Any]) -> list[Any]:
 
     @decorator
     async def read_calendar_events_tool(
-        limit: int = 50,
-        days_ahead: int = 14,
-        days_back: int = 0,
-        start_date: str = "",
-        end_date: str = "",
+        limit: Annotated[int, Field(default=50)] = 50,
+        days_ahead: Annotated[int, Field(default=14)] = 14,
+        days_back: Annotated[int, Field(default=0)] = 0,
+        start_date: Annotated[str, Field(default="")] = "",
+        end_date: Annotated[str, Field(default="")] = "",
     ) -> dict[str, Any]:
         """Read Google Calendar events directly (fast, <1s) across day/date ranges grouped by day."""
         return await read_calendar_by_day_direct(

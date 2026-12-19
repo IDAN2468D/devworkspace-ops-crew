@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from services.voice_agent.mcp_bridge import MCPTaskBridge
 from services.voice_agent.schemas import TaskPriority, VoiceTaskDraft
@@ -147,10 +147,10 @@ def build_livekit_tools(
     @decorator
     async def create_workspace_task_tool(
         title: str,
-        description: str = "",
-        priority: TaskPriority = "medium",
-        project: str = "general",
-        confirmed: bool = False,
+        description: Annotated[str, Field(default="")] = "",
+        priority: Annotated[TaskPriority, Field(default="medium")] = "medium",
+        project: Annotated[str, Field(default="general")] = "general",
+        confirmed: Annotated[bool, Field(default=False)] = False,
     ) -> dict[str, Any]:
         """Create a workspace task after the user explicitly confirms verbally."""
         res = await create_workspace_task(
@@ -171,8 +171,8 @@ def build_livekit_tools(
 
     @decorator
     async def list_recent_tasks_tool(
-        limit: int = 5,
-        project: str = "",
+        limit: Annotated[int, Field(default=5)] = 5,
+        project: Annotated[str, Field(default="")] = "",
     ) -> dict[str, Any]:
         """List recent workspace tasks, optionally filtered by project."""
         return await list_recent_tasks(limit=limit, project=project or None, bridge=bridge)
@@ -180,8 +180,8 @@ def build_livekit_tools(
     @decorator
     async def run_personal_or_ops_request_tool(
         prompt: str,
-        is_mutating: bool = False,
-        confirmed: bool = False,
+        is_mutating: Annotated[bool, Field(default=False)] = False,
+        confirmed: Annotated[bool, Field(default=False)] = False,
     ) -> dict[str, Any]:
         """Run Gmail (read/search/send), Google Calendar, Weather, Personal, or DevOps requests."""
         return await run_personal_or_ops_request(
