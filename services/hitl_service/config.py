@@ -16,6 +16,12 @@ class HITLServiceSettings(BaseSettings):
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
 
+    # Phase 18: Local PC Ops Bridge (live execution when approved via HITL)
+    pc_bridge_enabled: bool = False
+    pc_bridge_url: str = "http://host.docker.internal:8787"
+    pc_bridge_secret: str = ""
+    pc_bridge_timeout_seconds: float = 15.0
+
 
 @lru_cache
 def get_hitl_settings() -> HITLServiceSettings:

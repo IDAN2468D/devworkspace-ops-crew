@@ -91,7 +91,9 @@ async def test_inmemory_pc_bridge_mcp_tools_flow() -> None:
         await pc_system_stats(client=client)
 
 
-def test_hitl_phase18_policies_handlers_and_ledger_signing() -> None:
+def test_hitl_phase18_policies_handlers_and_ledger_signing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Keep unit test 100% offline even if developer's local .env sets PC_BRIDGE_ENABLED=true
+    monkeypatch.setattr("services.hitl_service.handlers_phase18._call_live_pc_bridge", lambda *a, **kw: None)
     policy_engine.reload()
     file_eval = policy_engine.evaluate("pc_file_organize", auto_approve=True)
     assert file_eval.risk_level is RiskLevel.MEDIUM

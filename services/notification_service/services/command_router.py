@@ -110,7 +110,7 @@ async def _dispatch_slash_command(
     if cmd == "/ops":
         return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
     if cmd == "/pc":
-        return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe)
+        return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
     if cmd in phase16_commands.PHASE16_COMMANDS:
         return await phase16_commands.handle_phase16_command(cmd, chat_id, args, send_safe, control_plane_url=settings.control_plane_url)
 

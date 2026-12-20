@@ -68,6 +68,9 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
         ack_text = (
             f"✅ Action {action_id} approved and executed" if approve else f"❌ Action {action_id} rejected"
         )
+        exec_stdout = str(((hitl_response or {}).get("execution_result") or {}).get("stdout") or "").strip()
+        if approve and exec_stdout:
+            ack_text += f"\n🖥️ פלט: {exec_stdout[:350]}"
         for label, url in result_links:
             ack_text += f"\n{label}: {url}"
         if pdf_url:
