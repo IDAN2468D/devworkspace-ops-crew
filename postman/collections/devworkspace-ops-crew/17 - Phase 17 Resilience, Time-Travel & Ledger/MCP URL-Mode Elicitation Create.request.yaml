@@ -1,0 +1,22 @@
+$kind: http-request
+description: יצירת בקשת MCP URL-Mode Elicitation חתומה ב-HMAC-SHA256 (ללא העברת סודות ב-form mode).
+url: "{{gateway_url}}/api/v1/mcp-server/rpc"
+method: POST
+headers:
+  Content-Type: application/json
+  MCP-Protocol-Version: "2026-07-28"
+  Mcp-Method: elicitation/create
+body:
+  type: json
+  content: |-
+    {
+      "jsonrpc": "2.0",
+      "id": 1701,
+      "method": "elicitation/create",
+      "params": {
+        "mode": "url",
+        "url": "https://auth.devworkspace.local/oauth/connect",
+        "purpose": "OAuth consent for external MCP connector",
+        "ttlSeconds": 300
+      }
+    }

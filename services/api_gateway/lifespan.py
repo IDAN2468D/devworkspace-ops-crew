@@ -57,6 +57,11 @@ class GatewaySettings(BaseSettings):
     voice_access_secret: str = ""
     telegram_allowed_user_ids: str = ""
     voice_launch_token_single_use: bool = True
+    # Phase 17 Track 1: header-driven MCP rate limit & cache
+    mcp_rate_limit_enabled: bool = True
+    mcp_rate_limit_requests: int = 60
+    mcp_rate_limit_window_seconds: int = 60
+    mcp_cache_enabled: bool = True
 
 
 @lru_cache

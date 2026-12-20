@@ -31,3 +31,7 @@
 {"id": "ts_30", "prompt": "חשב multi-hop blast radius על גרף הידע הבי-זמני עבור תקלת postgres בעומק 3", "expected_tool": "get_blast_radius"}
 {"id": "ts_31", "prompt": "/playbook כל יום א' ב-09:00 סרוק CVEs ושלח דוח בטלגרם — קמפל Playbook DAG", "expected_tool": "compile_playbook"}
 {"id": "ts_32", "prompt": "הרץ sandboxed CI healer בסביבת E2B/Docker לתיקון PR כושל עם הוכחת pytest ו-ruff", "expected_tool": "run_sandboxed_ci_healer"}
+{"id": "ts_33", "prompt": "צור בקשת elicitation לסוד OAuth עם URL-mode elicitation", "expected_tool": "create_url_elicitation"}
+{"id": "ts_34", "prompt": "פצל והרץ שחזור Time-Travel fork על trace-9042 עם model_override", "expected_tool": "fork_ag_ui_trace"}
+{"id": "ts_35", "prompt": "בצע אבחון Read-Only מתוך שיתוף מסך של voice-pwa לשירות api-gateway", "expected_tool": "diagnose_shared_screen"}
+{"id": "ts_36", "prompt": "הרץ אימות שרשרת ביקורת verify-chain עבור tenant-default", "expected_tool": "verify_audit_chain"}

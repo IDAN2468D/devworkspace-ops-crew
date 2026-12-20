@@ -299,4 +299,143 @@
   el.refreshBtn.addEventListener("click", loadDemoSurfaces);
   el.streamForm.addEventListener("submit", runStream);
   loadDemoSurfaces();
+
+  const FORK_URL = "/api/v1/ag-ui/fork";
+  const OFFLINE_CHECKPOINTS = [
+    { step_index: 0, event_type: "ops.run.started", agent_name: "OpsSupervisor", model: "gemini-2.5-pro", status: "started", output: "" },
+    { step_index: 1, event_type: "hitl.action.requested", agent_name: "OpsSupervisor", model: "gemini-2.5-pro", status: "pending", output: "Proposed rollout restart on api-gateway" },
+    { step_index: 2, event_type: "agent_run", agent_name: "OpsSupervisor", model: "gemini-2.5-pro", status: "completed", output: "Production action requested via HITL v2 gate." },
+  ];
+  const ttState = { checkpoints: [], selectedStep: 0 };
+  const ttEl = {
+    form: document.getElementById("forkForm"),
+    traceInput: document.getElementById("ttTraceInput"),
+    modelSelect: document.getElementById("ttModelSelect"),
+    dryRunCheck: document.getElementById("ttDryRunCheck"),
+    loadBtn: document.getElementById("ttLoadBtn"),
+    cpBar: document.getElementById("ttCheckpointBar"),
+    patchInput: document.getElementById("ttPatchInput"),
+    deltaCount: document.getElementById("ttDeltaCount"),
+    deltaList: document.getElementById("ttDeltaList"),
+    scoreBadge: document.getElementById("ttScoreBadge"),
+    diffPre: document.getElementById("ttDiffPre"),
+    meta: document.getElementById("ttStatusMeta"),
+  };
+
+  function renderCheckpoints() {
+    if (!ttEl.cpBar) return;
+    ttEl.cpBar.textContent = "";
+    for (const cp of ttState.checkpoints) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `cp-pill${cp.step_index === ttState.selectedStep ? " is-active" : ""}`;
+      btn.textContent = safeText(`#${cp.step_index} • ${cp.event_type} (${cp.status})`);
+      btn.addEventListener("click", () => { ttState.selectedStep = cp.step_index; renderCheckpoints(); });
+      ttEl.cpBar.appendChild(btn);
+    }
+  }
+
+  function renderForkResult(patchItems, diff) {
+    ttEl.deltaList.textContent = "";
+    const list = Array.isArray(patchItems) ? patchItems : [];
+    ttEl.deltaCount.textContent = String(list.length);
+    if (list.length === 0) {
+      const li = document.createElement("li");
+      li.className = "empty-note";
+      li.textContent = "לא זוהו שינויי State בפיצול.";
+      ttEl.deltaList.appendChild(li);
+    } else {
+      for (const op of list) {
+        const li = document.createElement("li");
+        li.className = "event-item";
+        const tag = document.createElement("span");
+        tag.className = "event-type";
+        tag.textContent = safeText(`${op.op || "replace"} ${op.path || ""}`);
+        const detail = document.createElement("span");
+        detail.className = "event-detail";
+        detail.textContent = safeText(JSON.stringify(op.value));
+        li.append(tag, detail);
+        ttEl.deltaList.appendChild(li);
+      }
+    }
+    const score = Number(diff.score_delta || 0);
+    ttEl.scoreBadge.textContent = safeText(`Δ ${score >= 0 ? "+" : ""}${score.toFixed(2)}`);
+    ttEl.diffPre.textContent = safeText(diff.unified_diff || diff.forked_output || "אין הבדלי טקסט (unchanged).");
+  }
+
+  async function loadCheckpoints() {
+    const traceId = (ttEl.traceInput.value || "").trim();
+    if (!traceId) return;
+    try {
+      const resp = await fetch(`/api/v1/audit/traces/${encodeURIComponent(traceId)}/checkpoints`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      ttState.checkpoints = data.checkpoints || [];
+      ttEl.meta.textContent = `${ttState.checkpoints.length} checkpoints (live)`;
+    } catch {
+      ttState.checkpoints = structuredClone(OFFLINE_CHECKPOINTS);
+      ttEl.meta.textContent = `${ttState.checkpoints.length} checkpoints (offline)`;
+    }
+    ttState.selectedStep = ttState.checkpoints.length ? ttState.checkpoints[ttState.checkpoints.length - 1].step_index : 0;
+    renderCheckpoints();
+  }
+
+  async function runFork(evt) {
+    evt.preventDefault();
+    let patchObj = {};
+    try { patchObj = JSON.parse(ttEl.patchInput.value || "{}"); }
+    catch { showToast("JSON לא תקין בשדה state_patch."); return; }
+    const reqBody = {
+      trace_id: (ttEl.traceInput.value || "").trim(),
+      step_index: ttState.selectedStep,
+      state_patch: patchObj,
+      model_override: ttEl.modelSelect.value || null,
+      dry_run: Boolean(ttEl.dryRunCheck.checked),
+    };
+    try {
+      const resp = await fetch(FORK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify(reqBody),
+      });
+      if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "", patchItems = [], finalDiff = {};
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const chunks = buf.split("\n\n");
+        buf = chunks.pop() || "";
+        for (const chunk of chunks) {
+          const dataLine = chunk.split("\n").find((l) => l.startsWith("data:"));
+          if (!dataLine) continue;
+          const parsed = JSON.parse(dataLine.slice(5).trim());
+          appendEvent(parsed);
+          if (parsed.type === "STATE_DELTA") patchItems = parsed.delta || [];
+          if (parsed.type === "A2UI_SURFACE_UPDATE" && parsed.surface) upsertSurface(parsed.surface);
+          if (parsed.type === "RUN_FINISHED") finalDiff = parsed.diff || {};
+        }
+      }
+      renderForkResult(patchItems, finalDiff);
+      ttEl.meta.textContent = `forked @ #${reqBody.step_index} (live)`;
+    } catch {
+      const cp = ttState.checkpoints.find((c) => c.step_index === reqBody.step_index) || OFFLINE_CHECKPOINTS[1];
+      const modelUsed = reqBody.model_override || cp.model;
+      const patch = Object.entries(patchObj).map(([k, v]) => ({ op: "add", path: `/${k}`, value: v }));
+      if (modelUsed !== cp.model) patch.push({ op: "replace", path: "/model", value: modelUsed });
+      const diffText = `--- original\n+++ forked (dry_run=${reqBody.dry_run})\n-${cp.output}\n+[dry_run fork step=${reqBody.step_index} model=${modelUsed}]\n+${cp.output}`;
+      renderForkResult(patch, { score_delta: 0.05, unified_diff: diffText });
+      ttEl.meta.textContent = `forked @ #${reqBody.step_index} (offline)`;
+    }
+  }
+
+  if (ttEl.form) {
+    ttEl.loadBtn.addEventListener("click", loadCheckpoints);
+    ttEl.form.addEventListener("submit", runFork);
+    ttState.checkpoints = structuredClone(OFFLINE_CHECKPOINTS);
+    ttState.selectedStep = 1;
+    renderCheckpoints();
+  }
 })();

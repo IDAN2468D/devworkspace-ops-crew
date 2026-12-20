@@ -1,0 +1,20 @@
+$kind: http-request
+description: פיצול AG-UI Time-Travel דרך SSE (RUN_STARTED, STATE_DELTA, A2UI_SURFACE_UPDATE, RUN_FINISHED) עם RBAC developer/admin.
+url: "{{gateway_url}}/api/v1/ag-ui/fork"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: text/event-stream
+  Authorization: "Bearer {{jwt_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "trace_id": "{{trace_id}}",
+      "step_index": 0,
+      "model_override": "gemini-2.5-flash",
+      "state_patch": {
+        "skip_write_tools": true
+      },
+      "dry_run": true
+    }

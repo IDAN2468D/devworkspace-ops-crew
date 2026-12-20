@@ -407,3 +407,48 @@ cmd /c docker compose config -q
 
 ## שלב 16.7: אימות מלא (6 שערי `AGENTS.md` + Kustomize)
 - [x] הרצת `check_line_limits.py` (PASS, `0` חריגות `>200 LOC`), `ruff check .` (0 errors), `pytest tests/ -v` (**518/518 passed**), `evals.runner --mode deterministic --strict` (**80/80**, `100%`), `docker compose config -q` (exit 0), `kubectl kustomize` (`local` + `prod` exit 0), ואימות `git diff --name-only app/` ריק.
+
+# PLAN — Phase 17 — Autonomous Resilience, Multimodal Ops & Verifiable Governance
+
+מדיניות Spec-First, תקרת `<=200 LOC` לכל קובץ Python (`scripts/check_line_limits.py`), **0 עריכות ב-`app/`**, ותמיכה אופליין מלאה בבדיקות.
+
+## שלב 17.0: Spec-First Governance Docs & Shared Schemas
+- [x] עדכון `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md` בסעיף Phase 17 המכסה את כלל 7 המסלולים.
+- [x] יצירת `shared/schemas_phase17.py` (`<=200 LOC`) ועדכון `shared/events_topics.py` עם 4 נושאי Kafka חדשים (`eval.regression.detected`, `budget.threshold.breached`, `chaos.gameday.completed`, `audit.receipt.signed`).
+
+## שלב 17.1: Track 1 — MCP URL-Mode Elicitation & Gateway Enforcement
+- [x] יצירת `services/mcp_server_service/elicitation_store.py` (`<=200 LOC`, Redis + HMAC + `url` mode enforcement + In-Memory Fallback) וחיווטו ל-`protocol_2026.py` / `server.py`.
+- [x] יצירת `services/api_gateway/mcp_routing_middleware.py` (`<=200 LOC`, Rate-Limit & Cache ע"פ `Mcp-Method`/`Mcp-Name`/`ttlMs`/`cacheScope`) וחיווטו ב-`api_gateway/main.py`.
+- [x] כתיבת `tests/test_phase17_elicitation_gateway.py` (`<=200 LOC`).
+
+## שלב 17.2: Track 2 — AG-UI Time-Travel Debugger & Fork-and-Replay
+- [x] יצירת `services/audit_service/time_travel.py` (`<=200 LOC`) וחשיפת `GET /audit/traces/{trace_id}/checkpoints` ו-`POST /audit/traces/{trace_id}/fork` ב-`audit_service/main.py`.
+- [x] יצירת `services/api_gateway/ag_ui_timetravel.py` (`<=200 LOC`) לחשיפת `POST /api/v1/ag-ui/fork` ב-SSE ועדכון `web/control-plane/` בפאנל Timeline + Diff.
+- [x] כתיבת `tests/test_phase17_time_travel.py` (`<=200 LOC`).
+
+## שלב 17.3: Track 3 — Voice PWA Live Vision & Screen-Share Ops
+- [x] יצירת `services/voice_agent/vision_bridge.py` (`<=200 LOC`, `<=1 fps`, `<=512KB`, `diagnose_shared_screen`) וחיווטו ל-`services/voice_agent/worker.py`.
+- [x] הוספת כפתור Opt-in לשיתוף מסך/מצלמה ואינדיקטור שידור חי ב-`web/voice-pwa/`.
+- [x] כתיבת `tests/test_phase17_voice_vision.py` (`<=200 LOC`).
+
+## שלב 17.4: Track 4 — Closed-Loop Prompt & Router Self-Optimizer
+- [x] יצירת `services/ops_agent_service/prompt_optimizer.py` (`<=200 LOC`, מאזין לדריפט, מריץ `ShadowCanaryRouter` + `evals`, מגיש `prompt_promote_proposal` ל-HITL).
+- [x] הוספת מדיניות `prompt_promote_proposal` (`MEDIUM`, `allow_auto_approve: false`) ב-`services/hitl_service/policies.yaml`.
+- [x] כתיבת `tests/test_phase17_prompt_optimizer.py` (`<=200 LOC`).
+
+## שלב 17.5: Track 5 — Per-Tenant Token Hard-Caps & Auto-Downgrade
+- [x] יצירת `services/ops_agent_service/budget_enforcer.py` (`<=200 LOC`, Redis Sliding Window, `75%` auto-downgrade ל-`gemini-3.5-flash-lite`, `100%` halt + HITL) וחיווטו ל-`model_router.py` ו-`telemetry.py`.
+- [x] כתיבת `tests/test_phase17_budget_enforcer.py` (`<=200 LOC`).
+
+## שלב 17.6: Track 6 — Agentic Chaos & GameDay Engine
+- [x] יצירת `services/ops_agent_service/chaos_injector.py` (`<=200 LOC`, חסום קשיח ב-`APP_ENV=prod`) ו-`evals/chaos_gameday.py` (`<=200 LOC`, חישוב MTTR ו-Resilience Scorecard ב-`service_catalog.py`).
+- [x] כתיבת `tests/test_phase17_chaos_gameday.py` (`<=200 LOC`).
+
+## שלב 17.7: Track 7 — Cryptographic HITL Ledger & Outbound A2A Client Mesh
+- [x] יצירת `services/audit_service/ledger_signer.py` (`<=200 LOC`, `SHA-256` Hash Chain + `JWS`) וחשיפת `GET /audit/verify-chain` ב-`audit_service/main.py` וב-`api_gateway`.
+- [x] יצירת `services/ops_agent_service/a2a_client_mesh.py` (`<=200 LOC`, גילוי `agent-card.json`, Allowlist, `RFC 8693` Delegation, עטיפת `<untrusted_data>`).
+- [x] כתיבת `tests/test_phase17_ledger_a2a_mesh.py` (`<=200 LOC`).
+
+## שלב 17.8: Config, Observability, Evals, Postman & Full Verification
+- [x] עדכון `.env.example`, `docker-compose.yml`, `infra/k8s/base/configmap.yaml`, פאנלי Grafana `29–32`, תיקייה `17` ב-Postman והרחבת `evals/datasets/` ל-**90 תרחישים דטרמיניסטיים**.
+- [x] הרצת 6 שערי האימות של `AGENTS.md`: `check_line_limits.py` (`0` חריגות `>200 LOC`), `ruff check .`, `pytest tests/ -v`, `evals.runner --mode deterministic --strict` (`90/90`), `docker compose config -q`, `kubectl kustomize` (`local` + `prod`), ואימות `git diff --name-only app/` ריק.

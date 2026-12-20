@@ -413,6 +413,67 @@
           "legendFormat": "Scorecard {{service_name}}"
         }
       ]
+    },
+    {
+      "id": 29,
+      "type": "gauge",
+      "title": "Tenant Token Budget Utilization (Phase 17)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 58 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ops_tenant_budget_utilization_ratio) by (tenant_id)",
+          "legendFormat": "Budget {{tenant_id}}"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Chaos GameDay MTTR & Budget Actions",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 58 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(chaos_gameday_mttr_ms) by (fault_type)",
+          "legendFormat": "MTTR ms ({{fault_type}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(ops_budget_downgrades_total[1h])) + sum(increase(ops_budget_halts_total[1h]))",
+          "legendFormat": "Budget Actions"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Cryptographic Audit Ledger Chain Status",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 58 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min(audit_ledger_chain_valid)",
+          "legendFormat": "Chain Valid (1=OK, 0=Broken)"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "A2A Outbound Mesh Latency p95 (s)",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 58 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(rate(a2a_outbound_latency_seconds_bucket[15m])) by (le, peer))",
+          "legendFormat": "A2A p95 ({{peer}})"
+        }
+      ]
     }
   ]
 }

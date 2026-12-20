@@ -6,12 +6,14 @@ from fastapi import FastAPI
 
 from services.api_gateway.a2a_router import create_a2a_router
 from services.api_gateway.ag_ui_router import router as ag_ui_router
+from services.api_gateway.ag_ui_timetravel import create_ag_ui_timetravel_router
 from services.api_gateway.lifespan import (  # noqa: F401
     GatewaySettings,
     NormalizePathMiddleware,
     create_lifespan,
     get_gateway_settings,
 )
+from services.api_gateway.mcp_routing_middleware import MCPRoutingMiddleware
 from services.api_gateway.proxy_routes import (  # noqa: F401
     AUDIT_ALLOWED_ROLES,
     AUDIT_PREFIX,
@@ -56,6 +58,7 @@ app = FastAPI(
     description="Unified Microservices Gateway (Auth, HITL, RAG, Search/Elasticsearch, Scheduler, Notifications, Webhooks, Ops Agents + Kafka)",
     lifespan=lifespan,
 )
+app.add_middleware(MCPRoutingMiddleware, settings=settings, rate_limiter=rate_limiter)
 app.add_middleware(NormalizePathMiddleware)
 register_observability(app, settings.service_name)
 register_error_handlers(app, settings.service_name)
@@ -108,4 +111,5 @@ async def aggregated_health() -> dict[str, Any]:
 app.include_router(create_webhooks_router(settings=settings, event_bus=event_bus))
 app.include_router(create_a2a_router(settings=settings, event_bus=event_bus))
 app.include_router(ag_ui_router)
+app.include_router(create_ag_ui_timetravel_router(settings))
 app.include_router(proxy_router)

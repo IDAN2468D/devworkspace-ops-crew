@@ -49,12 +49,14 @@ class AgentTelemetryTracker:
         max_agent_steps: int = 12,
         max_tokens_per_run: int = 32000,
         max_cost_usd_per_run: float = 0.25,
+        budget_enforcer: Any = None,
     ) -> None:
         self.service_name = service_name
         self.registry = registry
         self.max_agent_steps = max_agent_steps
         self.max_tokens_per_run = max_tokens_per_run
         self.max_cost_usd_per_run = max_cost_usd_per_run
+        self.budget_enforcer = budget_enforcer
         self.total_prompt_tokens = 0
         self.total_completion_tokens = 0
         self.total_cost_usd = 0.0
@@ -97,6 +99,8 @@ class AgentTelemetryTracker:
         output_text: str,
         latency_seconds: float,
         steps: int = 1,
+        tenant_id: str | None = None,
+        run_id: str = "default",
     ) -> RunTelemetry:
         prompt_tokens = estimate_tokens(prompt_text)
         completion_tokens = estimate_tokens(output_text)
@@ -110,6 +114,8 @@ class AgentTelemetryTracker:
         self.total_prompt_tokens += prompt_tokens
         self.total_completion_tokens += completion_tokens
         self.total_cost_usd += cost
+        if self.budget_enforcer is not None and tenant_id is not None:
+            self.budget_enforcer.record_usage(tenant_id, run_id, prompt_tokens + completion_tokens)
 
         if self.registry is not None:
             self.registry.inc_counter(

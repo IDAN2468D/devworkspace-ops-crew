@@ -1,0 +1,20 @@
+$kind: http-request
+description: הגשת הצעת קידום פרומפט מ-Closed-Loop Prompt Optimizer (MEDIUM HITL, allow_auto_approve=false).
+url: "{{gateway_url}}/api/v1/hitl/actions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "action_type": "prompt_promote_proposal",
+      "title": "Promote grounded_citations variant for OpsSupervisor",
+      "payload": {
+        "proposal_id": "prop_demo_001",
+        "agent_name": "OpsSupervisor",
+        "baseline_score": 0.72,
+        "candidate_score": 0.80,
+        "diff_summary": "variant=grounded_citations gain=+0.0800"
+      }
+    }

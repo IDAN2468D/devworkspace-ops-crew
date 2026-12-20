@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ngrok
+  namespace: devworkspace-ops-crew
+  labels:
+    app: ngrok
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ngrok
+  template:
+    metadata:
+      labels:
+        app: ngrok
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: ngrok
+          image: ngrok/ngrok:latest
+          args:
+            - http
+            - http://api-gateway:8000
+            - --url=talia-misrepresentative-kyla.ngrok-free.dev
+            - --traffic-policy-file=/etc/ngrok/policy/avatar-traffic-policy.yml
+            - --log=stdout
+          env:
+            - name: NGROK_AUTHTOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ngrok-secrets
+                  key: NGROK_AUTHTOKEN
+          ports:
+            - containerPort: 4040
+              name: inspector
+          readinessProbe:
+            httpGet:
+              path: /api/tunnels
+              port: 4040
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/tunnels
+              port: 4040
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 3
+          volumeMounts:
+            - name: ngrok-policy
+              mountPath: /etc/ngrok/policy
+              readOnly: true
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+      volumes:
+        - name: ngrok-policy
+          secret:
+            secretName: ngrok-secrets
+            items:
+              - key: avatar-traffic-policy.yml
+                path: avatar-traffic-policy.yml

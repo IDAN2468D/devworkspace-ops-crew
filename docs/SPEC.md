@@ -678,3 +678,81 @@ flowchart LR
 
 ## 7. חבילת בדיקות שלב 16 (`tests/`, כל קובץ `<=200 LOC`)
 - `tests/test_phase16_mcp_2026.py`, `tests/test_phase16_control_plane.py`, `tests/test_phase16_identity_owasp.py`, `tests/test_phase16_skills_scanner.py`, `tests/test_phase16_otel_shadow.py`.
+
+# SPEC — Phase 17 — Autonomous Resilience, Multimodal Ops & Verifiable Governance (`devworkspace-ops-crew`)
+
+מימוש 7 מסלולי אוטונומיה, מולטימודאליות, חוסן וממשל קריפטוגרפי מעל המיקרוסרוויסים הקיימים בתקרת `<=200 LOC` לכל מודול Python, עם `in_memory_fallback` מלא וללא שינויים ב-`app/`.
+
+## 0. סכמות ואירועי Kafka חדשים (`shared/`)
+- **`shared/schemas_phase17.py` [NEW, `<=200 LOC`]:**
+  - `ElicitationRequestState(request_id, tenant_id, mode: Literal["form","url"], schema_json, url, expires_at, signature)`
+  - `TimeTravelForkRequest(trace_id, step_index, state_patch: dict, model_override: str | None, dry_run: bool = True)` ו-`TimeTravelDiffResult`
+  - `VisionFrameEnvelope(room_id, tenant_id, mime_type, width, height, timestamp_ms, redacted: bool)`
+  - `PromptOptimizationProposal(proposal_id, agent_name, baseline_score, candidate_score, latency_delta_ms, diff_summary, status)`
+  - `TenantBudgetDecision(tenant_id, run_id, usage_pct, action: Literal["allow","downgrade","halt"], active_model, remaining_tokens)`
+  - `ChaosFaultConfig(fault_type, target_service, latency_ms, error_rate, ttl_seconds)` ו-`GameDayScorecard`
+  - `SignedAuditReceipt(receipt_id, action_id, prev_hash, payload_hash, chain_hash, jws_signature, signed_at)` ו-`RemoteA2AAgentCard`
+- **`shared/events_topics.py` [UPDATE, `<=200 LOC`]:** הוספת 4 נושאי Kafka חדשים: `eval.regression.detected`, `budget.threshold.breached`, `chaos.gameday.completed`, `audit.receipt.signed`.
+
+## 1. Track 1 — MCP URL-Mode Elicitation & Gateway Enforcement
+- **`services/mcp_server_service/elicitation_store.py` [NEW, `<=200 LOC`]:**
+  - מנהל `requestState` מבוזר על Redis (`mcp:elicit:{request_id}`, TTL ברירת מחדל `300s`) עם חתימת `HMAC-SHA256` למניעת זיוף בין רפליקות K8s ו-`InMemoryElicitationStore` לבדיקות אופליין.
+  - פונקציית `create_url_elicitation(tenant_id, target_url, purpose)` האוכפת חסימת שדות סודיים (`password`, `api_key`, `token`, `secret`) ב-`form` mode ומחייבת `url` mode.
+  - פונקציית `consume_elicitation_response(request_id, tenant_id, action: Literal["accept","decline","cancel"], content)` idempotent.
+- **`services/api_gateway/mcp_routing_middleware.py` [NEW, `<=200 LOC`] & `main.py` [UPDATE, `<=200 LOC`]:**
+  - קורא כותרות `Mcp-Method` ו-`Mcp-Name` ב-`/api/v1/mcp/*` ללא פרסור גוף JSON-RPC, אוכף Rate-Limit לכל `(tenant_id, mcp_name)` ב-Redis/Memory, ומכבד `ttlMs`/`cacheScope` (`private` מבודד לפי `tenant_id`) בתגובות `tools/list` ו-`resources/read`.
+
+## 2. Track 2 — AG-UI Time-Travel Debugger & Fork-and-Replay
+- **`services/audit_service/time_travel.py` [NEW, `<=200 LOC`] & `main.py` [UPDATE, `<=200 LOC`]:**
+  - `GET /audit/traces/{trace_id}/checkpoints`: מחלץ רשימת Checkpoints סדורה לפי `step_index` מתוך `agent_runs` ב-MongoDB (או `InMemoryAuditStore`).
+  - `POST /audit/traces/{trace_id}/fork`: משחזר State עד `step_index`, מחיל `state_patch` + `model_override`, מריץ ענף מפוצל במצב `dry_run=True` כברירת מחדל (ללא Side Effects ללא HITL), ומחזיר `TimeTravelDiffResult` (הבדלי כלים, פלט, טוקנים וציון).
+- **`services/api_gateway/ag_ui_timetravel.py` [NEW, `<=200 LOC`]:**
+  - `POST /api/v1/ag-ui/fork` (`text/event-stream`): משדר `RUN_STARTED`, `STATE_DELTA` (JSON Patch), `A2UI_SURFACE_UPDATE` (כרטיס Diff) ו-`RUN_FINISHED` עם אכיפת RBAC (`developer`/`admin`).
+- **`web/control-plane/` [UPDATE]:** הוספת פאנל **Time-Travel Timeline & Fork Diff** ב-`index.html`, `styles.css` ו-`app.js` (RTL עברית).
+
+## 3. Track 3 — Voice PWA Live Vision & Screen-Share Ops
+- **`services/voice_agent/vision_bridge.py` [NEW, `<=200 LOC`] & `worker.py` [UPDATE, `<=200 LOC`]:**
+  - קולט פריימים מ-LiveKit Video Track, אוכף Rate-Cap של `1 fps` וגודל מרבי `<=512KB` (JPEG base64), מריץ `VisionFrameGuard` לסימון מטא-דאטה בטוח, ומזרים ל-Gemini Live session.
+  - כלי `diagnose_shared_screen(summary_he, suspected_service)` המנתב אבחון Read-Only ל-`IncidentSREAgent` / `QAPlaywrightAndE2EAgent` ושומר על חובת `confirmed=True` לפני כל פעולה משנת-מצב.
+- **`web/voice-pwa/` [UPDATE]:** כפתור Toggle אופציונלי **"שתף מסך / מצלמה"** (`getDisplayMedia` / `getUserMedia`) עם אינדיקטור שידור אדום ברור וכיבוי מיידי בלחיצה אחת.
+
+## 4. Track 4 — Closed-Loop Prompt & Router Self-Optimizer
+- **`services/ops_agent_service/prompt_optimizer.py` [NEW, `<=200 LOC`]:**
+  - מאזין ל-`eval.online.drift_detected` / `eval.regression.detected`, מנתח דפוסי כשל אחרונים ומייצר עד `3` מועמדי פרומפט/ניתוב קצרים.
+  - מריץ הערכה מקבילה דרך `ShadowCanaryRouter` (`side_effects_allowed=False`) + דגימת `evals/runner.py --strict`, ורק אם `candidate_score >= baseline_score + 0.05` וללא רגרסיה בבדיקות אבטחה — מפיק `PromptOptimizationProposal` ומגיש בקשת `HITL v2` (`action_type="prompt_promote_proposal"`, רמת `MEDIUM`).
+- **`services/hitl_service/policies.yaml` [UPDATE]:** הוספת מדיניות `prompt_promote_proposal` (`risk_level: MEDIUM`, `allow_auto_approve: false`, `ttl_seconds: 3600`).
+
+## 5. Track 5 — Per-Tenant Token Hard-Caps & Auto-Downgrade (`FinOps` v2)
+- **`services/ops_agent_service/budget_enforcer.py` [NEW, `<=200 LOC`] & `model_router.py` [UPDATE, `<=200 LOC`]:**
+  - עוקב אחר צריכת טוקנים ועלות משוערת ב-Redis Sliding Window (`budget:{tenant_id}:daily` ו-`budget:run:{run_id}`, עם In-Memory Fallback).
+  - פונקציית `evaluate_budget(tenant_id, run_id, estimated_tokens)` מחזירה `TenantBudgetDecision`:
+    - `< 75%`: `action="allow"` (מודל רגיל).
+    - `75%..99%`: `action="downgrade"` (שנמוך אוטומטי ל-`gemini-3.5-flash-lite` + פרסום `budget.threshold.breached`).
+    - `>= 100%`: `action="halt"` (עצירת ריצה + פתיחת בקשת HITL להרחבת תקציב).
+  - מדדי Prometheus חדשים: `ops_tenant_budget_utilization_ratio`, `ops_budget_downgrades_total`, `ops_budget_halts_total`.
+
+## 6. Track 6 — Agentic Chaos & GameDay Engine
+- **`services/ops_agent_service/chaos_injector.py` [NEW, `<=200 LOC`]:**
+  - מחלקת `ChaosInjector` הנשלטת ע"י `CHAOS_ENABLED=false` (כבויה כברירת מחדל) וחסומה קשיח כאשר `APP_ENV == "prod"` (זורקת `PermissionError`).
+  - תומכת ב-4 סוגי תקלות: `mcp_timeout`, `llm_429`, `redis_disconnect`, `dlq_flood` עם TTL אוטומטי (`<=300s`).
+- **`evals/chaos_gameday.py` [NEW, `<=200 LOC`]:**
+  - מריץ חבילת תרחישי GameDay דטרמיניסטית (`run_chaos_gameday()`), מודד `mttr_ms`, `circuit_breaker_tripped`, `fallback_succeeded` ו-`zero_unhandled_exceptions`, ומחשב `GameDayScorecard` (`0..100`) המתעדכן ב-`service_catalog.py`.
+
+## 7. Track 7 — Cryptographic HITL Ledger & Outbound A2A Client Mesh
+- **`services/audit_service/ledger_signer.py` [NEW, `<=200 LOC`] & `main.py` [UPDATE, `<=200 LOC`]:**
+  - עבור כל אירוע `hitl.action.decided` או `hitl.action.undone` בסיכון `HIGH`/`CRITICAL`, יוצר `SignedAuditReceipt` שבו `chain_hash = SHA256(prev_hash + ":" + payload_hash)` וחותם ב-`JWS` (`HS256`/`RS256` דרך מפתח סביבה).
+  - חושף `GET /audit/verify-chain?tenant_id=...` המאמת את רציפות השרשרת ומזהה כל חריגה/מחיקה (`valid: bool, broken_at_index: int | None`).
+- **`services/ops_agent_service/a2a_client_mesh.py` [NEW, `<=200 LOC`]:**
+  - `A2AClientMesh`: מאתר סוכנים מרוחקים מתוך `A2A_ALLOWED_PEERS` (Allowlist קשיח) דרך `GET /.well-known/agent-card.json`, מאמת JWS, מנפיק טוקן מואצל מצומצם דרך `shared/token_exchange.py` (`RFC 8693`), שולח משימה ל-`/api/v1/a2a/tasks`, ועוטף כל תוצאה ב-`<untrusted_data>` דרך `guardrails.py`.
+
+## 8. תשתית, תצפיתיות ובדיקות (`Phase 17.8`)
+- **`.env.example`, `docker-compose.yml` & `infra/k8s/base/configmap.yaml`:** הוספת משתני Phase 17 (`ELICITATION_TTL_SECONDS=300`, `VOICE_VISION_MAX_FPS=1`, `PROMPT_OPTIMIZER_MIN_GAIN=0.05`, `TENANT_DAILY_TOKEN_CAP=500000`, `RUN_TOKEN_CAP=50000`, `CHAOS_ENABLED=false`, `AUDIT_LEDGER_SIGNING_KEY`, `A2A_ALLOWED_PEERS`).
+- **Grafana & Postman:** פאנלים 29–32 ב-`ops_crew_overview.json` (Budget Utilization, Chaos MTTR, Ledger Chain Status, A2A Outbound Latency) ותיקייה `17 - Phase 17 Resilience, Time-Travel & Ledger` ב-Postman.
+- **חבילת בדיקות שלב 17 (`tests/`, כל קובץ `<=200 LOC`):**
+  - `tests/test_phase17_elicitation_gateway.py`
+  - `tests/test_phase17_time_travel.py`
+  - `tests/test_phase17_voice_vision.py`
+  - `tests/test_phase17_prompt_optimizer.py`
+  - `tests/test_phase17_budget_enforcer.py`
+  - `tests/test_phase17_chaos_gameday.py`
+  - `tests/test_phase17_ledger_a2a_mesh.py`
