@@ -401,3 +401,34 @@
 - הפעלת Chaos Injection בסביבת Production חיה.
 - קידום אוטומטי של פרומפטים או מודלים ללא אישור HITL מפורש.
 - שמירת הקלטות וידאו גולמיות מ-`voice-pwa` בדיסק (עיבוד פריימים בזיכרון בלבד).
+
+# PRD — Phase 18 — Local PC Ops Bridge (Layer 1: Safe Files, Apps & Governed PowerShell) (`devworkspace-ops-crew`)
+
+- **ענף יעד:** `feat/phase18-local-pc-ops-bridge`
+- **תאריך עדכון:** `2026-12-20`
+- **בסיס ארכיטקטוני:** המשך ישיר ל-Phase 17.9 (`11` מיקרוסרוויסים + `voice-pwa` + `control-plane`, `33` סוכנים, `40` מחברי MCP Read-Only, `29` כלי `MCP Gateway`, `HITL v2`, `Cryptographic HITL Ledger`, `RFC 8693`, `546/546` טסטים עוברים, `90/90` Evals דטרמיניסטיים).
+
+## מטרת העדכון (Phase 18 — Layer 1)
+
+הרחבת `DevWorkspace Ops Crew` לביצוע משימות אמיתיות ומאובטחות על מחשב ה-Windows המקומי של המשתמש מתוך טלגרם, שיחת `/call` הקולית ו-`Control Plane` — באמצעות **Local PC Bridge Daemon** ייעודי המאזין מקומית (`127.0.0.1:8787`), חשוף כ-5 כלי MCP חדשים תחת `mcp_server_service`, ומוגן בארכיטקטורת **Zero-Trust**: Folder/App/Command-Alias Allowlists קשיחים, Hard Deny-List למניעת גישה לקבצי מערכת וסודות, מדרג **HITL v2** (`MEDIUM`/`CRITICAL` עם `dry_run_preview` וחתימת Ledger קריפטוגרפית), ו-**Kill Switch** מיידי (`/pc stop`).
+
+## דרישות פונקציונליות (Phase 18 — FR-18.1 עד FR-18.4)
+
+| מזהה | מסלול / מודול | דרישה פונקציונלית | רמת HITL / אבטחה | עדיפות |
+| :--- | :--- | :--- | :---: | :---: |
+| **FR-18.1** | **Native Windows Local PC Bridge** (`services/local_pc_bridge/`) | שירות FastAPI מקומי המאזין ל-`127.0.0.1:8787` בלבד (נגיש מ-Docker דרך `host.docker.internal:8787`), מאומת ב-`HMAC-SHA256` (חלון אנטי-Replay `60s`), ומממש שכבה 1: סטטוס מערכת (`CPU/RAM/Disk/Top Processes`), רשימה/קריאה/ארגון קבצים ב-Folder Allowlist, פתיחת אפליקציות מ-App Allowlist, והרצת פקודות PowerShell מ-Alias Allowlist בלבד (ללא Shell גולמי). | `127.0.0.1` bind בלבד; חסימת Path Traversal, `.env`, `.ssh`, `secrets/`, `C:\Windows`, `System32` | P0 |
+| **FR-18.2** | **MCP Gateway PC Tools & HITL v2 Policies** (`tools_pc_bridge.py`, `handlers_phase18.py`, `policies.yaml`) | הוספת 5 כלי MCP חדשים (`29 -> 34` כלים): `pc_system_stats`, `pc_list_files` (Read-Only), `pc_move_or_organize_files` (`MEDIUM`), `pc_launch_app` (`MEDIUM`) ו-`pc_run_powershell_alias` (`CRITICAL`, `allow_auto_approve: false`, `dry_run_preview`), עם חתימה אוטומטית ב-`ledger_signer.py` לכל פעולה `CRITICAL`. | `MEDIUM` / `CRITICAL` HITL v2 + Cryptographic Ledger | P0 |
+| **FR-18.3** | **`LocalPCOpsAgent` & Telegram `/pc` Control** (`agents_pc_ops.py`, `pc_commands.py`) | סוכן מומחה #34 (`LocalPCOpsAgent`) המחווט ל-`domain_router.py` (עברית/אנגלית) עם עטיפת `<untrusted_data>` לכל פלט מהמחשב, ופקודות טלגרם `/pc status`, `/pc apps` ו-`/pc stop` (Kill Switch מיידי הנועל את ה-Bridge ומפרסם `pc.bridge.killed` ב-Kafka). | `admin` RBAC ל-`/pc stop`; Kill Switch ננעל עד איפוס ידני במחשב | P0 |
+| **FR-18.4** | **Observability, Evals (`96/96`), Postman 18 & Launcher** (`scripts/start_pc_bridge.ps1`) | סקריפט הפעלה חד-לחיצה ל-Windows, סנכרון `.env.example`/`docker-compose.yml`/`configmap.yaml`/`secret.example.yaml`, תיקייה `18` ב-Postman, והרחבת `evals/datasets/` ב-6 תרחישי אבטחת PC Bridge (`96/96` ב-`--strict`). | `PC_BRIDGE_SECRET` ב-Secret בלבד (לא ב-ConfigMap) | P1 |
+
+## דרישות לא-פונקציונליות וממשל (Phase 18 NFRs)
+
+- **תקרת מודולריות (`AGENTS.md`):** כל קובץ Python חדש או מעודכן נשמר `<=200 LOC` (`scripts/check_line_limits.py` PASS), עם **0 עריכות ב-`app/`**.
+- **Zero Arbitrary Shell Execution:** ה-Bridge אינו מקבל מחרוזות PowerShell חופשיות — רק `command_alias` מוגדר מראש + ארגומנטים מסוננים ללא תווי Shell (`;`, `|`, `&`, `` ` ``, `$()`, `>`, `<`).
+- **עבודה אופליין ותאימות לאחור:** 100% כיסוי בדיקות אופליין ללא הפעלת אפליקציות או PowerShell אמיתי ב-CI (`InMemoryPCBridgeClient` + tmp_path), שמירה על כל `546` הטסטים הקיימים והרחבה ל-`96/96` Evals דטרמיניסטיים.
+
+## מחוץ להיקף (Out of Scope — Phase 18 Layer 1)
+
+- שליטת GUI חופשית בעכבר ומקלדת (`pyautogui` / UI Automation) — מיועד לשכבה 2 עתידית (Phase 18.5 / 19).
+- מחיקה לצמיתות (`Remove-Item -Recurse -Force`) או גישה לתיקיות מערכת/סודות (`C:\Windows`, `System32`, `.ssh`, `.env`, `secrets/`).
+- חשיפת ה-Local PC Bridge לרשת הציבורית (`0.0.0.0`).

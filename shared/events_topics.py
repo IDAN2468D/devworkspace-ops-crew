@@ -36,6 +36,10 @@ TOPIC_EVAL_REGRESSION_DETECTED = "eval.regression.detected"
 TOPIC_BUDGET_THRESHOLD_BREACHED = "budget.threshold.breached"
 TOPIC_CHAOS_GAMEDAY_COMPLETED = "chaos.gameday.completed"
 TOPIC_AUDIT_RECEIPT_SIGNED = "audit.receipt.signed"
+# Phase 18 topics (Local PC Ops Bridge)
+TOPIC_PC_ACTION_REQUESTED = "pc.action.requested"
+TOPIC_PC_ACTION_EXECUTED = "pc.action.executed"
+TOPIC_PC_BRIDGE_KILLED = "pc.bridge.killed"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -73,4 +77,7 @@ ALL_TOPICS = [
     TOPIC_BUDGET_THRESHOLD_BREACHED,
     TOPIC_CHAOS_GAMEDAY_COMPLETED,
     TOPIC_AUDIT_RECEIPT_SIGNED,
+    TOPIC_PC_ACTION_REQUESTED,
+    TOPIC_PC_ACTION_EXECUTED,
+    TOPIC_PC_BRIDGE_KILLED,
 ]

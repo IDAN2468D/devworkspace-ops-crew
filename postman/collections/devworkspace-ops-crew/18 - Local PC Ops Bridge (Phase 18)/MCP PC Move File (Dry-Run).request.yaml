@@ -1,0 +1,10 @@
+$kind: http-request
+description: תצוגה מקדימה (Dry-Run) להעברת/ארגון קובץ בין תיקיות מאושרות (HITL MEDIUM).
+url: "{{gateway_url}}/api/v1/mcp-server/tools/pc_move_or_organize_files"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{jwt_token}}"
+body:
+  type: text
+  content: '{"source_path": "C:/Users/dev/Downloads/report.pdf", "dest_path": "C:/Users/dev/Desktop/report.pdf", "dry_run": true}'

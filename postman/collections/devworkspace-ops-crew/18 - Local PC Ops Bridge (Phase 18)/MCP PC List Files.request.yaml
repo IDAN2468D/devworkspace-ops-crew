@@ -1,0 +1,10 @@
+$kind: http-request
+description: רשימת קבצים בתיקייה מאושרת מתוך PC_ALLOWED_ROOTS (Read-Only MCP Tool, חסימת Deny-List).
+url: "{{gateway_url}}/api/v1/mcp-server/tools/pc_list_files"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{jwt_token}}"
+body:
+  type: text
+  content: '{"root_path": "C:/Users/dev/Downloads", "pattern": "*", "max_entries": 50}'

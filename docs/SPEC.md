@@ -756,3 +756,53 @@ flowchart LR
   - `tests/test_phase17_budget_enforcer.py`
   - `tests/test_phase17_chaos_gameday.py`
   - `tests/test_phase17_ledger_a2a_mesh.py`
+
+# SPEC — Phase 18 — Local PC Ops Bridge (Layer 1: Safe Files, Apps & Governed PowerShell) (`devworkspace-ops-crew`)
+
+מימוש גשר מקומי מאובטח למחשב Windows (שכבה 1) בתקרת `<=200 LOC` לכל מודול Python, עם `InMemoryPCBridgeClient` מלא לבדיקות אופליין וללא שינויים ב-`app/`.
+
+## 0. סכמות ואירועי Kafka חדשים (`shared/`)
+- **`shared/schemas_phase18.py` [NEW, `<=200 LOC`]:**
+  - `PCBridgeHealth(status, hostname, os_version, killed: bool, allowed_roots: list[str], allowed_apps: list[str])`
+  - `PCFileListRequest(root_path, pattern="*", max_entries=100)`, `PCFileReadRequest(file_path, max_bytes=65536)`, `PCFileMoveRequest(source_path, dest_path, dry_run=True)`
+  - `PCAppLaunchRequest(app_name, args: list[str] = [], dry_run=True)`
+  - `PCPowerShellRequest(command_alias, args: list[str] = [], timeout_seconds=30, dry_run=True)`
+  - `PCSystemStats(cpu_percent, ram_percent, disk_free_gb, top_processes: list[dict])`
+  - `PCExecutionResult(request_id, action_type, status, stdout, stderr, dry_run_preview, executed_at)`
+- **`shared/events_topics.py` [UPDATE, `<=200 LOC`]:** הוספת 3 נושאי Kafka חדשים: `pc.action.requested`, `pc.action.executed`, `pc.bridge.killed`.
+
+## 1. Track 1 — Native Windows Local PC Bridge (`services/local_pc_bridge/`)
+- **`config.py` [NEW, `<=200 LOC`]:**
+  - `PC_BRIDGE_HOST="127.0.0.1"` (אימות קשיח שמונע Bind ל-`0.0.0.0`), `PC_BRIDGE_PORT=8787`, `PC_BRIDGE_SECRET`, `PC_ALLOWED_ROOTS` (ברירת מחדל: `Desktop`, `Downloads`, תיקיות פרויקטים מאושרות), `PC_ALLOWED_APPS` (`vscode`, `chrome`, `antigravity`, `spotify`, `terminal`, `notepad`), `PC_ALLOWED_PS_ALIASES` (`git_status`, `docker_ps`, `disk_usage`, `clean_temp`, `sys_info`, `top_procs`).
+- **`security_guard.py` [NEW, `<=200 LOC`]:**
+  - `validate_path_in_allowlist(path, allowed_roots)`: פותר `Path.resolve()`, חוסם Path Traversal (`..`), וחוסם Hard Deny-List (`C:\Windows`, `System32`, `.ssh`, `.env`, `secrets`, `AppData\Local\Google\Chrome\User Data`).
+  - `validate_powershell_alias(alias, args)`: מתיר אך ורק `alias` מתוך `PC_ALLOWED_PS_ALIASES`, וחוסם תווי Shell (`;`, `|`, `&`, `` ` ``, `$()`, `>`, `<`, `EncodedCommand`, `iex`).
+  - `verify_bridge_hmac(secret, timestamp_str, body_bytes, signature)`: אימות `HMAC-SHA256` בזמן קבוע עם חלון אנטי-Replay `<=60s`.
+  - `KillSwitchState`: דגל עצירה מיידית; במצב `killed=True` כל נקודות הקצה (למעט `GET /health`) מחזירות `503 Service Unavailable`.
+- **`executors.py` [NEW, `<=200 LOC`]:**
+  - `list_files`, `read_text_file` (`<=64KB` + מיסוך PII/סודות), `move_file` (תומך `dry_run=True` להחזרת `dry_run_preview`), `launch_app` (מיפוי קשיח לנתיב/פקודה של אפליקציה מאושרת בלבד), `run_ps_alias` (פקודה פרה-מוגדרת ב-`subprocess.run(..., shell=False, timeout<=30)`), `get_system_stats` (`psutil` אופציונלי עם Fallback בטוח).
+- **`main.py` [NEW, `<=200 LOC`]:**
+  - FastAPI app עם Middleware לאימות HMAC ו-Kill Switch.
+  - Endpoints: `GET /health`, `GET /pc/stats`, `POST /pc/files/list`, `POST /pc/files/read`, `POST /pc/files/move`, `POST /pc/apps/launch`, `POST /pc/powershell/run`, `POST /pc/kill`.
+- **`scripts/start_pc_bridge.ps1` [NEW]:** סקריפט הפעלה נוח ל-Windows (טוען `.env` ומריץ `uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port 8787`).
+
+## 2. Track 2 — MCP Gateway Tools & HITL v2 Governance
+- **`services/mcp_server_service/tools_pc_bridge.py` [NEW, `<=200 LOC`]:**
+  - לקוח `PCBridgeClient` (חותם HMAC ושולח ל-`PC_BRIDGE_URL`, עם `InMemoryPCBridgeClient` אוטומטי במצב טסט/אופליין).
+  - 5 כלי MCP חדשים הרשומים ב-`tools_registry_ext.py` (`29 -> 34` כלים): `pc_system_stats`, `pc_list_files`, `pc_move_or_organize_files`, `pc_launch_app`, `pc_run_powershell_alias`.
+- **`services/hitl_service/policies.yaml` [UPDATE] & `handlers_phase18.py` [NEW, `<=200 LOC`]:**
+  - מדיניות `pc_file_organize` (`MEDIUM`, `ttl_seconds: 900`), `pc_app_launch` (`MEDIUM`, `ttl_seconds: 600`), `pc_powershell_run` (`CRITICAL`, `allow_auto_approve: false`, `ttl_seconds: 600`, חתום אוטומטית ב-`ledger_signer.py`).
+
+## 3. Track 3 — `LocalPCOpsAgent` & Telegram `/pc` Commands
+- **`services/ops_agent_service/agents_pc_ops.py` [NEW, `<=200 LOC`] & `domain_router.py` [UPDATE, `<=200 LOC`]:**
+  - סוכן #34 (`LocalPCOpsAgent`) המנתב בקשות מחשב מקומי (HE/EN: מחשב, קבצים, הורדות, תפתח תוכנה, פאוורשל, שטח דיסק, `pc`, `downloads`, `desktop`, `powershell`), ועוטף כל פלט מה-Bridge ב-`<untrusted_data>` דרך `guardrails.py`.
+- **`services/notification_service/services/pc_commands.py` [NEW, `<=200 LOC`] & `command_router.py` [UPDATE, `<=200 LOC`]:**
+  - פקודות `/pc status`, `/pc apps` ו-`/pc stop` (Kill Switch מיידי המאומת ב-`admin` RBAC, קורא ל-`POST /pc/kill` ומפרסם `pc.bridge.killed`).
+
+## 4. תשתית, תצפיתיות, Evals וטסטים (`Phase 18.4`)
+- **`.env.example`, `docker-compose.yml`, `infra/k8s/base/configmap.yaml`, `infra/k8s/base/secret.example.yaml`:** הוספת `PC_BRIDGE_URL=http://host.docker.internal:8787`, `PC_BRIDGE_PORT=8787`, `PC_BRIDGE_ENABLED=false`, `PC_ALLOWED_ROOTS`, `PC_ALLOWED_APPS` ב-Config, ו-`PC_BRIDGE_SECRET` ב-Secret בלבד; הוספת `extra_hosts: ["host.docker.internal:host-gateway"]` ל-`mcp-server-service` ול-`notification-service`.
+- **Postman & Evals:** תיקייה `18 - Local PC Ops Bridge (Phase 18)` (`5` בקשות) + 6 תרחישי Evals חדשים ב-`evals/datasets/` (**96/96**).
+- **חבילת בדיקות שלב 18 (`tests/`, כל קובץ `<=200 LOC`):**
+  - `tests/test_phase18_pc_bridge_security.py`
+  - `tests/test_phase18_mcp_hitl_pc.py`
+  - `tests/test_phase18_agent_telegram_pc.py`

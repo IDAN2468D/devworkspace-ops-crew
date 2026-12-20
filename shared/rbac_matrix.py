@@ -49,6 +49,10 @@ _PHASE9_READ_ONLY_MCP_TOOLS = frozenset({
     "get_fx_rate_ils",
     "analyze_cashflow_variance",
 })
+_PHASE18_READ_ONLY_MCP_TOOLS = frozenset({
+    "pc_system_stats",
+    "pc_list_files",
+})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart",
 })
@@ -56,6 +60,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     frozenset({"search_workspace_hybrid", "db_readonly_query"})
     | _PHASE7_READ_ONLY_MCP_TOOLS
     | _PHASE9_READ_ONLY_MCP_TOOLS
+    | _PHASE18_READ_ONLY_MCP_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -108,6 +113,12 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "market_alert_rule_update",
     "finance_budget_adjustment",
     "ops_service_restart",
+    "pc_file_organize",
+    "pc_app_launch",
+    "pc_powershell_run",
+    "pc_move_or_organize_files",
+    "pc_launch_app",
+    "pc_run_powershell_alias",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

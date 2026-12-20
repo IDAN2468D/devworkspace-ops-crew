@@ -43,6 +43,11 @@ class NotificationSettings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     notification_debounce_window_seconds: int = 60
 
+    # Phase 18: Local PC Ops Bridge control & Kill Switch
+    pc_bridge_enabled: bool = False
+    pc_bridge_url: str = "http://host.docker.internal:8787"
+    pc_bridge_secret: str = ""
+
 
 @lru_cache
 def get_notification_settings() -> NotificationSettings:

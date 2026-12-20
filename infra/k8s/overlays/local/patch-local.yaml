@@ -13,3 +13,42 @@ metadata:
   namespace: devworkspace-ops-crew
 spec:
   type: LoadBalancer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      hostAliases:
+        - ip: "192.168.65.254"
+          hostnames:
+            - "host.docker.internal"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      hostAliases:
+        - ip: "192.168.65.254"
+          hostnames:
+            - "host.docker.internal"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-agent-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      hostAliases:
+        - ip: "192.168.65.254"
+          hostnames:
+            - "host.docker.internal"
