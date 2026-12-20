@@ -160,3 +160,41 @@ def test_attach_video_track_handler_and_voice_pwa_opt_in_assets() -> None:
     assert ".live-vision-badge" in css and "pulse-live" in css
     assert "getDisplayMedia" in js and "getUserMedia" in js
     assert "MAX_VISION_BYTES" in js and "VISION_INTERVAL_MS" in js
+    assert "Track.Source.ScreenShare" in js and "Track.Source.Camera" in js
+    assert "shareCameraBtn" in html and "visionPreview" in html
+
+
+def test_livekit_video_track_detection_sampler_and_worker_wiring() -> None:
+    from types import SimpleNamespace
+
+    from services.voice_agent.prompts import VOICE_AGENT_SYSTEM_PROMPT
+    from services.voice_agent.vision_livekit import build_livekit_video_sampler, is_video_track
+
+    assert is_video_track(SimpleNamespace(kind=2)) is True
+    assert is_video_track(SimpleNamespace(kind="2")) is True
+    assert is_video_track(SimpleNamespace(kind="video")) is True
+    assert is_video_track(SimpleNamespace(kind=SimpleNamespace(name="KIND_VIDEO"))) is True
+    assert is_video_track(SimpleNamespace(kind=1)) is False
+    assert is_video_track(SimpleNamespace(kind="audio")) is False
+    assert is_video_track(SimpleNamespace(kind=True)) is False
+
+    vbridge = VisionBridge(guard=VisionFrameGuard(max_fps=1.0, max_bytes=MAX_FRAME_BYTES))
+    sampler = build_livekit_video_sampler(vbridge, room_id="ops-voice-live")
+    assert sampler(SimpleNamespace(width=0, height=720)) is False
+    assert sampler(SimpleNamespace(width=1280, height=720)) is True
+    assert sampler(SimpleNamespace(width=1280, height=720)) is False
+    assert vbridge.accepted_count == 1 and vbridge.dropped_count == 2
+
+    worker_src = (REPO_ROOT / "services" / "voice_agent" / "worker.py").read_text(encoding="utf-8")
+    assert "RoomInputOptions(video_enabled=True)" in worker_src
+    assert "video_sampler=video_sampler" in worker_src
+    assert "diagnose_shared_screen_tool" in VOICE_AGENT_SYSTEM_PROMPT
+    assert "מצלמה" in VOICE_AGENT_SYSTEM_PROMPT and "מסך" in VOICE_AGENT_SYSTEM_PROMPT
+
+    from services.voice_agent.vision_bridge import MAX_FPS_CEILING
+
+    assert MAX_FPS_CEILING == 10.0
+    guard10 = VisionFrameGuard(max_fps=10.0)
+    assert guard10.allow_timestamp("room-10fps", 1000) is True
+    assert guard10.allow_timestamp("room-10fps", 1050) is False
+    assert guard10.allow_timestamp("room-10fps", 1100) is True

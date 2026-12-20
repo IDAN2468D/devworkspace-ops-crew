@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 
 from services.audit_service import main as audit_main
+from services.audit_service.config import AuditServiceSettings
 from services.audit_service.ledger_signer import AuditLedgerSigner
 from services.audit_service.mongo_store import InMemoryAuditStore
 from services.ops_agent_service.a2a_client_mesh import A2AClientMesh
@@ -146,3 +149,41 @@ async def test_a2a_client_mesh_allowlist_jws_delegation_and_untrusted_wrap() -> 
             requested_scopes=["a2a:read"],
         )
         assert blocked["ok"] is False and blocked["blocked"] is True
+
+
+def test_audit_settings_loads_ledger_key_from_dotenv_with_jwt_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("AUDIT_LEDGER_SIGNING_KEY", raising=False)
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+
+    env_primary = tmp_path / "primary.env"
+    env_primary.write_text(
+        f"AUDIT_LEDGER_SIGNING_KEY={LEDGER_KEY}\nJWT_SECRET_KEY=other-jwt-secret-key-at-least-32b\n",
+        encoding="utf-8",
+    )
+    primary = AuditServiceSettings(_env_file=env_primary)
+    assert AuditLedgerSigner(signing_key=primary.resolved_ledger_signing_key())._key == LEDGER_KEY
+
+    env_fallback = tmp_path / "fallback.env"
+    env_fallback.write_text(
+        "AUDIT_LEDGER_SIGNING_KEY=\nJWT_SECRET_KEY=fallback-jwt-secret-key-32bytes!\n",
+        encoding="utf-8",
+    )
+    fallback = AuditServiceSettings(_env_file=env_fallback)
+    assert (
+        AuditLedgerSigner(signing_key=fallback.resolved_ledger_signing_key())._key
+        == "fallback-jwt-secret-key-32bytes!"
+    )
+
+    env_empty = tmp_path / "empty.env"
+    env_empty.write_text("AUDIT_LEDGER_SIGNING_KEY=\nJWT_SECRET_KEY=\n", encoding="utf-8")
+    empty = AuditServiceSettings(_env_file=env_empty)
+    assert empty.resolved_ledger_signing_key() is None
+
+    monkeypatch.setenv("AUDIT_LEDGER_SIGNING_KEY", "env-override-ledger-key-32-bytes")
+    overridden = AuditServiceSettings(_env_file=env_primary)
+    assert (
+        AuditLedgerSigner(signing_key=overridden.resolved_ledger_signing_key())._key
+        == "env-override-ledger-key-32-bytes"
+    )

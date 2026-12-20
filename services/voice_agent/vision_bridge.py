@@ -12,12 +12,13 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from services.voice_agent.mcp_bridge import MCPTaskBridge
+from services.voice_agent.vision_livekit import is_video_track
 from shared.schemas_phase17 import VisionFrameEnvelope
 
 logger = logging.getLogger(__name__)
 
 MAX_FRAME_BYTES = 512 * 1024
-MAX_FPS_CEILING = 1.0
+MAX_FPS_CEILING = 10.0
 ALLOWED_MIME_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 _PII_PATTERNS = (
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
@@ -54,19 +55,16 @@ class VisionFrameGuard:
     def reset(self) -> None:
         self._last_ts_ms.clear()
 
-    def validate_and_wrap(
-        self,
-        *,
-        room_id: str,
-        frame_bytes: bytes,
-        width: int,
-        height: int,
-        mime_type: str = "image/jpeg",
-        timestamp_ms: int | None = None,
-        tenant_id: str = "default",
-        source: str = "screen",
-        annotation_text: str = "",
-    ) -> tuple[VisionFrameEnvelope | None, str]:
+    def allow_timestamp(self, room_id: str, timestamp_ms: int | None = None) -> bool:
+        """Return True and record timestamp when room obeys <=max_fps cap."""
+        ts = int(timestamp_ms if timestamp_ms is not None else time.time() * 1000)
+        last = self._last_ts_ms.get(room_id)
+        if last is not None and (ts - last) < self._min_interval_ms:
+            return False
+        self._last_ts_ms[room_id] = ts
+        return True
+
+    def validate_and_wrap(self, *, room_id: str, frame_bytes: bytes, width: int, height: int, mime_type: str = "image/jpeg", timestamp_ms: int | None = None, tenant_id: str = "default", source: str = "screen", annotation_text: str = "") -> tuple[VisionFrameEnvelope | None, str]:
         """Validate frame limits in memory; return (envelope, 'ok') or (None, rejection_reason)."""
         clean_mime = (mime_type or "").strip().lower()
         if clean_mime not in ALLOWED_MIME_TYPES:
@@ -79,17 +77,11 @@ class VisionFrameGuard:
         if not (1 <= width <= 4096 and 1 <= height <= 4096):
             return None, "invalid_dimensions"
         ts = int(timestamp_ms if timestamp_ms is not None else time.time() * 1000)
-        last = self._last_ts_ms.get(room_id)
-        if last is not None and (ts - last) < self._min_interval_ms:
+        if not self.allow_timestamp(room_id, ts):
             return None, "rate_limited"
         _, has_pii = redact_sensitive_text(annotation_text)
-        self._last_ts_ms[room_id] = ts
         safe_source = "camera" if source == "camera" else "screen"
-        env = VisionFrameEnvelope(
-            room_id=room_id, tenant_id=tenant_id, mime_type=clean_mime,
-            width=width, height=height, timestamp_ms=ts, redacted=has_pii,
-            size_bytes=size, source=safe_source,
-        )
+        env = VisionFrameEnvelope(room_id=room_id, tenant_id=tenant_id, mime_type=clean_mime, width=width, height=height, timestamp_ms=ts, redacted=has_pii, size_bytes=size, source=safe_source)
         return env, "ok"
 
 
@@ -173,7 +165,7 @@ def attach_video_track_handler(room: Any, *, max_fps: float = MAX_FPS_CEILING, m
     on_fn = getattr(room, "on", None)
     if callable(on_fn):
         def _on_track(track: Any, *_args: Any) -> None:
-            if str(getattr(track, "kind", "")).lower().endswith("video"):
+            if is_video_track(track):
                 logger.info("Vision video track attached on room=%s (<=%.1ffps, <=%dB, memory-only)", getattr(room, "name", "unknown"), vbridge.guard.max_fps, vbridge.guard.max_bytes)
         on_fn("track_subscribed", _on_track)
     return vbridge

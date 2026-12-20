@@ -20,6 +20,7 @@ from services.voice_agent.vision_bridge import (
     attach_video_track_handler,
     build_vision_livekit_tools,
 )
+from services.voice_agent.vision_livekit import build_livekit_video_sampler
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def _ensure_gemini_live_v1beta() -> None:
 
 async def entrypoint(ctx: Any) -> None:
     """LiveKit Agent Worker entrypoint for each WebRTC voice room."""
-    from livekit.agents import Agent, AgentSession
+    from livekit.agents import Agent, AgentSession, RoomInputOptions
     from livekit.plugins.google.beta.realtime import RealtimeModel
 
     _ensure_gemini_live_v1beta()
@@ -149,7 +150,8 @@ async def entrypoint(ctx: Any) -> None:
     tools = build_livekit_tools(bridge=bridge, telegram_chat_id=telegram_chat_id, on_task_created=_on_created)
     vision_dec = _resolve_function_tool_decorator() or (lambda fn: fn)
     tools.extend(build_vision_livekit_tools(vision_dec, bridge=bridge, telegram_chat_id=telegram_chat_id))
-    attach_video_track_handler(ctx.room, max_fps=settings.voice_vision_max_fps, max_bytes=settings.voice_vision_max_bytes)
+    vbridge = attach_video_track_handler(ctx.room, max_fps=settings.voice_vision_max_fps, max_bytes=settings.voice_vision_max_bytes)
+    video_sampler = build_livekit_video_sampler(vbridge, room_id=getattr(ctx.room, "name", "unknown"))
 
     realtime_model = RealtimeModel(
         model=settings.voice_gemini_model,
@@ -159,12 +161,12 @@ async def entrypoint(ctx: Any) -> None:
     )
 
     agent = Agent(instructions=VOICE_AGENT_SYSTEM_PROMPT, tools=tools)
-    session = AgentSession(llm=realtime_model, vad=_load_silero_vad(), allow_interruptions=True)
+    session = AgentSession(llm=realtime_model, vad=_load_silero_vad(), allow_interruptions=True, video_sampler=video_sampler)
 
     if hasattr(ctx, "add_shutdown_callback"):
         ctx.add_shutdown_callback(bridge.aclose)
 
-    await session.start(room=ctx.room, agent=agent)
+    await session.start(room=ctx.room, agent=agent, room_input_options=RoomInputOptions(video_enabled=True))
     await session.generate_reply(instructions=VOICE_AGENT_GREETING_INSTRUCTION)
 
 

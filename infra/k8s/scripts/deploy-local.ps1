@@ -76,7 +76,7 @@ if (Test-Path $EnvFile) {
         foreach ($rawLine in Get-Content $EnvFile) {
             $trimmed = $rawLine.Trim()
             if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
-            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH|AUDIT_SERVICE_URL|KAFKA_ENABLED|KAFKA_BOOTSTRAP_SERVERS|ELASTICSEARCH_ENABLED|ELASTICSEARCH_URL)=") { continue }
+            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH|AUDIT_SERVICE_URL|KAFKA_ENABLED|KAFKA_BOOTSTRAP_SERVERS|ELASTICSEARCH_ENABLED|ELASTICSEARCH_URL|CHROMA_PERSIST_DIR)=") { continue }
             if ($trimmed -match "^POSTGRES_USER=") { $hasPgUser = $true }
             if ($trimmed -match "^POSTGRES_PASSWORD=") { $hasPgPass = $true }
             $lines.Add($trimmed)

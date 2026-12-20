@@ -1,4 +1,4 @@
-livekit-agents==1.0.23
+livekit-agents[images]==1.0.23
 livekit-plugins-google==1.0.23
 livekit-plugins-silero==1.0.23
 pydantic>=2.10.0

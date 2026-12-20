@@ -45,7 +45,7 @@ store: AuditMongoStore | InMemoryAuditStore = (
     AuditMongoStore(settings.mongo_uri, settings.mongo_db_name) if settings.mongo_enabled else InMemoryAuditStore()
 )
 event_bus = KafkaEventBus(service_name=settings.service_name, bootstrap_servers=settings.kafka_bootstrap_servers, enabled=settings.kafka_enabled)
-ledger_signer = AuditLedgerSigner()
+ledger_signer = AuditLedgerSigner(signing_key=settings.resolved_ledger_signing_key())
 
 
 def _resolve_tenant(header_tenant: str | None, query_tenant: str | None = None) -> str:

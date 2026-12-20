@@ -18,6 +18,12 @@ class AuditServiceSettings(BaseSettings):
     kafka_bootstrap_servers: str = "kafka:9092"
     audit_consumer_group: str = "audit-service-group"
 
+    audit_ledger_signing_key: str = ""
+    jwt_secret_key: str = ""
+
+    def resolved_ledger_signing_key(self) -> str | None:
+        return self.audit_ledger_signing_key.strip() or self.jwt_secret_key.strip() or None
+
 
 @lru_cache
 def get_audit_settings() -> AuditServiceSettings:
