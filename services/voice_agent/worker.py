@@ -13,12 +13,13 @@ from aiohttp import web
 
 from services.voice_agent.config import VoiceAgentSettings, get_voice_agent_settings
 from services.voice_agent.mcp_bridge import MCPTaskBridge
-from services.voice_agent.prompts import (
-    VOICE_AGENT_GREETING_INSTRUCTION,
-    VOICE_AGENT_SYSTEM_PROMPT,
-)
+from services.voice_agent.prompts import VOICE_AGENT_GREETING_INSTRUCTION, VOICE_AGENT_SYSTEM_PROMPT
 from services.voice_agent.schemas import TaskCreatedEvent
-from services.voice_agent.tools import build_livekit_tools
+from services.voice_agent.tools import _resolve_function_tool_decorator, build_livekit_tools
+from services.voice_agent.vision_bridge import (
+    attach_video_track_handler,
+    build_vision_livekit_tools,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -145,11 +146,10 @@ async def entrypoint(ctx: Any) -> None:
     async def _on_created(res: dict[str, Any]) -> None:
         await _publish_task_created(ctx.room, res)
 
-    tools = build_livekit_tools(
-        bridge=bridge,
-        telegram_chat_id=telegram_chat_id,
-        on_task_created=_on_created,
-    )
+    tools = build_livekit_tools(bridge=bridge, telegram_chat_id=telegram_chat_id, on_task_created=_on_created)
+    vision_dec = _resolve_function_tool_decorator() or (lambda fn: fn)
+    tools.extend(build_vision_livekit_tools(vision_dec, bridge=bridge, telegram_chat_id=telegram_chat_id))
+    attach_video_track_handler(ctx.room, max_fps=settings.voice_vision_max_fps, max_bytes=settings.voice_vision_max_bytes)
 
     realtime_model = RealtimeModel(
         model=settings.voice_gemini_model,
@@ -159,11 +159,7 @@ async def entrypoint(ctx: Any) -> None:
     )
 
     agent = Agent(instructions=VOICE_AGENT_SYSTEM_PROMPT, tools=tools)
-    session = AgentSession(
-        llm=realtime_model,
-        vad=_load_silero_vad(),
-        allow_interruptions=True,
-    )
+    session = AgentSession(llm=realtime_model, vad=_load_silero_vad(), allow_interruptions=True)
 
     if hasattr(ctx, "add_shutdown_callback"):
         ctx.add_shutdown_callback(bridge.aclose)

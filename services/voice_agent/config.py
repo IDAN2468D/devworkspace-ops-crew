@@ -43,6 +43,8 @@ class VoiceAgentSettings(BaseSettings):
     voice_health_port: int = Field(default=8081, ge=1, le=65535)
     voice_gemini_model: str = Field(default="gemini-2.5-flash-native-audio-latest")
     voice_gemini_voice: str = Field(default="Aoede")
+    voice_vision_max_fps: float = Field(default=1.0, gt=0.0, le=1.0)
+    voice_vision_max_bytes: int = Field(default=524_288, ge=1024, le=524_288)
 
     @property
     def allowed_telegram_ids(self) -> set[str]:

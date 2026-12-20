@@ -8,9 +8,10 @@ from typing import Any
 
 import httpx
 
-from services.ops_agent_service.model_router_cache import (
+from services.ops_agent_service.budget_enforcer import TenantBudgetHaltedError, TokenBudgetEnforcer
+from services.ops_agent_service.model_router_cache import (  # noqa: F401
     ModelRouterOptimizer,
-    TenantBudgetExceededError,  # noqa: F401
+    TenantBudgetExceededError,
 )
 from shared.observability import InMemoryMetricsRegistry
 
@@ -24,12 +25,8 @@ class TaskComplexity(StrEnum):
     LIGHT = "light"
     STANDARD = "standard"
     COMPLEX = "complex"
-
-
 class ModelRoutingExhaustedError(RuntimeError):
     """Raised when all configured models and retries fail with retryable errors."""
-
-
 @dataclass
 class RoutedModelResult:
     content: str
@@ -91,7 +88,7 @@ class ModelRouter:
         failure_threshold: int = 3, failure_window_seconds: float = 60.0, cooldown_seconds: float = 120.0,
         service_name: str = "ops-agent-service", registry: InMemoryMetricsRegistry | None = None,
         sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep, clock: Callable[[], float] = time.monotonic,
-        optimizer: ModelRouterOptimizer | None = None,
+        optimizer: ModelRouterOptimizer | None = None, budget_enforcer: TokenBudgetEnforcer | None = None,
     ) -> None:
         raw_models = list(models) if models else list(DEFAULT_FALLBACK_MODELS)
         self.models = list(dict.fromkeys(m.strip() for m in raw_models if m.strip())) or list(DEFAULT_FALLBACK_MODELS)
@@ -100,7 +97,7 @@ class ModelRouter:
         self.max_backoff_seconds = max(self.base_backoff_seconds, float(max_backoff_seconds))
         self.failure_window_seconds, self.cooldown_seconds = max(1.0, float(failure_window_seconds)), max(1.0, float(cooldown_seconds))
         self.service_name, self.registry, self._sleep, self._clock = service_name, registry, sleep_fn, clock
-        self.optimizer, self._circuits = optimizer or ModelRouterOptimizer(clock=clock), {}
+        self.optimizer, self._circuits, self.budget_enforcer = optimizer or ModelRouterOptimizer(clock=clock), {}, budget_enforcer
 
     def is_circuit_open(self, model_id: str) -> bool:
         rec = self._circuits.get(model_id)
@@ -141,11 +138,18 @@ class ModelRouter:
         self, invoke: Callable[[str], Awaitable[Any]], *,
         complexity: TaskComplexity | str | None = None, tenant_id: str | None = None,
         estimated_cost_usd: float = 0.0, system_prompt: str | None = None, apply_budget: bool = False,
+        run_id: str = "default", estimated_tokens: int = 0,
     ) -> RoutedModelResult:
         """Execute an async model call with budget check, context caching, EWMA latency & circuit breaker."""
         if tenant_id is not None:
             self.optimizer.enforce_tenant_budget(tenant_id, estimated_cost_usd=estimated_cost_usd)
         candidates = self.select_models(complexity)
+        if self.budget_enforcer is not None and tenant_id is not None:
+            dec = self.budget_enforcer.evaluate_budget(tenant_id, run_id, estimated_tokens, active_model=candidates[0])
+            if dec.action == "halt":
+                raise TenantBudgetHaltedError(dec, self.budget_enforcer.hitl_requests[-1])
+            if dec.action == "downgrade":
+                candidates = [dec.active_model, *[m for m in candidates if m != dec.active_model]]
         attempts, fallbacks, backoff_delays, last_reason, last_error = 0, 0, [], "unknown", None
 
         for idx, model_id in enumerate(candidates):

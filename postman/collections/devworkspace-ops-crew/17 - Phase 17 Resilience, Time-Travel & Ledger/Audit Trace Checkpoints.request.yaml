@@ -1,0 +1,6 @@
+$kind: http-request
+description: שליפת Checkpoints סדורים בציר הזמן עבור trace_id מסוים לשימוש ב-Time-Travel Debugger.
+url: "{{gateway_url}}/api/v1/audit/traces/{{trace_id}}/checkpoints"
+method: GET
+headers:
+  X-Tenant-ID: default

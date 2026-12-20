@@ -6,6 +6,10 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("create_url_elicitation", re.compile(r"(url-?mode\s+elicitation|elicitation/create|oauth\s+elicitation|בקשת\s+elicitation\s+לסוד)", re.I)),
+    ("fork_ag_ui_trace", re.compile(r"(time-?travel\s+fork|ag-ui/fork|fork-?and-?replay|פצל\s+והרץ\s+שחזור)", re.I)),
+    ("diagnose_shared_screen", re.compile(r"(שיתוף\s+מסך|shared\s+screen|live\s+vision|diagnose_shared_screen)", re.I)),
+    ("verify_audit_chain", re.compile(r"(verify-?chain|שרשרת\s+hash|ledger\s+chain|אימות\s+שרשרת\s+ביקורת)", re.I)),
     ("get_service_scorecard", re.compile(r"(service\s+scorecard|ציון\s+בשלות|gold/silver/bronze|dora)", re.I)),
     ("get_blast_radius", re.compile(r"(multi-?hop\s+blast\s+radius|גרף\s+הידע\s+הבי-?זמני)", re.I)),
     ("compile_playbook", re.compile(r"(^/playbook\b|compile\s+playbook|playbook\s+dag|קמפל\s+playbook)", re.I)),

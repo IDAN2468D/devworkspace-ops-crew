@@ -1,0 +1,18 @@
+$kind: http-request
+description: פיצול והרצת שחזור בטוח (dry_run=true) עם state_patch ו-model_override.
+url: "{{gateway_url}}/api/v1/audit/traces/{{trace_id}}/fork"
+method: POST
+headers:
+  Content-Type: application/json
+  X-Tenant-ID: default
+body:
+  type: json
+  content: |-
+    {
+      "step_index": 0,
+      "model_override": "gemini-3.5-flash-lite",
+      "state_patch": {
+        "skip_write_tools": true
+      },
+      "dry_run": true
+    }

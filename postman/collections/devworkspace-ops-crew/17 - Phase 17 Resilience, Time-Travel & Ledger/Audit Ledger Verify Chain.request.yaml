@@ -1,0 +1,6 @@
+$kind: http-request
+description: אימות קריפטוגרפי של שרשור SHA-256 וחתימות JWS עבור החלטות HITL בסיכון HIGH/CRITICAL.
+url: "{{gateway_url}}/api/v1/audit/verify-chain?tenant_id=default"
+method: GET
+headers:
+  Authorization: "Bearer {{jwt_token}}"

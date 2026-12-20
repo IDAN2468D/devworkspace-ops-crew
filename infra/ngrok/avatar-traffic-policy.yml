@@ -1,0 +1,22 @@
+on_http_request:
+  # 1. Require Google OAuth sign-in (free up to 5 MAUs)
+  - actions:
+      - type: oauth
+        config:
+          provider: google
+
+  # 2. Allow ONLY the owner's Google account
+  - expressions:
+      - "actions.ngrok.oauth.identity.email != 'idankzm@gmail.com'"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+
+  # 3. Allow only the Avatar Mini App and its required API endpoints; deny everything else (403)
+  - expressions:
+      - "!(req.url.path == '/avatar' || req.url.path == '/favicon.ico' || req.url.path.startsWith('/api/v1/avatar/') || req.url.path == '/api/v1/ops/run' || req.url.path == '/api/v1/ops/run/stream' || req.url.path == '/api/v1/hitl/pending' || (req.url.path.startsWith('/api/v1/hitl/') && req.url.path.endsWith('/decide')))"
+    actions:
+      - type: deny
+        config:
+          status_code: 403

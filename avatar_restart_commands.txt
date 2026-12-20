@@ -1,0 +1,13 @@
+# פקודות לניהול טאנל האווטר הקבוע בקוברנטיס (ngrok + Basic Auth + Path Allowlist)
+# כתובת קבועה: https://talia-misrepresentative-kyla.ngrok-free.dev/avatar
+# רץ אוטומטית 24/7 כ-Deployment בקוברנטיס (Namespace: devworkspace-ops-crew)
+
+# 1. בדיקת סטטוס הפוד של ngrok בקוברנטיס:
+kubectl get pods -n devworkspace-ops-crew -l app=ngrok
+
+# 2. אתחול מחדש של הטאנל במידת הצורך (הכתובת הקבועה לא משתנה):
+kubectl rollout restart deployment/ngrok -n devworkspace-ops-crew
+kubectl rollout status deployment/ngrok -n devworkspace-ops-crew
+
+# 3. צפייה בלוגים של הטאנל:
+kubectl logs -n devworkspace-ops-crew -l app=ngrok --tail=30

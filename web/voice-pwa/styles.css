@@ -150,6 +150,23 @@ body {
 }
 .mute-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .mute-btn.muted { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.14); }
+.vision-btn {
+  padding: 10px 20px; border-radius: 999px; border: 1px solid var(--glass-border);
+  background: rgba(56, 189, 248, 0.1); color: var(--text); font-size: 0.9rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+}
+.vision-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.vision-btn.sharing { border-color: rgba(244, 63, 94, 0.65); background: rgba(244, 63, 94, 0.18); color: #ffe4e6; }
+.live-vision-badge {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 700; color: #ffe4e6;
+  background: rgba(244, 63, 94, 0.18); border: 1px solid rgba(244, 63, 94, 0.55);
+}
+.live-dot {
+  width: 9px; height: 9px; border-radius: 50%; background: var(--danger);
+  box-shadow: 0 0 10px var(--danger); animation: pulse-live 1.2s ease-in-out infinite;
+}
+@keyframes pulse-live { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
 
 .feed-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .feed-header h2 { font-size: 0.98rem; font-weight: 700; }

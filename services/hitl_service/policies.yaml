@@ -171,3 +171,12 @@ actions:
     risk_level: LOW
     ttl_seconds: 3600
     allow_auto_approve: true
+  # Phase 17: Closed-loop prompt optimization & budget expansion gates
+  prompt_promote_proposal:
+    risk_level: MEDIUM
+    ttl_seconds: 3600
+    allow_auto_approve: false
+  budget_cap_expansion:
+    risk_level: HIGH
+    ttl_seconds: 1800
+    allow_auto_approve: false

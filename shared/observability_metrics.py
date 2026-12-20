@@ -46,6 +46,15 @@ class InMemoryMetricsRegistry:
             lambda: defaultdict(int)
         )
         self._custom_lat_help: dict[str, str] = {}
+        self._custom_gauges: dict[str, dict[tuple[tuple[str, str], ...], float]] = defaultdict(dict)
+        self._custom_gauge_help: dict[str, str] = {}
+
+    def set_gauge(
+        self, metric_name: str, help_text: str, labels: dict[str, str], value: float
+    ) -> None:
+        self._custom_gauge_help[metric_name] = help_text
+        key = tuple(sorted((str(k), str(v)) for k, v in labels.items()))
+        self._custom_gauges[metric_name][key] = float(value)
 
     def inc_counter(
         self, metric_name: str, help_text: str, labels: dict[str, str], amount: float = 1.0
@@ -121,5 +130,11 @@ class InMemoryMetricsRegistry:
                 total = self._custom_lat_sums[metric_name][label_pairs]
                 lines.append(f"{metric_name}_sum{lbls} {total:.6f}")
                 lines.append(f"{metric_name}_count{lbls} {count}")
+
+        for metric_name, series in sorted(self._custom_gauges.items()):
+            lines.append(f"# HELP {metric_name} {self._custom_gauge_help.get(metric_name, '')}")
+            lines.append(f"# TYPE {metric_name} gauge")
+            for label_pairs, val in sorted(series.items()):
+                lines.append(f"{metric_name}{_format_labels(dict(label_pairs))} {val:.6f}")
 
         return "\n".join(lines) + "\n"

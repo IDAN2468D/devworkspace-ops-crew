@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "ngrok": {
+      "url": "https://mcp.ngrok.com/mcp"
+    }
+  }
+}

@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
 
+from services.mcp_server_service import elicitation_store as mcp_elicit
 from services.mcp_server_service import prompts as mcp_prompts
 from services.mcp_server_service import protocol_2026 as mcp_2026
 from services.mcp_server_service import resources as mcp_resources
@@ -27,8 +28,6 @@ init_tracing(app, settings.service_name)
 
 def _resolve_caller(request: Request) -> str:
     return "ops-agent" if request.headers.get("x-mcp-caller", "").strip().lower() == "ops-agent" else "external"
-
-
 def _verify_mcp_auth(request: Request, *, tool_name: str | None = None, arguments: dict[str, Any] | None = None) -> tuple[str, str]:
     tenant_id = request.headers.get("x-tenant-id", "").strip() or DEFAULT_TENANT_ID
     role = parse_role(request.headers.get("x-user-role") or DEFAULT_ROLE).value
@@ -120,28 +119,20 @@ def health() -> dict[str, Any]:
 def list_tools(request: Request) -> dict[str, Any]:
     _verify_mcp_auth(request)
     return {"tools": mcp_tools.list_tool_definitions()}
-
-
 @app.post("/api/v1/mcp-server/tools/{tool_name}")
 async def call_tool_rest(tool_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
     role, tenant_id = _verify_mcp_auth(request, tool_name=tool_name, arguments=body)
     return {"tool": tool_name, "result": await _invoke_tool(tool_name, body, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)}
-
-
 @app.get("/api/v1/mcp-server/resources")
 async def read_resource_rest(request: Request, uri: str | None = None) -> dict[str, Any]:
     role, tenant_id = _verify_mcp_auth(request)
     if not uri:
         return {"resources": mcp_resources.list_static_resources(), "resourceTemplates": mcp_resources.list_resource_templates()}
     return await _read_resource_with_metrics(uri, role=role, tenant_id=tenant_id)
-
-
 @app.get("/api/v1/mcp-server/prompts")
 def list_prompts_rest(request: Request) -> dict[str, Any]:
     _verify_mcp_auth(request)
     return {"prompts": mcp_prompts.list_prompts()}
-
-
 @app.post("/api/v1/mcp-server/prompts/{prompt_name}")
 def get_prompt_rest(prompt_name: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
     _verify_mcp_auth(request)
@@ -164,11 +155,13 @@ async def mcp_jsonrpc(payload: dict[str, Any], request: Request, response: Respo
         result: Any = mcp_2026.build_initialize_result(settings.service_name, str(hdr_meta["protocol_version"]))
     elif method == "server/discover":
         result = mcp_2026.build_server_discover(settings.service_name, tools_count=len(TOOL_REGISTRY), resources_count=len(RESOURCE_REGISTRY), prompts_count=len(mcp_prompts.PROMPT_REGISTRY))
-    elif method in mcp_tasks.TASK_RPC_METHODS:
+    elif method in mcp_elicit.ELICITATION_RPC_METHODS or method in mcp_tasks.TASK_RPC_METHODS:
         try:
-            result = mcp_tasks.handle_tasks_rpc(method, params, tenant_id=tenant_id)
+            result = await mcp_elicit.handle_elicitation_rpc(method, params, tenant_id=tenant_id, default_base_url=settings.elicitation_base_url) if method in mcp_elicit.ELICITATION_RPC_METHODS else mcp_tasks.handle_tasks_rpc(method, params, tenant_id=tenant_id)
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     elif method == "tools/list":
@@ -178,6 +171,9 @@ async def mcp_jsonrpc(payload: dict[str, Any], request: Request, response: Respo
         mrtr_res = None
         if mcp_2026.is_stateless_2026(request.headers) or any(k in params for k in mcp_2026.MRTR_TRIGGER_KEYS):
             mrtr_res, tool_args = mcp_2026.evaluate_mrtr_tool_call(tool_name, tool_args, mcp_tools.get_tool_entry(tool_name), params)
+            if mrtr_res and mrtr_res.get("resultType") == "input_required":
+                elicit_state = await mcp_elicit.create_url_elicitation(tenant_id, f"{settings.elicitation_base_url.rstrip('/')}/{tool_name}", f"MRTR:{tool_name}", ttl_seconds=settings.elicitation_ttl_seconds)
+                mrtr_res["requestState"] = elicit_state.model_dump(mode="json")
         result = mrtr_res if mrtr_res is not None else {"content": await _invoke_tool(tool_name, tool_args, caller=_resolve_caller(request), role=role, tenant_id=tenant_id)}
     elif method in ("resources/list", "resources/templates/list"):
         body = {"resources": mcp_resources.list_static_resources()} if method == "resources/list" else {"resourceTemplates": mcp_resources.list_resource_templates()}

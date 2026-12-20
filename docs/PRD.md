@@ -367,3 +367,37 @@
 
 - **תקרת מודולריות (`AGENTS.md`):** כל קובץ Python חדש או מעודכן נשמר `<=200 LOC` (`scripts/check_line_limits.py` PASS), עם **0 עריכות ב-`app/`**.
 - **עבודה אופליין ותאימות לאחור:** 100% כיסוי בדיקות אופליין ללא תלות ברשת חיצונית (`tests/test_phase16_*.py`), שמירה על כל הטסטים הקיימים ו-`80/80` Evals דטרמיניסטיים ב-`--strict`.
+
+# PRD — Phase 17 — Autonomous Resilience, Multimodal Ops & Verifiable Governance (`devworkspace-ops-crew`)
+
+- **ענף יעד:** `feat/phase17-resilience-multimodal-governance`
+- **תאריך עדכון:** `2026-12-20`
+- **בסיס ארכיטקטוני:** המשך ישיר ל-Phase 16 (`11` מיקרוסרוויסים + `voice-pwa` + `control-plane`, `33` סוכנים, `40` מחברי MCP חיצוניים Read-Only, `29` כלי `MCP Gateway`, `30+` נושאי Kafka, `MCP 2026-07-28`, `AG-UI` + `A2UI`, `RFC 8693`/`SPIFFE`, `SkillScanner`, `OnlineTraceEvaluator`, `ShadowCanaryRouter`, `518/518` טסטים עוברים, `80/80` Evals דטרמיניסטיים).
+
+## מטרת העדכון (Phase 17)
+
+השלמת המעבר של `DevWorkspace Ops Crew` מפלטפורמת Enterprise תואמת-תקנים למערכת **אוטונומית, חסינה, מולטימודאלית וניתנת לאימות קריפטוגרפי**: הפיכת מנגנון ה-`MRTR` וכותרות `SEP-2243`/`SEP-2549` מ-Phase 16 למערכת K8s Multi-Replica עם `URL-Mode Elicitation` ו-Gateway Enforcement, הוספת **Time-Travel Debugger & Fork-and-Replay** חי ב-`Control Plane`, שדרוג `voice_agent` ל-**Live Vision & Screen-Share**, סגירת לולאת **Prompt & Router Self-Optimizer** (HITL-Gated), אכיפת **Per-Tenant Token Hard-Caps & Auto-Downgrade** בזמן אמת, הקמת **Agentic Chaos & GameDay Engine**, והוספת **Tamper-Evident Cryptographic HITL Ledger** ו-**Outbound A2A Client Mesh** — תוך שמירה קשיחה על תקרת `<=200 LOC` לכל קובץ Python ו-`0` עריכות ב-`app/`.
+
+## דרישות פונקציונליות (Phase 17 — FR-17.1 עד FR-17.7)
+
+| מזהה | מסלול / מודול | דרישה פונקציונלית | רמת HITL / אבטחה | עדיפות |
+| :--- | :--- | :--- | :---: | :---: |
+| **FR-17.1** | **MCP URL-Mode Elicitation & Gateway Enforcement** (`elicitation_store.py`, `mcp_routing_middleware.py`) | שדרוג ה-`MRTR` מ-Phase 16 ל-Stateless Multi-Replica על גבי Redis (`requestState` משותף עם TTL ו-HMAC signing), תמיכה מלאה ב-`mode: "url"` לזרימות OAuth/סודות Out-of-Band (ללא חשיפת סודות בלקוח), ו-Middleware ב-`api_gateway` האוכף Rate-Limiting, Metering ו-Response Caching לפי כותרות `Mcp-Method`, `Mcp-Name`, `ttlMs` ו-`cacheScope`. | `url` mode חובה לכל סוד/OAuth; בידוד `tenant_id` | P0 |
+| **FR-17.2** | **AG-UI Time-Travel Debugger & Fork-and-Replay** (`time_travel.py`, `ag_ui_timetravel.py`, `web/control-plane/`) | שליפת ציר זמן Checkpoints מ-`audit_service` (MongoDB) ו-`durable_runner.py`, עריכת State או החלפת מודל בנקודת ביניים, וביצוע **Fork-and-Replay** חי ב-`POST /api/v1/ag-ui/fork` עם זרימת `STATE_DELTA` והצגת Diff השוואתי (מקור מול ענף מפוצל) בממשק `web/control-plane/`. | `developer`/`admin` RBAC; כתיבות ב-Fork ננעלות ב-`dry_run` או `HITL v2` | P0 |
+| **FR-17.3** | **Voice PWA Live Vision & Screen-Share Ops** (`vision_bridge.py`, `web/voice-pwa/`) | הרחבת `services/voice_agent/` ו-`web/voice-pwa/` לקליטת LiveKit Video Track (מצלמה או שיתוף מסך) בדגימה מבוקרת (`<=1 fps`, רזולוציה חסומה) והזרמת פריימים ל-Gemini Live API לצד האודיו הדו-כיווני, עם ניתוב אבחוני חי ל-`IncidentSREAgent` / `QAPlaywrightAndE2EAgent`. | Opt-in מפורש ב-PWA; סינון PII ו-`confirmed=True` לפני כל פעולה | P0 |
+| **FR-17.4** | **Closed-Loop Prompt & Router Self-Optimizer** (`prompt_optimizer.py`, `eval.regression.detected`) | האזנה ל-`eval.online.drift_detected` / `eval.regression.detected` ב-Kafka, יצירת וריאציות פרומפט/ניתוב מבוקרות, הרצתן ב-`ShadowCanaryRouter` (`side_effects_allowed=False`) + `evals/runner.py --strict`, והפקת הצעת קידום `prompt_promote_proposal` עם דלתא מדידה בציון ו-Latency. | `MEDIUM` HITL (`prompt_promote_proposal`, ללא קידום אוטומטי) | P1 |
+| **FR-17.5** | **Per-Tenant Token Hard-Caps & Auto-Downgrade** (`budget_enforcer.py`, `model_router.py`) | אכיפת תקרת טוקנים ועלות USD בזמן אמת לכל `tenant_id` ו-`run_id` על בסיס Redis Sliding Window (עם In-Memory Fallback): ב-`75%` תקציב מעבר אוטומטי ל-`gemini-3.5-flash-lite`, וב-`100%` עצירה יזומה עם `HITL_INTERRUPT` לבקשת הרחבת תקציב. | אכיפת Hard-Cap קשיחה; הרחבת תקציב דורשת `admin` / HITL | P0 |
+| **FR-17.6** | **Agentic Chaos & GameDay Engine** (`chaos_injector.py`, `evals/chaos_gameday.py`) | הזרקת תקלות מבוקרת (MCP timeout, הצפת `ops.dlq`, שגיאות LLM `429`, ניתוק Redis) בסביבת staging/local (חסומה ב-`ENV=prod`), מדידת MTTR ואיכות Graceful Degradation של `ModelRouter`, `MCPFirewall` ו-`IncidentSREAgent`, ופרסום Resilience Scorecard ל-`service_catalog.py`. | חסום קשיח ב-`prod` (`CHAOS_ENABLED=false` כברירת מחדל); `admin` בלבד | P1 |
+| **FR-17.7** | **Cryptographic HITL Ledger & Outbound A2A Mesh** (`ledger_signer.py`, `a2a_client_mesh.py`) | שרשור Hash קריפטוגרפי (`SHA-256` + חתימת `JWS`) לכל אישור/דחייה/Rollback של פעולת `HIGH`/`CRITICAL` ב-`audit_service` עם נקודת אימות `GET /api/v1/audit/verify-chain`, ולצדו לקוח **A2A Mesh** ב-`ops_agent_service` לגילוי סוכנים חיצוניים דרך `/.well-known/agent-card.json` והאצלת משימות עם `RFC 8693` Scope Attenuation. | Zero-Bypass חתימת Ledger; Allowlist קשיח לדומיינים חיצוניים ב-A2A | P1 |
+
+## דרישות לא-פונקציונליות וממשל (Phase 17 NFRs)
+
+- **תקרת מודולריות (`AGENTS.md`):** כל קובץ Python חדש או מעודכן נשמר `<=200 LOC` (`scripts/check_line_limits.py` PASS), עם **0 עריכות ב-`app/`**.
+- **אבטחה ובידוד סביבות:** `chaos_injector.py` חסום קשיח ב-Production; `a2a_client_mesh.py` מאמת JWS של `agent-card.json` ועוטף כל תשובה חיצונית ב-`<untrusted_data>`; `elicitation_store.py` אוסר העברת סודות ב-`form` mode.
+- **עבודה אופליין ותאימות לאחור:** 100% כיסוי בדיקות אופליין ללא רשת חיצונית (`tests/test_phase17_*.py`), הרחבת `evals/datasets/` ל-**90/90** תרחישים דטרמיניסטיים ב-`--strict`, והוספת תיקייה `17` ב-Postman ופאנלים 29–32 ב-Grafana.
+
+## מחוץ להיקף (Out of Scope)
+
+- הפעלת Chaos Injection בסביבת Production חיה.
+- קידום אוטומטי של פרומפטים או מודלים ללא אישור HITL מפורש.
+- שמירת הקלטות וידאו גולמיות מ-`voice-pwa` בדיסק (עיבוד פריימים בזיכרון בלבד).

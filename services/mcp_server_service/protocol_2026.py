@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
+from services.mcp_server_service.elicitation_store import is_secret_field_name
+
 PROTOCOL_VERSION_2026 = "2026-07-28"
 PROTOCOL_VERSION_LEGACY = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = frozenset({PROTOCOL_VERSION_2026, PROTOCOL_VERSION_LEGACY})
@@ -164,10 +166,12 @@ def evaluate_mrtr_tool_call(
     required = [p for p in (schema.get("required") or []) if p not in AUTO_INJECTED_PARAMS]
     missing = [p for p in required if p not in resolved_args or resolved_args[p] in (None, "")]
     if missing:
-        reqs = [
-            {"id": f"param:{p}", "kind": "parameter", "field": p, "schema": props.get(p, {"type": "string"}), "required": True, "prompt": f"Provide required parameter '{p}' for tool '{tool_name}'."}
-            for p in missing
-        ]
+        reqs = []
+        for p in missing:
+            if is_secret_field_name(p):
+                reqs.append({"id": f"url:{p}", "kind": "url_elicitation", "mode": "url", "field": p, "required": True, "url": f"{str(params.get('elicitationBaseUrl') or 'https://auth.devworkspace.local/elicit').rstrip('/')}/{tool_name}/{p}", "prompt": f"Complete secure out-of-band authentication for '{p}'."})
+            else:
+                reqs.append({"id": f"param:{p}", "kind": "parameter", "mode": "form", "field": p, "schema": props.get(p, {"type": "string"}), "required": True, "prompt": f"Provide required parameter '{p}' for tool '{tool_name}'."})
         return {"resultType": "input_required", "tool": tool_name, "reason": "missing_required_parameters", "inputRequests": reqs}, resolved_args
 
     if _needs_hitl_confirmation(tool_name, resolved_args, params):

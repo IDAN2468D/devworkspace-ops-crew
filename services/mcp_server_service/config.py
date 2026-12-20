@@ -34,6 +34,13 @@ class MCPServerSettings(BaseSettings):
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
 
+    # Phase 17 Track 1: distributed URL-mode elicitation state
+    elicitation_ttl_seconds: int = 300
+    elicitation_hmac_secret: str = ""
+    elicitation_base_url: str = "https://auth.devworkspace.local/elicit"
+    redis_enabled: bool = False
+    redis_url: str = "redis://redis:6379/0"
+
 
 @lru_cache
 def get_mcp_server_settings() -> MCPServerSettings:

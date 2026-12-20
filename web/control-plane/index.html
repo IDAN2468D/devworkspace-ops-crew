@@ -70,6 +70,48 @@
       </div>
     </section>
 
+    <section class="glass-card timetravel-panel" aria-label="ניפוי באגים Time-Travel ו-Fork-and-Replay">
+      <div class="panel-head">
+        <h2>ציר זמן Time-Travel והשוואת Fork Diff</h2>
+        <span id="ttStatusMeta" class="mono-meta">dry_run</span>
+      </div>
+      <form id="forkForm" class="tt-form">
+        <input id="ttTraceInput" type="text" value="trace-demo-9042" placeholder="מזהה Trace (למשל trace-demo-9042)" required />
+        <select id="ttModelSelect" aria-label="עקיפת מודל בפיצול">
+          <option value="">שמור מודל מקורי</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+        </select>
+        <label class="tt-check">
+          <input id="ttDryRunCheck" type="checkbox" checked />
+          <span>dry_run בטוח</span>
+        </label>
+        <button id="ttLoadBtn" class="ghost-btn" type="button">טען Checkpoints</button>
+        <button id="ttForkBtn" class="primary-btn" type="submit">פצל והרץ (Fork)</button>
+      </form>
+      <div id="ttCheckpointBar" class="tt-checkpoints" role="tablist" aria-label="נקודות ביקורת בציר הזמן"></div>
+      <textarea id="ttPatchInput" class="tt-patch" rows="2" placeholder='state_patch (JSON), לדוגמה: {"skip_write_tools": true}'>{"skip_write_tools": true}</textarea>
+      <div class="tt-diff-grid">
+        <div class="timeline-wrap">
+          <div class="timeline-head">
+            <span>שינויי מצב (STATE_DELTA)</span>
+            <span id="ttDeltaCount" class="count-pill">0</span>
+          </div>
+          <ol id="ttDeltaList" class="event-timeline">
+            <li class="empty-note">בחר נקודת Checkpoint ולחץ "פצל והרץ" להצגת JSON Patch.</li>
+          </ol>
+        </div>
+        <div class="timeline-wrap">
+          <div class="timeline-head">
+            <span>השוואת פלט (Unified Fork Diff)</span>
+            <span id="ttScoreBadge" class="count-pill">Δ 0.00</span>
+          </div>
+          <pre id="ttDiffPre" class="tt-diff-pre">טרם בוצע Fork replay.</pre>
+        </div>
+      </div>
+    </section>
+
     <section aria-label="משטחי A2UI דקלרטיביים">
       <div class="section-head">
         <h2>משטחי A2UI דקלרטיביים • Declarative A2UI Surfaces</h2>

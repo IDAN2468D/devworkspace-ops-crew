@@ -145,6 +145,13 @@ class ServiceCatalog:
         self.repo_root = Path(repo_root) if repo_root is not None else None
         self._metrics: dict[str, dict[str, Any]] = {}
         self._last_tiers: dict[str, str] = {}
+        self.gameday_scorecards: dict[str, dict[str, Any]] = {}
+
+    def record_gameday_scorecard(self, service_name: str, scorecard: Any) -> None:
+        entry = resolve_service_entry(service_name)
+        data = scorecard.model_dump(mode="json") if hasattr(scorecard, "model_dump") else dict(scorecard)
+        self.gameday_scorecards[entry.service_name] = data
+        self._metrics.setdefault(entry.service_name, {})["gameday_resilience_score"] = int(data.get("resilience_score", 0))
 
     def update_metrics(self, service_name: str, **metrics: Any) -> None:
         entry = resolve_service_entry(service_name)
@@ -154,7 +161,7 @@ class ServiceCatalog:
         self, service_name: str, *, metrics: dict[str, Any] | None = None, repo_root: Path | str | None = None
     ) -> ServiceScorecard:
         entry = resolve_service_entry(service_name)
-        merged = {**self._metrics.get(entry.service_name, {}), **(metrics or {})}
+        merged = {k: v for k, v in {**self._metrics.get(entry.service_name, {}), **(metrics or {})}.items() if k != "gameday_resilience_score"}
         root = Path(repo_root) if repo_root is not None else self.repo_root
         if "max_file_loc" not in merged and root is not None:
             merged["max_file_loc"] = scan_service_max_loc(root / "services" / entry.directory)
