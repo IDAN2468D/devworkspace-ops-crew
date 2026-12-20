@@ -1,0 +1,59 @@
+# Place this file at: .github/workflows/coderabbit-auto-review.yml
+#
+# Why this exists:
+# On hosted CodeRabbit, open-source reviews for repositories with fewer
+# than 10 stars can require a manual trigger. This workflow posts the
+# manual trigger automatically when a PR is opened / reopened / marked
+# ready for review, so you do not have to remember to comment by hand.
+#
+# Deliberate limits:
+# - No `synchronize` trigger: a full review on every push would burn the
+#   hourly review allowance. After a big push, comment
+#   `@coderabbitai review` manually for an incremental review.
+# - Draft PRs, fork PRs, and bot-authored PRs are skipped.
+# - If this workflow already posted the trigger on the PR, it will not
+#   post it again (e.g. on reopen / ready-for-review).
+# - Remove or disable this workflow once the repo reaches 10 stars or
+#   moves to a paid plan, otherwise reviews may run twice.
+# - Check CodeRabbit's fair-usage terms for your plan before relying on
+#   bot-posted triggers; if CodeRabbit ignores bot comments, fall back
+#   to the manual trigger.
+
+name: CodeRabbit auto review trigger
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: coderabbit-trigger-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  trigger-coderabbit-review:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post CodeRabbit full-review trigger (once per PR)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          existing="$(gh api --paginate --slurp \
+            "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            | jq '[.[][] | select(.user.login == "github-actions[bot]" and .body == "@coderabbitai full review")] | length')"
+          if [ "${existing}" -gt 0 ]; then
+            echo "Trigger already posted on PR #${PR_NUMBER}; skipping."
+            exit 0
+          fi
+          gh pr comment "${PR_NUMBER}" --repo "${REPO}" \
+            --body "@coderabbitai full review"
