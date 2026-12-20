@@ -29,14 +29,11 @@ def resolve_pc_admin_role(
     chat_id: str,
     user_id: int | str | None = None,
 ) -> Role:
-    """Grant ADMIN for /pc stop when user is explicitly admin, allowlisted, or owner chat."""
+    """Grant ADMIN for /pc stop only to explicit admins or allowlisted user ids (never by chat alone)."""
     parsed = parse_role(user_role, default=Role.VIEWER)
     if parsed is Role.ADMIN:
         return Role.ADMIN
     if user_id is not None and is_voice_user_authorized(user_id, settings.telegram_allowed_user_ids):
-        return Role.ADMIN
-    owner_chat = (settings.telegram_chat_id or "").strip()
-    if owner_chat and chat_id.strip() == owner_chat:
         return Role.ADMIN
     return parsed
 
@@ -88,8 +85,9 @@ async def handle_pc_files(
         res = await client.list_files(target, pattern="*", max_entries=20)
         parsed = json.loads(res.get("stdout") or "{}")
     except Exception as exc:
-        await send_fn(chat_id, f"⚠️ לא ניתן לקרוא את `{target}`: `{exc}`")
-        return {"ok": False, "source": "telegram", "type": "pc_files", "error": str(exc)}
+        logger.warning("pc_files failed for %s: %s", target, exc)
+        await send_fn(chat_id, "⚠️ לא ניתן לקרוא את התיקייה המבוקשת כרגע.")
+        return {"ok": False, "source": "telegram", "type": "pc_files", "error": "pc_files_failed"}
     entries = parsed.get("entries") or []
     lines = [f"📁 **קבצים ב-`{parsed.get('root', target)}` ({len(entries)})**"]
     for item in entries[:15]:
@@ -115,7 +113,7 @@ async def handle_pc_open(
         allowed = ", ".join(f"`{k}`" for k in sorted(DEFAULT_ALLOWED_APPS))
         await send_fn(chat_id, f"⚠️ אפליקציה לא מורשית `{app_key or '(ריק)'}`. מאושרות: {allowed}")
         return {"ok": False, "status_code": 403, "source": "telegram", "type": "pc_open", "error": "app_not_allowed"}
-    preview = f"[PC Dry-Run] Launch app '{app_key}' ({DEFAULT_ALLOWED_APPS[app_key]})"
+    preview = f"[PC Live] Launch app '{app_key}' ({DEFAULT_ALLOWED_APPS[app_key]}; executes on the local PC after HITL approval)"
     hitl_body = {
         "agent_name": "TelegramPCController",
         "action_type": "pc_app_launch",
@@ -128,8 +126,8 @@ async def handle_pc_open(
         hitl_resp = await _enqueue_hitl(hitl_body, hitl_enqueuer=hitl_enqueuer)
     except Exception as exc:
         logger.warning("Failed to enqueue pc_app_launch HITL: %s", exc)
-        await send_fn(chat_id, f"⚠️ שגיאה בהגשת בקשת HITL לפתיחת `{app_key}`: `{exc}`")
-        return {"ok": False, "status_code": 502, "source": "telegram", "type": "pc_open", "error": str(exc)}
+        await send_fn(chat_id, f"⚠️ שגיאה בהגשת בקשת HITL לפתיחת `{app_key}`.")
+        return {"ok": False, "status_code": 502, "source": "telegram", "type": "pc_open", "error": "hitl_enqueue_failed"}
     action_id = str(hitl_resp.get("action_id") or f"pc_{uuid4().hex[:8]}")
     card = format_hitl_card(action_id=action_id, agent_name="TelegramPCController", action_type="pc_app_launch", summary=hitl_body["summary"], dry_run_preview=preview)
     kb = build_telegram_payload(chat_id=chat_id, text=card, action_id=action_id, include_edit=False).get("reply_markup")
@@ -153,7 +151,7 @@ async def handle_pc_run(
         allowed = ", ".join(f"`{k}`" for k in sorted(DEFAULT_ALLOWED_PS_ALIASES))
         await send_fn(chat_id, f"⛔ נחסם: `{exc}`\n• Aliases מאושרים: {allowed}")
         return {"ok": False, "status_code": 403, "source": "telegram", "type": "pc_run", "error": str(exc)}
-    preview = f"[PC CRITICAL Dry-Run] Run PowerShell alias '{clean_alias}' (shell=False, timeout=30s)"
+    preview = f"[PC CRITICAL Live] Run PowerShell alias '{clean_alias}' (shell=False, timeout=30s; executes on the local PC after HITL approval)"
     hitl_body = {
         "agent_name": "TelegramPCController",
         "action_type": "pc_powershell_run",
@@ -173,8 +171,8 @@ async def handle_pc_run(
         hitl_resp = await _enqueue_hitl(hitl_body, hitl_enqueuer=hitl_enqueuer)
     except Exception as exc:
         logger.warning("Failed to enqueue pc_powershell_run HITL: %s", exc)
-        await send_fn(chat_id, f"⚠️ שגיאה בהגשת בקשת HITL עבור `{clean_alias}`: `{exc}`")
-        return {"ok": False, "status_code": 502, "source": "telegram", "type": "pc_run", "error": str(exc)}
+        await send_fn(chat_id, f"⚠️ שגיאה בהגשת בקשת HITL עבור `{clean_alias}`.")
+        return {"ok": False, "status_code": 502, "source": "telegram", "type": "pc_run", "error": "hitl_enqueue_failed"}
     action_id = str(hitl_resp.get("action_id") or f"pc_{uuid4().hex[:8]}")
     card = format_hitl_card(action_id=action_id, agent_name="TelegramPCController", action_type="pc_powershell_run", summary=hitl_body["summary"], dry_run_preview=preview)
     kb = build_telegram_payload(chat_id=chat_id, text=card, action_id=action_id, include_edit=False).get("reply_markup")

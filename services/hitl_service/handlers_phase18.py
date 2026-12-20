@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -20,6 +21,8 @@ from services.local_pc_bridge.security_guard import (
     validate_powershell_alias,
     validate_safe_arg,
 )
+
+logger = logging.getLogger(__name__)
 
 EXECUTED_PHASE18_ACTIONS: list[dict[str, Any]] = []
 
@@ -43,9 +46,11 @@ def _call_live_pc_bridge(method: str, path: str, body_dict: dict[str, Any]) -> d
             resp.raise_for_status()
             return resp.json()
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=exc.response.status_code, detail=exc.response.text[:300]) from exc
+        logger.warning("Local PC Bridge returned %s: %s", exc.response.status_code, exc.response.text[:300])
+        raise HTTPException(status_code=exc.response.status_code, detail="Local PC Bridge request failed.") from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Local PC Bridge unreachable: {exc}") from exc
+        logger.warning("Local PC Bridge unreachable: %s", exc)
+        raise HTTPException(status_code=502, detail="Local PC Bridge unreachable.") from exc
 
 
 def _record_phase18(
@@ -86,12 +91,12 @@ def build_phase18_dry_run_preview(action_type: str, payload: dict[str, Any]) -> 
     if action_type == "pc_app_launch":
         app_name = str(payload.get("app_name") or "").strip().lower()
         args = [str(a) for a in (payload.get("args") or [])]
-        summary = f"[PC Dry-Run] Launch app '{app_name}' args={args}"
+        summary = f"[PC Live] Launch app '{app_name}' args={args} (executes on the local PC after HITL approval)"
         return {"kind": "phase18_pc", "action_type": action_type, "app_name": app_name, "args": args, "summary_line": summary}
     alias = str(payload.get("command_alias") or "").strip().lower()
     args = [str(a) for a in (payload.get("args") or [])]
     timeout = min(max(1, int(payload.get("timeout_seconds") or 30)), 30)
-    summary = f"[PC CRITICAL Dry-Run] Run PowerShell alias '{alias}' (shell=False, timeout={timeout}s)"
+    summary = f"[PC CRITICAL Live] Run PowerShell alias '{alias}' (shell=False, timeout={timeout}s; executes on the local PC after HITL approval)"
     return {
         "kind": "phase18_pc",
         "action_type": action_type,
@@ -116,7 +121,7 @@ def execute_pc_file_organize(payload: dict[str, Any]) -> dict[str, Any]:
     return _record_phase18(
         "pc_file_organize",
         f"{src} -> {dst}",
-        {"source_path": src, "dest_path": dst, "organized": True},
+        {"source_path": src, "dest_path": dst, "organized": False, "executed": False},
         reversible=True,
         rollback_meta={"source_path": dst, "dest_path": src},
     )
@@ -132,7 +137,7 @@ def execute_pc_app_launch(payload: dict[str, Any]) -> dict[str, Any]:
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     live = _call_live_pc_bridge("POST", "/pc/apps/launch", {"app_name": app_name, "args": safe_args, "dry_run": False})
-    details: dict[str, Any] = {"app_name": app_name, "args": safe_args, "launched": True}
+    details: dict[str, Any] = {"app_name": app_name, "args": safe_args, "launched": live is not None, "executed": live is not None}
     if live is not None:
         details["stdout"] = str(live.get("stdout") or "")
         details["bridge_status"] = live.get("status")
@@ -159,7 +164,7 @@ def execute_pc_powershell_run(payload: dict[str, Any]) -> dict[str, Any]:
     )
     details: dict[str, Any] = {
         "command_alias": clean_alias, "args": args, "timeout_seconds": timeout,
-        "dry_run_preview": dry_run_preview, "shell": False,
+        "dry_run_preview": dry_run_preview, "shell": False, "executed": live is not None,
     }
     if live is not None:
         details["stdout"] = str(live.get("stdout") or "")[:3000]

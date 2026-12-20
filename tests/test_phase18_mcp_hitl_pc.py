@@ -119,10 +119,10 @@ def test_hitl_phase18_policies_handlers_and_ledger_signing(monkeypatch: pytest.M
     assert preview["kind"] == "phase18_pc" and preview["ledger_sign_required"] is True
 
     org = execute_pc_file_organize({"source_path": "C:/Users/dev/Downloads/a.txt", "dest_path": "C:/Users/dev/Desktop/a.txt"})
-    assert org["organized"] is True
+    assert org["organized"] is False and org["executed"] is False and org["mode"] == "dry_run"
 
     app_res = execute_pc_app_launch({"app_name": "notepad", "args": []})
-    assert app_res["launched"] is True
+    assert app_res["launched"] is False and app_res["executed"] is False and app_res["mode"] == "dry_run"
 
     with pytest.raises(HTTPException) as exc_preview:
         execute_pc_powershell_run({"command_alias": "git_status"})
@@ -135,7 +135,7 @@ def test_hitl_phase18_policies_handlers_and_ledger_signing(monkeypatch: pytest.M
     ps_res = execute_pc_powershell_run(
         {"command_alias": "git_status", "dry_run_preview": preview["summary_line"]}
     )
-    assert ps_res["ledger_sign_required"] is True and ps_res["shell"] is False
+    assert ps_res["ledger_sign_required"] is True and ps_res["shell"] is False and ps_res["executed"] is False
 
     # Verify CRITICAL pc_powershell_run is signed by AuditLedgerSigner
     event_payload = {

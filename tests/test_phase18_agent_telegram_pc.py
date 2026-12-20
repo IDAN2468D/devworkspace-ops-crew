@@ -160,13 +160,13 @@ async def test_telegram_pc_files_open_run_and_owner_admin(monkeypatch: pytest.Mo
     assert enqueued[-1]["action_type"] == "pc_powershell_run"
     assert enqueued[-1]["payload"]["rollback_plan"]
 
-    # Owner chat_id or allowlisted user_id resolves to ADMIN for /pc stop
+    # Chat id alone never grants ADMIN; only an allowlisted user_id does
     from services.notification_service.services.pc_commands import settings as notif_settings
 
     monkeypatch.setattr(notif_settings, "telegram_allowed_user_ids", "999")
     monkeypatch.setattr(notif_settings, "telegram_chat_id", "777")
     res_stop_owner = await handle_pc_command("777", "stop test", user_role="viewer", user_id=1, bridge_client=client, send_fn=_fake_send)
-    assert res_stop_owner["ok"] is True and res_stop_owner["killed"] is True
+    assert res_stop_owner["ok"] is False and res_stop_owner["status_code"] == 403
 
     client2 = InMemoryPCBridgeClient()
     res_stop_allow = await handle_pc_command("555", "stop test", user_role="viewer", user_id=999, bridge_client=client2, send_fn=_fake_send)
