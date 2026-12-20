@@ -127,3 +127,47 @@ async def test_telegram_pc_commands_status_apps_and_admin_kill_switch(monkeypatc
         {"chat": {"id": 123}, "from": {"id": 1, "username": "idan", "role": "viewer"}, "text": "/pc apps"}
     )
     assert routed["ok"] is True and routed["type"] == "pc_apps"
+
+
+@pytest.mark.asyncio
+async def test_telegram_pc_files_open_run_and_owner_admin(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+    enqueued: list[dict[str, Any]] = []
+
+    async def _fake_send(chat_id: str, text: str, reply_markup: Any = None) -> None:
+        sent.append(text)
+
+    async def _fake_enqueue(payload: dict[str, Any]) -> dict[str, Any]:
+        enqueued.append(payload)
+        return {"action_id": f"act_{len(enqueued)}", "status": "pending"}
+
+    client = InMemoryPCBridgeClient()
+    res_files = await handle_pc_command("123", "files downloads", bridge_client=client, send_fn=_fake_send)
+    assert res_files["ok"] is True and res_files["type"] == "pc_files"
+
+    res_open_bad = await handle_pc_command("123", "open cmd", send_fn=_fake_send, hitl_enqueuer=_fake_enqueue)
+    assert res_open_bad["ok"] is False and res_open_bad["status_code"] == 403
+
+    res_open = await handle_pc_command("123", "open notepad", send_fn=_fake_send, hitl_enqueuer=_fake_enqueue)
+    assert res_open["ok"] is True and res_open["risk_level"] == "MEDIUM"
+    assert enqueued[-1]["action_type"] == "pc_app_launch" and enqueued[-1]["auto_approve"] is False
+
+    res_run_bad = await handle_pc_command("123", "run Get-Process;whoami", send_fn=_fake_send, hitl_enqueuer=_fake_enqueue)
+    assert res_run_bad["ok"] is False and res_run_bad["status_code"] == 403
+
+    res_run = await handle_pc_command("123", "run disk_usage", send_fn=_fake_send, hitl_enqueuer=_fake_enqueue)
+    assert res_run["ok"] is True and res_run["risk_level"] == "CRITICAL"
+    assert enqueued[-1]["action_type"] == "pc_powershell_run"
+    assert enqueued[-1]["payload"]["rollback_plan"]
+
+    # Chat id alone never grants ADMIN; only an allowlisted user_id does
+    from services.notification_service.services.pc_commands import settings as notif_settings
+
+    monkeypatch.setattr(notif_settings, "telegram_allowed_user_ids", "999")
+    monkeypatch.setattr(notif_settings, "telegram_chat_id", "777")
+    res_stop_owner = await handle_pc_command("777", "stop test", user_role="viewer", user_id=1, bridge_client=client, send_fn=_fake_send)
+    assert res_stop_owner["ok"] is False and res_stop_owner["status_code"] == 403
+
+    client2 = InMemoryPCBridgeClient()
+    res_stop_allow = await handle_pc_command("555", "stop test", user_role="viewer", user_id=999, bridge_client=client2, send_fn=_fake_send)
+    assert res_stop_allow["ok"] is True and res_stop_allow["killed"] is True

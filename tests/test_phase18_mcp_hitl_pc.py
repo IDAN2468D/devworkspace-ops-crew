@@ -91,7 +91,9 @@ async def test_inmemory_pc_bridge_mcp_tools_flow() -> None:
         await pc_system_stats(client=client)
 
 
-def test_hitl_phase18_policies_handlers_and_ledger_signing() -> None:
+def test_hitl_phase18_policies_handlers_and_ledger_signing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Keep unit test 100% offline even if developer's local .env sets PC_BRIDGE_ENABLED=true
+    monkeypatch.setattr("services.hitl_service.handlers_phase18._call_live_pc_bridge", lambda *a, **kw: None)
     policy_engine.reload()
     file_eval = policy_engine.evaluate("pc_file_organize", auto_approve=True)
     assert file_eval.risk_level is RiskLevel.MEDIUM
@@ -117,10 +119,10 @@ def test_hitl_phase18_policies_handlers_and_ledger_signing() -> None:
     assert preview["kind"] == "phase18_pc" and preview["ledger_sign_required"] is True
 
     org = execute_pc_file_organize({"source_path": "C:/Users/dev/Downloads/a.txt", "dest_path": "C:/Users/dev/Desktop/a.txt"})
-    assert org["organized"] is True
+    assert org["organized"] is False and org["executed"] is False and org["mode"] == "dry_run"
 
     app_res = execute_pc_app_launch({"app_name": "notepad", "args": []})
-    assert app_res["launched"] is True
+    assert app_res["launched"] is False and app_res["executed"] is False and app_res["mode"] == "dry_run"
 
     with pytest.raises(HTTPException) as exc_preview:
         execute_pc_powershell_run({"command_alias": "git_status"})
@@ -133,7 +135,7 @@ def test_hitl_phase18_policies_handlers_and_ledger_signing() -> None:
     ps_res = execute_pc_powershell_run(
         {"command_alias": "git_status", "dry_run_preview": preview["summary_line"]}
     )
-    assert ps_res["ledger_sign_required"] is True and ps_res["shell"] is False
+    assert ps_res["ledger_sign_required"] is True and ps_res["shell"] is False and ps_res["executed"] is False
 
     # Verify CRITICAL pc_powershell_run is signed by AuditLedgerSigner
     event_payload = {

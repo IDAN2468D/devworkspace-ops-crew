@@ -52,3 +52,16 @@ spec:
         - ip: "192.168.65.254"
           hostnames:
             - "host.docker.internal"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hitl-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      hostAliases:
+        - ip: "192.168.65.254"
+          hostnames:
+            - "host.docker.internal"
