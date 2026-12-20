@@ -51,7 +51,8 @@ async def _telegram_api_post(method: str, payload: dict[str, Any]) -> bool:
             resp.raise_for_status()
             return True
     except Exception as exc:
-        logger.warning("Telegram API '%s' call failed: %s", method, exc)
+        redacted = re.sub(r"/bot[^/\s'\"?]+/", "/bot<REDACTED>/", str(exc))
+        logger.warning("Telegram API '%s' call failed: %s", method, redacted)
         return False
 
 

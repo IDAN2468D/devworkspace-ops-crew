@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -13,6 +14,11 @@ from services.notification_service.services.dispatcher import settings
 from services.notification_service.services.telegram_client import _register_telegram_bot_commands
 
 logger = logging.getLogger(__name__)
+_BOT_TOKEN_URL_RE = re.compile(r"/bot[^/\s'\"?]+/")
+
+
+def _redact_telegram_secrets(text: str) -> str:
+    return _BOT_TOKEN_URL_RE.sub("/bot<REDACTED>/", text or "")
 
 _telegram_poll_task: asyncio.Task[None] | None = None
 _telegram_bg_tasks: set[asyncio.Task[Any]] = set()
@@ -65,7 +71,7 @@ async def _telegram_poll_loop() -> None:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                logger.warning("Telegram polling error: %s", exc)
+                logger.warning("Telegram polling error: %s", _redact_telegram_secrets(str(exc)))
                 await asyncio.sleep(3)
     except asyncio.CancelledError:
         logger.info("Telegram getUpdates long-polling stopped")

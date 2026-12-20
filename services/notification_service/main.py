@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 import httpx
@@ -100,3 +101,7 @@ init_tracing(app, settings.service_name)
 app.include_router(alerts_router)
 app.include_router(telegram_router)
 app.include_router(slack_router)
+
+# Prevent httpx/httpcore from logging Telegram Bot API URLs that contain the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)

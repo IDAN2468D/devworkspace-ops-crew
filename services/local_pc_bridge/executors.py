@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from services.local_pc_bridge.config import resolve_app_executable
 from services.local_pc_bridge.security_guard import (
     validate_path_in_allowlist,
     validate_powershell_alias,
@@ -112,7 +113,7 @@ def launch_app(req: PCAppLaunchRequest, allowed_apps: Mapping[str, str]) -> PCEx
     if app_key not in allowed_apps:
         raise PermissionError(f"App '{app_key}' is not in PC_ALLOWED_APPS.")
     safe_args = [validate_safe_arg(arg) for arg in req.args]
-    executable = allowed_apps[app_key]
+    executable = resolve_app_executable(app_key, allowed_apps[app_key])
     preview = f"[DRY-RUN] Launch '{app_key}' ({executable}) args={safe_args}"
     if req.dry_run:
         return PCExecutionResult(

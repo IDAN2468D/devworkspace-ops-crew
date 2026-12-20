@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,6 +20,32 @@ DEFAULT_ALLOWED_APPS: dict[str, str] = {
     "terminal": "wt",
     "notepad": "notepad.exe",
 }
+
+def resolve_app_executable(app_key: str, default_exe: str) -> str:
+    """Resolve real Windows executable paths for allowlisted apps (avoids missing PATH/.CMD issues)."""
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    app_data = os.environ.get("APPDATA", "")
+    candidates: dict[str, tuple[str, ...]] = {
+        "chrome": (
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        ),
+        "antigravity": (
+            os.path.join(local_app_data, "Programs", "Antigravity", "Antigravity.exe") if local_app_data else "",
+        ),
+        "vscode": (
+            os.path.join(local_app_data, "Programs", "Microsoft VS Code", "Code.exe") if local_app_data else "",
+        ),
+        "spotify": (
+            os.path.join(app_data, "Spotify", "Spotify.exe") if app_data else "",
+            os.path.join(local_app_data, "Microsoft", "WindowsApps", "Spotify.exe") if local_app_data else "",
+        ),
+    }
+    for cand in candidates.get(app_key.strip().lower(), ()):
+        if cand and Path(cand).exists():
+            return cand
+    found = shutil.which(default_exe)
+    return found or default_exe
 
 PS_ALIAS_COMMANDS: dict[str, tuple[str, ...]] = {
     "git_status": ("git", "status", "--short"),
