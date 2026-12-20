@@ -377,6 +377,11 @@ services:
       VOICE_PWA_PUBLIC_URL: ${VOICE_PWA_PUBLIC_URL:-http://localhost:8090}
       LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit-server:7880}
       LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-/livekit}
+      PC_BRIDGE_ENABLED: ${PC_BRIDGE_ENABLED:-false}
+      PC_BRIDGE_URL: ${PC_BRIDGE_URL:-http://host.docker.internal:8787}
+      PC_BRIDGE_SECRET: ${PC_BRIDGE_SECRET:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8007:8007"
     volumes:
@@ -424,6 +429,11 @@ services:
       VOICE_TASKS_DB_PATH: /app/data/voice_tasks.db
       VOICE_ROUTE_TO_APEV: ${VOICE_ROUTE_TO_APEV:-false}
       ELICITATION_TTL_SECONDS: ${ELICITATION_TTL_SECONDS:-300}
+      PC_BRIDGE_ENABLED: ${PC_BRIDGE_ENABLED:-false}
+      PC_BRIDGE_URL: ${PC_BRIDGE_URL:-http://host.docker.internal:8787}
+      PC_BRIDGE_SECRET: ${PC_BRIDGE_SECRET:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8008:8008"
     volumes:

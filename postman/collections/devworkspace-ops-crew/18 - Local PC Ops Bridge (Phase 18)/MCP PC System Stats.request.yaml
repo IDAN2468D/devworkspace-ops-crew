@@ -1,0 +1,10 @@
+$kind: http-request
+description: שליפת מדדי CPU, RAM, דיסק פנוי ותהליכים מובילים מהמחשב המקומי (Read-Only MCP Tool).
+url: "{{gateway_url}}/api/v1/mcp-server/tools/pc_system_stats"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{jwt_token}}"
+body:
+  type: text
+  content: "{}"

@@ -41,6 +41,12 @@ class MCPServerSettings(BaseSettings):
     redis_enabled: bool = False
     redis_url: str = "redis://redis:6379/0"
 
+    # Phase 18: Local PC Ops Bridge (Zero-Trust loopback daemon)
+    pc_bridge_enabled: bool = False
+    pc_bridge_url: str = "http://host.docker.internal:8787"
+    pc_bridge_secret: str = ""
+    pc_bridge_timeout_seconds: float = 10.0
+
 
 @lru_cache
 def get_mcp_server_settings() -> MCPServerSettings:

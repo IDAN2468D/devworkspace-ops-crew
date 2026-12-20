@@ -6,6 +6,11 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("pc_run_powershell_alias", re.compile(r"(powershell\s+alias|pc_run_powershell_alias|פאוורשל\s+(?:disk_usage|git_status|docker_ps)|הרץ\s+alias\s+בפאוורשל)", re.I)),
+    ("pc_system_stats", re.compile(r"(/pc\s+status|pc_system_stats|cpu\s*/?\s*ram|שטח\s+דיסק\s+במחשב|מדדי\s+מחשב)", re.I)),
+    ("pc_list_files", re.compile(r"(pc_list_files|קבצים\s+בתיקיית\s+הורדות|list\s+files\s+in\s+downloads)", re.I)),
+    ("pc_move_or_organize_files", re.compile(r"(pc_move_or_organize_files|ארגן\s+קבצים\s+בהורדות|move\s+file\s+to\s+desktop)", re.I)),
+    ("pc_launch_app", re.compile(r"(pc_launch_app|תפתח\s+תוכנה\s+vscode|launch\s+desktop\s+app)", re.I)),
     ("create_url_elicitation", re.compile(r"(url-?mode\s+elicitation|elicitation/create|oauth\s+elicitation|בקשת\s+elicitation\s+לסוד)", re.I)),
     ("fork_ag_ui_trace", re.compile(r"(time-?travel\s+fork|ag-ui/fork|fork-?and-?replay|פצל\s+והרץ\s+שחזור)", re.I)),
     ("diagnose_shared_screen", re.compile(r"(שיתוף\s+מסך|shared\s+screen|live\s+vision|diagnose_shared_screen)", re.I)),

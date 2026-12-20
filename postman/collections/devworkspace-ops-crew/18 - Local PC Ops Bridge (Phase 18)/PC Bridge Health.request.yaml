@@ -1,0 +1,4 @@
+$kind: http-request
+description: בדיקת תקינות של Local PC Ops Bridge המקומי (Bind ל-127.0.0.1:8787 בלבד, ללא דרישת HMAC).
+url: "http://127.0.0.1:8787/health"
+method: GET

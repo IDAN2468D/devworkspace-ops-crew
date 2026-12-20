@@ -180,3 +180,16 @@ actions:
     risk_level: HIGH
     ttl_seconds: 1800
     allow_auto_approve: false
+  # Phase 18: Local PC Ops Bridge (Layer 1 — Zero-Trust)
+  pc_file_organize:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  pc_app_launch:
+    risk_level: MEDIUM
+    ttl_seconds: 600
+    allow_auto_approve: false
+  pc_powershell_run:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false

@@ -123,3 +123,9 @@ data:
   RUN_TOKEN_CAP: "50000"
   CHAOS_ENABLED: "false"
   A2A_ALLOWED_PEERS: ""
+  # Phase 18: Local PC Ops Bridge (PC_BRIDGE_SECRET belongs strictly in Secret)
+  PC_BRIDGE_ENABLED: "false"
+  PC_BRIDGE_URL: "http://host.docker.internal:8787"
+  PC_BRIDGE_PORT: "8787"
+  PC_ALLOWED_ROOTS: ""
+  PC_ALLOWED_APPS: "vscode,chrome,antigravity,spotify,terminal,notepad"

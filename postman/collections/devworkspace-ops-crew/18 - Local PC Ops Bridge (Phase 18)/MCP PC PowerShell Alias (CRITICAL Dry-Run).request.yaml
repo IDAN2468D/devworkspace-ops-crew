@@ -1,0 +1,10 @@
+$kind: http-request
+description: תצוגה מקדימה (Dry-Run) להרצת Alias מאושר של PowerShell בלבד (HITL CRITICAL, ללא Auto-Approve).
+url: "{{gateway_url}}/api/v1/mcp-server/tools/pc_run_powershell_alias"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{jwt_token}}"
+body:
+  type: text
+  content: '{"command_alias": "disk_usage", "args": [], "timeout_seconds": 30, "dry_run": true}'

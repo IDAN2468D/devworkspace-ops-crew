@@ -13,6 +13,13 @@ from services.mcp_server_service.tools_lifeops import (
     morning_brief_digest,
     receipt_audit_summary,
 )
+from services.mcp_server_service.tools_pc_bridge import (
+    pc_launch_app,
+    pc_list_files,
+    pc_move_or_organize_files,
+    pc_run_powershell_alias,
+    pc_system_stats,
+)
 from services.mcp_server_service.tools_security import (
     check_ingress_reachability,
     scan_dependencies_osv,
@@ -107,5 +114,29 @@ EXTENDED_TOOL_SPECS: dict[str, dict[str, Any]] = {
         analyze_cashflow_variance, "Analyze monthly cashflow variance and flagged subscriptions via Read-Only Coupler.io",
         {"period": {"type": "string", "default": "2026-12"}, "category": {"type": "string", "default": "all"}, "variance_threshold_pct": {"type": "number", "default": 15.0}, "use_mock": {"type": "boolean", "default": True}},
         [], READ_ONLY_ROLES,
+    ),
+    "pc_system_stats": _tool_spec(
+        pc_system_stats, "Read local PC CPU, RAM, free disk space, and top processes via Local PC Ops Bridge",
+        {}, [], READ_ONLY_ROLES,
+    ),
+    "pc_list_files": _tool_spec(
+        pc_list_files, "List files inside an allowlisted local PC directory (hard deny-list enforced)",
+        {"root_path": {"type": "string"}, "pattern": {"type": "string", "default": "*"}, "max_entries": {"type": "integer", "default": 100, "minimum": 1, "maximum": 500}},
+        ["root_path"], READ_ONLY_ROLES,
+    ),
+    "pc_move_or_organize_files": _tool_spec(
+        pc_move_or_organize_files, "Move or organize a file between allowlisted local directories (HITL MEDIUM, dry-run default)",
+        {"source_path": {"type": "string"}, "dest_path": {"type": "string"}, "dry_run": {"type": "boolean", "default": True}},
+        ["source_path", "dest_path"], DEV_ADMIN_ROLES,
+    ),
+    "pc_launch_app": _tool_spec(
+        pc_launch_app, "Launch an allowlisted Windows desktop app (HITL MEDIUM, dry-run default)",
+        {"app_name": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean", "default": True}},
+        ["app_name"], DEV_ADMIN_ROLES,
+    ),
+    "pc_run_powershell_alias": _tool_spec(
+        pc_run_powershell_alias, "Run a governed PowerShell command alias with shell=False (HITL CRITICAL, no auto-approve)",
+        {"command_alias": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "timeout_seconds": {"type": "integer", "default": 30, "minimum": 1, "maximum": 30}, "dry_run": {"type": "boolean", "default": True}},
+        ["command_alias"], DEV_ADMIN_ROLES,
     ),
 }

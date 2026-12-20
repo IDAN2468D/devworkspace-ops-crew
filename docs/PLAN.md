@@ -452,3 +452,27 @@ cmd /c docker compose config -q
 ## שלב 17.8: Config, Observability, Evals, Postman & Full Verification
 - [x] עדכון `.env.example`, `docker-compose.yml`, `infra/k8s/base/configmap.yaml`, פאנלי Grafana `29–32`, תיקייה `17` ב-Postman והרחבת `evals/datasets/` ל-**90 תרחישים דטרמיניסטיים**.
 - [x] הרצת 6 שערי האימות של `AGENTS.md`: `check_line_limits.py` (`0` חריגות `>200 LOC`), `ruff check .`, `pytest tests/ -v`, `evals.runner --mode deterministic --strict` (`90/90`), `docker compose config -q`, `kubectl kustomize` (`local` + `prod`), ואימות `git diff --name-only app/` ריק.
+
+# PLAN — Phase 18 — Local PC Ops Bridge (Layer 1: Safe Files, Apps & Governed PowerShell)
+
+מדיניות Spec-First, תקרת `<=200 LOC` לכל קובץ Python (`scripts/check_line_limits.py`), **0 עריכות ב-`app/`**, אפס הרצת Shell חופשי, ותמיכה אופליין מלאה בבדיקות.
+
+## שלב 18.0: Spec-First Governance Docs & Shared Schemas
+- [x] עדכון `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md`, `docs/STATE.md` ויצירת `docs/phases/PROMPT_PHASE18_LOCAL_PC_OPS_BRIDGE.md`.
+- [x] יצירת `shared/schemas_phase18.py` (`<=200 LOC`) ועדכון `shared/events_topics.py` ב-3 נושאי Kafka (`pc.action.requested`, `pc.action.executed`, `pc.bridge.killed`).
+
+## שלב 18.1: Track 1 — Native Windows Local PC Bridge (`services/local_pc_bridge/`)
+- [x] יצירת `services/local_pc_bridge/{__init__,config,security_guard,executors,main}.py` (כל קובץ `<=200 LOC`, Bind קשיח ל-`127.0.0.1`, HMAC אנטי-Replay, Folder/App/PS-Alias Allowlists, Hard Deny-List ו-Kill Switch).
+- [x] יצירת סקריפט הפעלה `scripts/start_pc_bridge.ps1` וכתיבת `tests/test_phase18_pc_bridge_security.py` (`<=200 LOC`).
+
+## שלב 18.2: Track 2 — MCP Gateway PC Tools & HITL v2 Governance
+- [x] יצירת `services/mcp_server_service/tools_pc_bridge.py` (`<=200 LOC`, 5 כלים + `InMemoryPCBridgeClient`) ורישומם ב-`tools_registry_ext.py` (`29 -> 34` כלים).
+- [x] יצירת `services/hitl_service/handlers_phase18.py` (`<=200 LOC`), עדכון `services/hitl_service/policies.yaml` (`pc_file_organize`, `pc_app_launch`, `pc_powershell_run` כ-`CRITICAL`), וכתיבת `tests/test_phase18_mcp_hitl_pc.py` (`<=200 LOC`).
+
+## שלב 18.3: Track 3 — `LocalPCOpsAgent` & Telegram `/pc` Commands
+- [x] יצירת `services/ops_agent_service/agents_pc_ops.py` (`<=200 LOC`, סוכן #34 + `<untrusted_data>`) ועדכון `domain_router.py` (`<=200 LOC`).
+- [x] יצירת `services/notification_service/services/pc_commands.py` (`<=200 LOC`, `/pc status|apps|stop`) וחיווטו ב-`command_router.py`, וכתיבת `tests/test_phase18_agent_telegram_pc.py` (`<=200 LOC`).
+
+## שלב 18.4: Config, Postman 18, Evals (`96/96`) & Full Verification
+- [x] עדכון `.env.example`, `docker-compose.yml` (`host.docker.internal`), `infra/k8s/base/configmap.yaml`, `infra/k8s/base/secret.example.yaml` (`PC_BRIDGE_SECRET`), תיקייה `18` ב-Postman, והרחבת `evals/datasets/` ל-**96 תרחישים דטרמיניסטיים**.
+- [x] הרצת כל 8 שערי האימות של `AGENTS.md`: `check_line_limits.py` (`0` חריגות `>200 LOC`), `ruff check .`, `pytest tests/ -v` (**560/560 passed**), `evals.runner --mode deterministic --strict` (`96/96`), `docker compose config -q`, `kubectl kustomize` (`local` + `prod`), ואימות `git diff --name-only app/` ריק.

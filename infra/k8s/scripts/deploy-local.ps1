@@ -63,6 +63,17 @@ if (-not $SkipBuild) {
     Invoke-Checked { docker build -f "web/control-plane/Dockerfile" -t "devworkspace-control_plane:local" . } "Docker build failed for control_plane"
 }
 
+$prevPref2 = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$hasNodeCtr = (& docker exec desktop-control-plane which ctr 2>$null)
+$nodeCtrExit = $LASTEXITCODE
+$ErrorActionPreference = $prevPref2
+if (-not $SkipBuild -and $nodeCtrExit -eq 0 -and -not [string]::IsNullOrWhiteSpace($hasNodeCtr)) {
+    Write-Host "==> Importing :local images into Docker Desktop K8s containerd (desktop-control-plane)..." -ForegroundColor Cyan
+    $allTags = @($Services | ForEach-Object { "devworkspace-${_}:local" }) + @("devworkspace-voice_pwa:local", "devworkspace-control_plane:local")
+    Invoke-Checked { cmd /c "docker save $($allTags -join ' ') | docker exec -i desktop-control-plane ctr -n k8s.io images import -" } "Failed importing images into desktop-control-plane containerd."
+}
+
 Write-Host "==> Ensuring namespace '$Namespace' exists..." -ForegroundColor Cyan
 Invoke-Checked { kubectl apply -f infra/k8s/base/namespace.yaml } "Failed to apply namespace."
 

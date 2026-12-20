@@ -126,6 +126,10 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return _preview_github(action_type, payload)
     if action_type in ("drive_move", "drive_upload_pdf"):
         return _preview_drive(action_type, payload)
+    if action_type in ("pc_file_organize", "pc_app_launch", "pc_powershell_run"):
+        from services.hitl_service.handlers_phase18 import build_phase18_dry_run_preview
+
+        return build_phase18_dry_run_preview(action_type, payload)
 
     keys = sorted(str(k) for k in payload.keys())
     return {
