@@ -33,14 +33,16 @@
     helper: $("helperText"), callBtn: $("callBtn"), callIcon: $("callBtnIcon"),
     callLabel: $("callBtnLabel"), muteBtn: $("muteBtn"), muteIcon: $("muteIcon"),
     muteLabel: $("muteLabel"), visionBtn: $("shareVisionBtn"), visionIcon: $("visionIcon"),
-    visionLabel: $("visionLabel"), visionBadge: $("liveVisionBadge"), canvas: $("waveformCanvas"), feed: $("taskFeed"),
+    visionLabel: $("visionLabel"), cameraBtn: $("shareCameraBtn"), cameraIcon: $("cameraIcon"),
+    cameraLabel: $("cameraLabel"), visionPreview: $("visionPreview"),
+    visionBadge: $("liveVisionBadge"), visionText: $("liveVisionText"), canvas: $("waveformCanvas"), feed: $("taskFeed"),
     count: $("taskCount"), keyToggle: $("keyToggleBtn"), keyPanel: $("keyPanel"),
     keyInput: $("accessKeyInput"), saveKey: $("saveKeyBtn"), audioBox: $("remoteAudioContainer"),
   };
 
   const MAX_VISION_BYTES = 512 * 1024, VISION_INTERVAL_MS = 1000;
   let room = null, isMuted = false, wakeLock = null, audioCtx = null, micStream = null, rafId = null, tasks = 0;
-  let visionStream = null, visionTimer = null, visionTrackPub = null;
+  let visionStream = null, visionTrackPub = null, activeVisionMode = null;
   els.keyInput.value = localStorage.getItem(ACCESS_KEY_STORAGE) || "";
 
   function setStatus(state, label, helper) {
@@ -54,58 +56,78 @@
     els.callLabel.textContent = active ? "סיים שיחה" : "התחל שיחה";
     els.muteBtn.disabled = !active;
     if (els.visionBtn) els.visionBtn.disabled = !active;
+    if (els.cameraBtn) els.cameraBtn.disabled = !active;
   }
 
   async function stopVisionShare() {
-    if (visionTimer) { clearInterval(visionTimer); visionTimer = null; }
     if (room && visionTrackPub) {
       try { await room.localParticipant.unpublishTrack(visionTrackPub); } catch { /* ignore */ }
       visionTrackPub = null;
     }
     if (visionStream) { visionStream.getTracks().forEach((t) => t.stop()); visionStream = null; }
+    activeVisionMode = null;
+    if (els.visionPreview) { els.visionPreview.srcObject = null; els.visionPreview.classList.add("hidden"); }
     if (els.visionBtn) {
       els.visionBtn.classList.remove("sharing");
       els.visionBtn.setAttribute("aria-pressed", "false");
       els.visionIcon.textContent = "🖥️";
       els.visionLabel.textContent = "שתף מסך / מצלמה";
     }
+    if (els.cameraBtn) {
+      els.cameraBtn.classList.remove("sharing");
+      els.cameraBtn.setAttribute("aria-pressed", "false");
+      els.cameraIcon.textContent = "📷";
+      els.cameraLabel.textContent = "מצלמה";
+    }
     if (els.visionBadge) els.visionBadge.classList.add("hidden");
   }
 
-  async function toggleVisionShare() {
-    if (visionStream) { await stopVisionShare(); return; }
+  async function toggleVisionShare(requestedMode = "screen") {
+    const mode = requestedMode === "camera" ? "camera" : "screen";
+    if (visionStream && activeVisionMode === mode) { await stopVisionShare(); return; }
+    if (visionStream) await stopVisionShare();
     if (!room) return;
     try {
       const md = navigator.mediaDevices;
-      visionStream = md && md.getDisplayMedia
-        ? await md.getDisplayMedia({ video: { frameRate: { ideal: 1, max: 1 }, width: { max: 1280 }, height: { max: 720 } }, audio: false })
-        : await md.getUserMedia({ video: { facingMode: "environment", width: { max: 1280 }, height: { max: 720 } }, audio: false });
+      const targetFps = Math.max(1, Math.round(1000 / VISION_INTERVAL_MS));
+      const useCamera = mode === "camera" || !md || !md.getDisplayMedia;
+      visionStream = useCamera
+        ? await md.getUserMedia({ video: { facingMode: "environment", width: { max: 1280 }, height: { max: 720 }, frameRate: { ideal: targetFps, max: 15 } }, audio: false })
+        : await md.getDisplayMedia({ video: { frameRate: { ideal: targetFps, max: 5 }, width: { max: 1280 }, height: { max: 720 } }, audio: false });
       const videoTrack = visionStream.getVideoTracks()[0];
       if (!videoTrack) throw new Error("לא נמצא ערוץ וידאו.");
       videoTrack.addEventListener("ended", () => { stopVisionShare(); });
+      const { Track } = window.LivekitClient || {};
+      const trackSource = Track && Track.Source ? (useCamera ? Track.Source.Camera : Track.Source.ScreenShare) : undefined;
       if (room.localParticipant && typeof room.localParticipant.publishTrack === "function") {
-        visionTrackPub = await room.localParticipant.publishTrack(videoTrack, { name: "voice_vision" }).catch(() => videoTrack);
+        const pubOpts = {
+          name: useCamera ? "voice_camera" : "voice_screen",
+          simulcast: false,
+          videoEncoding: { maxFramerate: targetFps, maxBitrate: Math.min(450000, MAX_VISION_BYTES) },
+        };
+        if (trackSource !== undefined) pubOpts.source = trackSource;
+        visionTrackPub = await room.localParticipant.publishTrack(videoTrack, pubOpts).catch(() => videoTrack);
       }
-      const probe = document.createElement("video");
-      probe.srcObject = visionStream;
-      probe.muted = true;
-      probe.play().catch(() => {});
-      const offscreen = document.createElement("canvas");
-      visionTimer = setInterval(() => {
-        if (!probe.videoWidth || !room) return;
-        offscreen.width = Math.min(960, probe.videoWidth);
-        offscreen.height = Math.round((offscreen.width / probe.videoWidth) * probe.videoHeight);
-        offscreen.getContext("2d").drawImage(probe, 0, 0, offscreen.width, offscreen.height);
-        offscreen.toBlob((blob) => {
-          if (!blob || blob.size > MAX_VISION_BYTES) return;
-          const meta = JSON.stringify({ type: "vision_frame_meta", size_bytes: blob.size, width: offscreen.width, height: offscreen.height, mime_type: "image/jpeg", timestamp_ms: Date.now() });
-          room.localParticipant.publishData(new TextEncoder().encode(meta), { reliable: false, topic: "voice_vision" }).catch(() => {});
-        }, "image/jpeg", 0.65);
-      }, VISION_INTERVAL_MS);
-      els.visionBtn.classList.add("sharing");
-      els.visionBtn.setAttribute("aria-pressed", "true");
-      els.visionIcon.textContent = "⏹️";
-      els.visionLabel.textContent = "עצור שיתוף מסך";
+      activeVisionMode = useCamera ? "camera" : "screen";
+      if (els.visionPreview) {
+        els.visionPreview.srcObject = visionStream;
+        els.visionPreview.classList.remove("hidden");
+        els.visionPreview.play().catch(() => {});
+      }
+      if (useCamera && els.cameraBtn) {
+        els.cameraBtn.classList.add("sharing");
+        els.cameraBtn.setAttribute("aria-pressed", "true");
+        els.cameraIcon.textContent = "⏹️";
+        els.cameraLabel.textContent = "עצור מצלמה";
+      } else if (els.visionBtn) {
+        els.visionBtn.classList.add("sharing");
+        els.visionBtn.setAttribute("aria-pressed", "true");
+        els.visionIcon.textContent = "⏹️";
+        els.visionLabel.textContent = "עצור שיתוף מסך";
+      }
+      if (els.visionText) {
+        els.visionText.textContent = useCamera ? "מצלמה חיה פעילה (≤1 fps • בזיכרון בלבד)" : "שיתוף מסך חי פעיל (≤1 fps • בזיכרון בלבד)";
+      }
       els.visionBadge.classList.remove("hidden");
     } catch {
       await stopVisionShare();
@@ -253,7 +275,8 @@
   }
 
   els.callBtn.addEventListener("click", () => (room ? cleanupCall() : startCall()));
-  if (els.visionBtn) els.visionBtn.addEventListener("click", toggleVisionShare);
+  if (els.visionBtn) els.visionBtn.addEventListener("click", () => toggleVisionShare("screen"));
+  if (els.cameraBtn) els.cameraBtn.addEventListener("click", () => toggleVisionShare("camera"));
   els.muteBtn.addEventListener("click", async () => {
     if (!room) return;
     isMuted = !isMuted;
