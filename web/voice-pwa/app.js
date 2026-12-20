@@ -40,7 +40,7 @@
     keyInput: $("accessKeyInput"), saveKey: $("saveKeyBtn"), audioBox: $("remoteAudioContainer"),
   };
 
-  const MAX_VISION_BYTES = 512 * 1024, VISION_INTERVAL_MS = 1000;
+  const MAX_VISION_BYTES = 512 * 1024, VISION_INTERVAL_MS = 100;
   let room = null, isMuted = false, wakeLock = null, audioCtx = null, micStream = null, rafId = null, tasks = 0;
   let visionStream = null, visionTrackPub = null, activeVisionMode = null;
   els.keyInput.value = localStorage.getItem(ACCESS_KEY_STORAGE) || "";
@@ -103,7 +103,7 @@
         const pubOpts = {
           name: useCamera ? "voice_camera" : "voice_screen",
           simulcast: false,
-          videoEncoding: { maxFramerate: targetFps, maxBitrate: Math.min(450000, MAX_VISION_BYTES) },
+          videoEncoding: { maxFramerate: targetFps, maxBitrate: targetFps > 2 ? 1200000 : Math.min(450000, MAX_VISION_BYTES) },
         };
         if (trackSource !== undefined) pubOpts.source = trackSource;
         visionTrackPub = await room.localParticipant.publishTrack(videoTrack, pubOpts).catch(() => videoTrack);
@@ -126,7 +126,7 @@
         els.visionLabel.textContent = "עצור שיתוף מסך";
       }
       if (els.visionText) {
-        els.visionText.textContent = useCamera ? "מצלמה חיה פעילה (≤1 fps • בזיכרון בלבד)" : "שיתוף מסך חי פעיל (≤1 fps • בזיכרון בלבד)";
+        els.visionText.textContent = useCamera ? `מצלמה חיה פעילה (≤${targetFps} fps • בזיכרון בלבד)` : `שיתוף מסך חי פעיל (≤${targetFps} fps • בזיכרון בלבד)`;
       }
       els.visionBadge.classList.remove("hidden");
     } catch {

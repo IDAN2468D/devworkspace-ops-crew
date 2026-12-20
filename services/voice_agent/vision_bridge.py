@@ -18,7 +18,7 @@ from shared.schemas_phase17 import VisionFrameEnvelope
 logger = logging.getLogger(__name__)
 
 MAX_FRAME_BYTES = 512 * 1024
-MAX_FPS_CEILING = 1.0
+MAX_FPS_CEILING = 10.0
 ALLOWED_MIME_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 _PII_PATTERNS = (
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),

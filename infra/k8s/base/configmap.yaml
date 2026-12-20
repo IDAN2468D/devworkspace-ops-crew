@@ -117,7 +117,7 @@ data:
   SKILL_SCANNER_STRICT: "true"
   # Phase 17: Autonomous Resilience, Multimodal Ops & Verifiable Governance
   ELICITATION_TTL_SECONDS: "300"
-  VOICE_VISION_MAX_FPS: "1"
+  VOICE_VISION_MAX_FPS: "10"
   PROMPT_OPTIMIZER_MIN_GAIN: "0.05"
   TENANT_DAILY_TOKEN_CAP: "500000"
   RUN_TOKEN_CAP: "50000"

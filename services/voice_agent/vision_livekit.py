@@ -33,7 +33,7 @@ def build_livekit_video_sampler(vbridge: Any, *, room_id: str) -> Callable[[Any,
             vbridge.dropped_count += 1
             return False
         vbridge.accepted_count += 1
-        if vbridge.accepted_count == 1 or vbridge.accepted_count % 10 == 0:
+        if vbridge.accepted_count == 1 or vbridge.accepted_count % 50 == 0:
             logger.info(
                 "Vision frame #%d forwarded to Gemini Live (room=%s, %dx%d)",
                 vbridge.accepted_count,

@@ -190,3 +190,11 @@ def test_livekit_video_track_detection_sampler_and_worker_wiring() -> None:
     assert "video_sampler=video_sampler" in worker_src
     assert "diagnose_shared_screen_tool" in VOICE_AGENT_SYSTEM_PROMPT
     assert "מצלמה" in VOICE_AGENT_SYSTEM_PROMPT and "מסך" in VOICE_AGENT_SYSTEM_PROMPT
+
+    from services.voice_agent.vision_bridge import MAX_FPS_CEILING
+
+    assert MAX_FPS_CEILING == 10.0
+    guard10 = VisionFrameGuard(max_fps=10.0)
+    assert guard10.allow_timestamp("room-10fps", 1000) is True
+    assert guard10.allow_timestamp("room-10fps", 1050) is False
+    assert guard10.allow_timestamp("room-10fps", 1100) is True
