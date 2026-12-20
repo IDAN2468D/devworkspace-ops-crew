@@ -114,6 +114,11 @@ async def handle_pc_command(
         return {"ok": True, "source": "telegram", "type": "pc_status", "stats": stats}
 
     if sub == "apps":
+        if tail.strip():
+            return await handle_pc_open(
+                chat_id, tail, requested_by=requested_by, tenant_id=tenant_id,
+                send_fn=sender, hitl_enqueuer=hitl_enqueuer,
+            )
         apps = sorted(DEFAULT_ALLOWED_APPS.keys())
         aliases = sorted(DEFAULT_ALLOWED_PS_ALIASES)
         msg = (

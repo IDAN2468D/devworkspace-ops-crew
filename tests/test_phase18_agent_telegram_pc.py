@@ -152,6 +152,15 @@ async def test_telegram_pc_files_open_run_and_owner_admin(monkeypatch: pytest.Mo
     assert res_open["ok"] is True and res_open["risk_level"] == "MEDIUM"
     assert enqueued[-1]["action_type"] == "pc_app_launch" and enqueued[-1]["auto_approve"] is False
 
+    # '/pc apps spotify' forwards directly to handle_pc_open instead of only listing apps
+    res_apps_spotify = await handle_pc_command("123", "apps spotify", send_fn=_fake_send, hitl_enqueuer=_fake_enqueue)
+    assert res_apps_spotify["ok"] is True and res_apps_spotify["type"] == "pc_open"
+    assert res_apps_spotify["app_name"] == "spotify" and enqueued[-1]["payload"]["app_name"] == "spotify"
+
+    from services.notification_service.routers.telegram_polling import _redact_telegram_secrets
+
+    assert "SECRET_TOKEN" not in _redact_telegram_secrets("https://api.telegram.org/bot12345:SECRET_TOKEN/getUpdates")
+
     res_run_bad = await handle_pc_command("123", "run Get-Process;whoami", send_fn=_fake_send, hitl_enqueuer=_fake_enqueue)
     assert res_run_bad["ok"] is False and res_run_bad["status_code"] == 403
 

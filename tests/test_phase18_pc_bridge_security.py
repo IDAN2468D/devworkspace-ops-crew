@@ -176,3 +176,16 @@ def test_kill_switch_locks_all_non_health_routes(tmp_path: Path) -> None:
     assert client.get("/pc/stats", headers=_signed_headers(b"")).status_code == 503
     list_body = json.dumps({"root_path": str(tmp_path)}).encode()
     assert client.post("/pc/files/list", content=list_body, headers=_signed_headers(list_body)).status_code == 503
+
+
+def test_resolve_app_executable_falls_back_cleanly(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from services.local_pc_bridge.config import resolve_app_executable
+
+    fake_code = tmp_path / "Programs" / "Microsoft VS Code" / "Code.exe"
+    fake_code.parent.mkdir(parents=True)
+    fake_code.write_bytes(b"")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr("shutil.which", lambda name: f"C:/bin/{name}.exe" if name == "custom" else None)
+    assert resolve_app_executable("vscode", "code") == str(fake_code)
+    assert resolve_app_executable("custom", "custom") == "C:/bin/custom.exe"
+    assert resolve_app_executable("unknown", "missing_bin") == "missing_bin"
