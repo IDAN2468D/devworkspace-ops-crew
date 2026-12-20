@@ -26,3 +26,18 @@ cmd /c uv run --with-requirements requirements.txt pytest tests/ -v
 cmd /c uv run --with-requirements requirements.txt python -m evals.runner --mode deterministic --strict
 cmd /c docker compose config -q
 ```
+
+## 6. שער סיום פיצ'ר אוטומטי והעלאה ל-GitHub (`Context7` + `CodeRabbit` + `CI` → `PR`)
+בכל פעם שמסתיים פיצ'ר או תיקון מהותי, הסוכן מבצע אוטומטית את השלבים הבאים ברצף (ללא דחיפה ישירה ל-`main`):
+1. **אימות תיעוד ו-API עם `Context7`**: שליפת תיעוד עדכני (`resolve-library-id` → `query-docs`) עבור כל ספרייה או `SDK` ששונו או נוספו, מול הגרסאות ב-`requirements.txt` (או בקובצי התלויות של המודול), ותיקון שימושים מיושנים או שגויים.
+2. **ביקורת קוד ואבטחה עם `CodeRabbit`**:
+   - מקומית לפני דחיפה: אם ה-CLI של `coderabbit` מותקן ומאומת ב-`PATH`, מריצים `coderabbit review --agent` על ה-diff של הענף ומתקנים ממצאי `critical` / `major` (אם ה-CLI אינו זמין, מציינים זאת במפורש ומסתמכים על ביקורת ה-PR המרוחקת של `CodeRabbit` ב-GitHub).
+   - ב-GitHub לאחר פתיחת ה-PR: ה-workflow ב-`.github/workflows/coderabbit-auto-review.yml` מפרסם אוטומטית `@coderabbitai full review` על כל PR שאינו טיוטה (`opened` / `reopened` / `ready_for_review`). לאחר דחיפת תיקון גדולה ניתן להגיב `@coderabbitai review`.
+   - קובץ `.coderabbit.yaml` נוצר או מתעדכן רק דרך ה-CLI הרשמי (`coderabbit config`), ולא בעריכת YAML ידנית.
+3. **שער אימות וסודות מקומי**:
+   - הרצת כל פקודות סעיף 5 וכן `python scripts/check_line_limits.py` (תקרת 200 שורות שנאכפת ב-`.github/workflows/ci.yml`).
+   - סריקת `git status` ו-`git diff` כדי לוודא שאין `.env`, `secrets/`, מפתחות API, אסימונים או שינויים מחוץ להיקף המשימה.
+4. **העלאה אוטומטית ל-GitHub דרך ענף פיצ'ר ו-PR**:
+   - יצירת ענף ייעודי (`feat/...`, `fix/...`, `chore/...`, `docs/...`) מתוך `origin/main` המעודכן (אין לבצע push ישיר או force-push ל-`main` / `master` / `develop`).
+   - קומיט בפורמט `Conventional Commits` (כותרת בצורת ציווי עד 72 תווים), דחיפה ל-`origin`, ופתיחת Pull Request הכולל `Summary`, `Key Changes`, `Verification` ו-`Related Issues`.
+   - מעקב אחר `ci.yml` וביקורת `CodeRabbit` ב-PR; ממצאים משמעותיים פתוחים מתוקנים בענף ונשלחים בעדכון ל-PR.
