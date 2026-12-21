@@ -110,12 +110,12 @@ spec:
                   with urllib.request.urlopen(req, context=ctx, timeout=10) as r:
                       return json.loads(r.read().decode())
               print("cloudflared url-sync sidecar started", flush=True)
-              last_synced = ""
+              last_logged = ""
               while True:
                   try:
                       with urllib.request.urlopen("http://127.0.0.1:20241/quicktunnel", timeout=5) as r:
                           host = (json.loads(r.read().decode()).get("hostname") or "").strip()
-                      if host and host != last_synced:
+                      if host:
                           target_avatar = f"https://{host}/avatar"
                           target_voice = f"https://{host}/voice/"
                           sec = k8s("GET", f"/api/v1/namespaces/{NS}/secrets/devworkspace-secrets")
@@ -129,9 +129,10 @@ spec:
                               }})
                               k8s("PATCH", f"/apis/apps/v1/namespaces/{NS}/deployments/notification-service", {"spec": {"template": {"metadata": {"annotations": {"devworkspace.io/tunnel-hostname": host}}}}})
                               print(f"Synced SIMLI_MINI_APP_URL -> {target_avatar} & VOICE_PWA_PUBLIC_URL -> {target_voice}", flush=True)
-                          else:
+                              last_logged = host
+                          elif host != last_logged:
                               print(f"Tunnel URLs already up-to-date: {host}", flush=True)
-                          last_synced = host
+                              last_logged = host
                   except Exception as exc:
                       print(f"url-sync retry: {exc}", flush=True)
                   time.sleep(15)

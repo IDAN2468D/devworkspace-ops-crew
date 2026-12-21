@@ -29,7 +29,11 @@ $Services = @(
     "notification_service",
     "mcp_server_service",
     "audit_service",
-    "voice_agent"
+    "voice_agent",
+    "webhook_ingestion_service",
+    "document_ingestion_service",
+    "memory_consolidation_service",
+    "israel_lifeops_service"
 )
 
 Write-Host "==> Verifying Kubernetes cluster connectivity..." -ForegroundColor Cyan
@@ -87,7 +91,7 @@ if (Test-Path $EnvFile) {
         foreach ($rawLine in Get-Content $EnvFile) {
             $trimmed = $rawLine.Trim()
             if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
-            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH|AUDIT_SERVICE_URL|KAFKA_ENABLED|KAFKA_BOOTSTRAP_SERVERS|ELASTICSEARCH_ENABLED|ELASTICSEARCH_URL|CHROMA_PERSIST_DIR)=") { continue }
+            if ($trimmed -match "^(GOOGLE_USER_TOKEN_PATH|GOOGLE_OAUTH_CREDENTIALS_PATH|AUDIT_SERVICE_URL|KAFKA_ENABLED|KAFKA_BOOTSTRAP_SERVERS|ELASTICSEARCH_ENABLED|ELASTICSEARCH_URL|CHROMA_PERSIST_DIR|VOICE_PWA_PUBLIC_URL|SIMLI_MINI_APP_URL)=") { continue }
             if ($trimmed -match "^POSTGRES_USER=") { $hasPgUser = $true }
             if ($trimmed -match "^POSTGRES_PASSWORD=") { $hasPgPass = $true }
             $lines.Add($trimmed)
