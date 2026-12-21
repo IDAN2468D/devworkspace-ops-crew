@@ -1,8 +1,11 @@
 # AGENTS.md — הנחיות גלובליות לסוכני פיתוח (`devworkspace-ops-crew`)
 
-## 1. עקרון Spec-First & Governance
-- לפני כל שינוי ארכיטקטוני או פיצ'ר חדש, קרא ועדכן את `docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md` ו-`docs/STATE.md`.
-- אל תשבור חוזי API קיימים, אל תפגע ב-11 קובצי הבדיקות הקיימים ב-`tests/`, ואל תדרוס תיקיות Postman קיימות.
+## 1. עקרון Spec-Driven Development (OpenSpec) & Governance
+- **מערכת ה-SDD הרשמית (`openspec/`):** כל פיצ'ר חדש או שינוי ארכיטקטוני מנוהל דרך **OpenSpec** (`openspec/changes/<change-name>/` ← מיזוג ל-`openspec/specs/` בעת archive), לפי ההגדרות ב-`openspec/config.yaml`.
+- **מניעת Context Bloat:** בכל משימה טען ל-Context את `AGENTS.md`, `openspec/config.yaml`, ואת תיקיית השינוי הפעילה ב-`openspec/changes/<change-name>/` בלבד. המסמכים הגלובליים (`docs/PRD.md`, `docs/SPEC.md`, `docs/PLAN.md`) משמשים כתיעוד-על לעיון נקודתי בלבד.
+- **שער אישור קשיח (Human Gate):** התחל עם `/openspec-propose` (או `/openspec-explore`), עצור לאחר יצירת ה-proposal / specs / design / tasks, והמתן לאישור מפורש מהמשתמש לפני יצירה או עריכה של קובצי קוד.
+- **אימות וסגירה:** בסיום המימוש, אמת מול `openspec validate`, הרץ את פקודות האימות בסעיף 5, העבר את השינוי ל-archive (`openspec/specs/`), ועדכן שורת סיכום תמציתית ב-`docs/STATE.md`.
+- אל תשבור חוזי API קיימים, אל תפגע בקובצי הבדיקות הקיימים ב-`tests/`, ואל תדרוס תיקיות Postman קיימות.
 
 ## 2. תקרת גודל קבצים ומודולריות (200-Line Ceiling)
 - כל מודול Python חדש תחת `services/ops_agent_service/{guardrails,context_manager,telemetry}.py`, `services/mcp_server_service/*.py` ו-`evals/*.py` חייב להישאר **עד 200 שורות קוד**.

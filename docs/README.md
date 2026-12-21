@@ -11,6 +11,14 @@
 | [`PLAN.md`](./PLAN.md) | Implementation Plan — מפת דרכים ושלבי מימוש |
 | [`STATE.md`](./STATE.md) | Project State — סטטוס עדכני של השלבים, בדיקות ותשתיות |
 
+## OpenSpec SDD Workflow (`openspec/`)
+
+| נתיב | תיאור |
+|---|---|
+| [`../openspec/config.yaml`](../openspec/config.yaml) | הגדרות OpenSpec, חוקי ארכיטקטורה ואבטחה, והנחיות לכל שלב (`proposal`, `specs`, `design`, `tasks`, `apply`, `archive`) |
+| [`../openspec/specs/`](../openspec/specs/) | מפרטים מאושרים וממוזגים (Single Source of Truth של הפרויקט) |
+| [`../openspec/changes/`](../openspec/changes/) | שינויים ופיצ'רים פעילים בתהליך פיתוח |
+
 ## Phase Documentation (`docs/phases/`)
 
 | שלב | PRD | SPEC | PLAN |
