@@ -40,6 +40,10 @@ TOPIC_AUDIT_RECEIPT_SIGNED = "audit.receipt.signed"
 TOPIC_PC_ACTION_REQUESTED = "pc.action.requested"
 TOPIC_PC_ACTION_EXECUTED = "pc.action.executed"
 TOPIC_PC_BRIDGE_KILLED = "pc.bridge.killed"
+# Phase 19 topics (Webhook Ingestion Service)
+TOPIC_WEBHOOK_RECEIVED = "webhook.received"
+TOPIC_WEBHOOK_REJECTED = "webhook.rejected"
+TOPIC_WEBHOOK_DLQ_REPLAYED = "webhook.dlq.replayed"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -80,4 +84,7 @@ ALL_TOPICS = [
     TOPIC_PC_ACTION_REQUESTED,
     TOPIC_PC_ACTION_EXECUTED,
     TOPIC_PC_BRIDGE_KILLED,
+    TOPIC_WEBHOOK_RECEIVED,
+    TOPIC_WEBHOOK_REJECTED,
+    TOPIC_WEBHOOK_DLQ_REPLAYED,
 ]

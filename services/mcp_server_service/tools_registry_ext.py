@@ -30,9 +30,14 @@ from services.mcp_server_service.tools_sre import (
     query_prometheus_instant,
     query_tempo_traces,
 )
+from services.mcp_server_service.tools_webhooks import (
+    webhook_dlq_list,
+    webhook_dlq_replay,
+)
 
 READ_ONLY_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
 DEV_ADMIN_ROLES: tuple[str, ...] = ("developer", "admin")
+ADMIN_ONLY_ROLES: tuple[str, ...] = ("admin",)
 
 
 def _tool_spec(
@@ -138,5 +143,15 @@ EXTENDED_TOOL_SPECS: dict[str, dict[str, Any]] = {
         pc_run_powershell_alias, "Run a governed PowerShell command alias with shell=False (HITL CRITICAL, no auto-approve)",
         {"command_alias": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "timeout_seconds": {"type": "integer", "default": 30, "minimum": 1, "maximum": 30}, "dry_run": {"type": "boolean", "default": True}},
         ["command_alias"], DEV_ADMIN_ROLES,
+    ),
+    "webhook_dlq_list": _tool_spec(
+        webhook_dlq_list, "List failed webhook dead-letter (ops.dlq) events from webhook_ingestion_service (Read-Only)",
+        {"provider": {"type": "string", "enum": ["github", "gmail", "alertmanager", "whatsapp"]}, "include_replayed": {"type": "boolean", "default": True}, "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 200}},
+        [], READ_ONLY_ROLES,
+    ),
+    "webhook_dlq_replay": _tool_spec(
+        webhook_dlq_replay, "Replay a failed ops.dlq webhook event with audit trail (admin RBAC, HITL HIGH, no auto-approve)",
+        {"event_id": {"type": "string"}, "target_topic": {"type": "string"}, "reason": {"type": "string", "default": "manual_replay"}, "requested_by": {"type": "string", "default": "admin"}, "hitl_approval_id": {"type": "string"}, "dry_run": {"type": "boolean", "default": True}},
+        ["event_id"], ADMIN_ONLY_ROLES,
     ),
 }

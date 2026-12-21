@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, status
 
 from services.api_gateway.webhooks_github import wrap_untrusted_data
+from services.api_gateway.webhooks_proxy import proxy_webhook_if_enabled
 from shared.events import TOPIC_WEBHOOK_GMAIL_RECEIVED, KafkaEventBus
 
 
@@ -34,7 +35,10 @@ def _decode_pubsub_data(data_b64: str) -> dict[str, Any]:
 
 def register_gmail_webhook(router: APIRouter, settings: Any, event_bus: KafkaEventBus) -> None:
     @router.post("/gmail")
-    async def gmail_webhook(request: Request) -> dict[str, Any]:
+    async def gmail_webhook(request: Request) -> Any:
+        proxied = await proxy_webhook_if_enabled(request, settings, "gmail")
+        if proxied is not None:
+            return proxied
         if settings.gmail_webhook_token:
             token = request.headers.get("x-webhook-token", "")
             if not hmac.compare_digest(token, settings.gmail_webhook_token):

@@ -476,3 +476,40 @@ cmd /c docker compose config -q
 ## שלב 18.4: Config, Postman 18, Evals (`96/96`) & Full Verification
 - [x] עדכון `.env.example`, `docker-compose.yml` (`host.docker.internal`), `infra/k8s/base/configmap.yaml`, `infra/k8s/base/secret.example.yaml` (`PC_BRIDGE_SECRET`), תיקייה `18` ב-Postman, והרחבת `evals/datasets/` ל-**96 תרחישים דטרמיניסטיים**.
 - [x] הרצת כל 8 שערי האימות של `AGENTS.md`: `check_line_limits.py` (`0` חריגות `>200 LOC`), `ruff check .`, `pytest tests/ -v` (**560/560 passed**), `evals.runner --mode deterministic --strict` (`96/96`), `docker compose config -q`, `kubectl kustomize` (`local` + `prod`), ואימות `git diff --name-only app/` ריק.
+
+---
+
+# PLAN — Phases 19–23 — Service Expansion Suite
+
+מדיניות Spec-First, תקרת `<=200 LOC` לכל קובץ Python (`scripts/check_line_limits.py`), **0 עריכות ב-`app/`**, כיסוי אופליין מלא ב-CI, והרחבה מדורגת מ-`96/96` ל-`116/116` Evals דטרמיניסטיים.
+
+## שלב 19.0–19.4: Phase 19 — `webhook_ingestion_service` (`:8010`) (✅ הושלם ואומת)
+- [x] עדכון מסמכי Spec-First (`PRD.md`, `SPEC.md`, `PLAN.md`, `STATE.md`, `docs/phases/PROMPT_PHASES19_23_SERVICE_EXPANSION.md`).
+- [x] יצירת `shared/schemas_phase19.py` (`82 LOC`) ועדכון `shared/events_topics.py` (`90 LOC`: `webhook.received`, `webhook.rejected`, `webhook.dlq.replayed`) ו-`shared/rbac_matrix.py` (`134 LOC`).
+- [x] בניית `services/webhook_ingestion_service/{__init__(26),config(57),verifiers(179),dedup(139),dlq_replay(188),main(196)}.py` + `Dockerfile` (`14`) + `requirements.txt` (`8`) + חיווט Proxy ב-`api_gateway` (`webhooks_proxy.py`, `73 LOC`).
+- [x] הוספת `tools_webhooks.py` (`155 LOC`, `tools_registry_ext.py` `157 LOC`: `34 -> 36` כלי MCP), `handlers_phase19.py` (`134 LOC`) ומדיניות `webhook_dlq_replay` (`HIGH`, `ttl_seconds: 900`, `allow_auto_approve: false`) ב-`policies.yaml` (`200 LOC`), עדכון `.env.example`, `docker-compose.yml` ו-`infra/k8s/base/` (`webhook-ingestion-service.yaml`, `64` שורות).
+- [x] כתיבת `tests/test_phase19_webhook_ingestion.py` (`199 LOC`), עדכון 7 בדיקות קיימות (`34 -> 36`), תיקייה `19 - Webhook Ingestion (Phase 19)` (`5` בקשות; `11` תיקיות) ב-Postman, הרחבת `evals/datasets/` ל-**`100/100`** (`evals/scorers.py` `132 LOC`), ואימות 8 שערי `AGENTS.md`: `check_line_limits.py` PASS, `ruff check .` PASS (`0` errors), `pytest tests/ -v` (**571 passed**, `1` warning קדם-קיים), `evals --strict` (**100/100**), `docker compose config -q` PASS, `kubectl kustomize` `local` + `prod` PASS, ו-**`0` עריכות ב-`app/`**.
+
+## שלב 20.0–20.4: Phase 20 — `document_ingestion_service` (`:8011`)
+- [ ] יצירת `shared/schemas_phase20.py`, עדכון `shared/events_topics.py` (`doc.uploaded`, `doc.ingested`, `doc.failed`) ומיגרציית `Alembic 003` (`ingested_documents`).
+- [ ] בניית `services/document_ingestion_service/{__init__,config,ocr_engine,parsers,store,main}.py` + חיבור `doc.ingested` לאינדוקס ב-`rag_service`.
+- [ ] הוספת `tools_documents.py` (`36 -> 39` כלי MCP), סוכן #35 (`DocumentIngestionAgent`) ב-`agents_documents.py` + `domain_router.py`, וקליטת מסמכים מטלגרם.
+- [ ] כתיבת `tests/test_phase20_document_ingestion.py`, תיקייה `20` ב-Postman, הרחבת Evals ל-`104/104` ואימות מלא.
+
+## שלב 21.0–21.4: Phase 21 — `memory_consolidation_service` (`:8012`)
+- [ ] יצירת `shared/schemas_phase21.py`, עדכון `shared/events_topics.py` (`memory.consolidated`, `memory.conflict.resolved`, `memory.purged`) וטבלת `consolidated_memories` ב-`Alembic 003`.
+- [ ] בניית `services/memory_consolidation_service/{__init__,config,extractor,conflict_resolver,store,main}.py` (צריכת Kafka, פתרון סתירות, `decay` וסנכרון `ChromaDB`).
+- [ ] הוספת `tools_memory.py` (`39 -> 42` כלי MCP), מדיניות `memory_forget_fact` (`MEDIUM`) ב-`policies.yaml`, ופקודות `/memory list|search|forget` בטלגרם.
+- [ ] כתיבת `tests/test_phase21_memory_consolidation.py`, תיקייה `21` ב-Postman, הרחבת Evals ל-`108/108` ואימות מלא.
+
+## שלב 22.0–22.4: Phase 22 — `local_pc_bridge` Layer 2 (Governed GUI & Screen Automation)
+- [ ] יצירת `shared/schemas_phase22.py` ועדכון `shared/events_topics.py` (`pc.gui.requested`, `pc.gui.executed`, `pc.screen.captured`).
+- [ ] הרחבת `services/local_pc_bridge/` עם `gui_guard.py` (Window Allowlist + Hard Deny-List + PII Redaction), `gui_executors.py` (`dry_run=True` + Offline Mock) ו-Endpoints ב-`main.py`.
+- [ ] הוספת `tools_pc_bridge_gui.py` (`42 -> 45` כלי MCP), `handlers_phase22.py`, מדיניות `pc_gui_action` (`CRITICAL`, `allow_auto_approve: false`, חתימת Ledger) ופקודות `/pc windows|screen`.
+- [ ] כתיבת `tests/test_phase22_pc_bridge_gui.py`, תיקייה `22` ב-Postman, הרחבת Evals ל-`112/112` ואימות מלא.
+
+## שלב 23.0–23.4: Phase 23 — `israel_lifeops_service` (`:8013`) & `IsraelLifeOpsAgent` (#36)
+- [ ] יצירת `shared/schemas_phase23.py` ועדכון `shared/events_topics.py` (`lifeops.il.alert`, `lifeops.il.briefing`).
+- [ ] בניית `services/israel_lifeops_service/{__init__,config,transit_gtfs,packages_il,dining_ontopo,prices_il,main}.py` עם Offline Fallbacks דטרמיניסטיים.
+- [ ] הוספת `tools_israel_lifeops.py` (`45 -> 49` כלי MCP, `40 -> 44` מחברי Read-Only), סוכן #36 (`IsraelLifeOpsAgent`), עבודת בוקר ב-`scheduler_service`, ופקודות `/il transit|pkg|eat` בטלגרם.
+- [ ] כתיבת `tests/test_phase23_israel_lifeops.py`, תיקייה `23` ב-Postman, הרחבת Evals ל-**`116/116`**, סנכרון `docker-compose.yml`/K8s ואימות 8 שערי `AGENTS.md`.

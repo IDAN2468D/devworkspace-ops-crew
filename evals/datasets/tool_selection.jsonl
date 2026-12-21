@@ -37,3 +37,4 @@
 {"id": "ts_36", "prompt": "הרץ אימות שרשרת ביקורת verify-chain עבור tenant-default", "expected_tool": "verify_audit_chain"}
 {"id": "ts_37", "prompt": "בדוק /pc status ומדדי CPU RAM ושטח דיסק במחשב המקומי", "expected_tool": "pc_system_stats"}
 {"id": "ts_38", "prompt": "הרץ alias בפאוורשל disk_usage עם dry_run דרך Local PC Bridge", "expected_tool": "pc_run_powershell_alias"}
+{"id": "ts_39", "prompt": "הצג אירועי ops.dlq ב-webhook_ingestion_service עם webhook_dlq_list", "expected_tool": "webhook_dlq_list"}

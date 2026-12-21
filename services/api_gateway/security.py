@@ -20,9 +20,11 @@ _ROUTE_ATTRS: tuple[tuple[str, str], ...] = (
     ("/api/v1/scheduler", "scheduler_service_url"),
     ("/api/v1/notifications", "notification_service_url"),
     ("/api/v1/audit", "audit_service_url"),
+    ("/api/v1/webhooks/dlq", "webhook_ingestion_service_url"),
 )
 
 AUDIT_PREFIX = "/api/v1/audit"
+WEBHOOK_DLQ_PREFIX = "/api/v1/webhooks/dlq"
 AUDIT_ALLOWED_ROLES = frozenset({Role.ADMIN, Role.DEVELOPER})
 
 PUBLIC_PREFIXES = (
@@ -59,6 +61,8 @@ def _client_rate_limit_key(request: Request) -> str:
 
 
 def _is_public_path(path: str) -> bool:
+    if path == WEBHOOK_DLQ_PREFIX or path.startswith(f"{WEBHOOK_DLQ_PREFIX}/"):
+        return False
     return any(path == prefix or path.startswith(f"{prefix}/") for prefix in PUBLIC_PREFIXES)
 
 

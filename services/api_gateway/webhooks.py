@@ -20,13 +20,19 @@ from services.api_gateway.webhooks_gmail import (  # noqa: F401
     _decode_pubsub_data,
     register_gmail_webhook,
 )
+from services.api_gateway.webhooks_proxy import (  # noqa: F401
+    forward_webhook_to_ingestion,
+    proxy_webhook_if_enabled,
+    register_proxy_webhooks,
+)
 from shared.events import KafkaEventBus
 
 
 def create_webhooks_router(settings: Any, event_bus: KafkaEventBus) -> APIRouter:
-    """Create the real-time webhooks router for GitHub HMAC, Gmail Pub/Sub Push, and Alertmanager."""
+    """Create the real-time webhooks router for GitHub, Gmail, Alertmanager, WhatsApp, and ingestion proxy."""
     router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
     register_github_webhook(router, settings, event_bus)
     register_gmail_webhook(router, settings, event_bus)
     register_alertmanager_webhook(router, settings, event_bus)
+    register_proxy_webhooks(router, settings)
     return router

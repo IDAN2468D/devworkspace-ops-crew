@@ -15,6 +15,7 @@ from services.api_gateway.webhooks_github import (
     verify_github_signature,
     wrap_untrusted_data,
 )
+from services.api_gateway.webhooks_proxy import proxy_webhook_if_enabled
 from shared.events import TOPIC_SRE_INCIDENT_DIAGNOSED, KafkaEventBus
 from shared.schemas_phase7 import AlertmanagerWebhookPayload
 
@@ -42,7 +43,10 @@ def verify_alertmanager_secret(
 
 def register_alertmanager_webhook(router: APIRouter, settings: Any, event_bus: KafkaEventBus) -> None:
     @router.post("/alertmanager")
-    async def alertmanager_webhook(request: Request) -> dict[str, Any]:
+    async def alertmanager_webhook(request: Request) -> Any:
+        proxied = await proxy_webhook_if_enabled(request, settings, "alertmanager")
+        if proxied is not None:
+            return proxied
         body = await request.body()
         am_secret = str(getattr(settings, "alertmanager_webhook_secret", "") or "")
         if am_secret and not verify_alertmanager_secret(

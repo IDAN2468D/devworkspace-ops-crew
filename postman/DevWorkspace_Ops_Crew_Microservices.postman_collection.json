@@ -1409,6 +1409,174 @@
           }
         }
       ]
+    },
+    {
+      "name": "19 - Webhook Ingestion (Phase 19)",
+      "item": [
+        {
+          "name": "Webhook Ingestion — Health Check (:8010)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8010/health",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8010",
+              "path": [
+                "health"
+              ]
+            },
+            "description": "בדיקת תקינות ישירה ל-webhook_ingestion_service (פורט 8010), כולל מצב dedup_backend וחלון אנטי-replay (<=300s)."
+          }
+        },
+        {
+          "name": "Webhook Proxy — Ingest GitHub Event (HMAC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-GitHub-Event",
+                "value": "pull_request"
+              },
+              {
+                "key": "X-GitHub-Delivery",
+                "value": "gh-delivery-001"
+              },
+              {
+                "key": "X-Hub-Signature-256",
+                "value": "sha256=replace_with_hmac"
+              },
+              {
+                "key": "X-Webhook-Timestamp",
+                "value": "1800000000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"opened\",\n  \"number\": 42\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/webhooks/ingest/github",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "ingest",
+                "github"
+              ]
+            },
+            "description": "ניתוב Proxy דרך api_gateway ל-webhook_ingestion_service עם אימות HMAC-SHA256 בזמן קבוע ו-Deduplication לפי (provider, delivery_id)."
+          }
+        },
+        {
+          "name": "Webhook DLQ — List Failed Events (ops.dlq)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/webhooks/dlq?limit=50",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "dlq"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "שליפת רשומות ops.dlq עבור webhook_ingestion_service (מוגן ב-JWT דרך api_gateway)."
+          }
+        },
+        {
+          "name": "Webhook DLQ — Replay Event (Admin + HIGH HITL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_topic\": \"webhook.received\",\n  \"reason\": \"downstream recovered\",\n  \"requested_by\": \"admin\",\n  \"tenant_id\": \"default\",\n  \"dry_run\": true\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/webhooks/dlq/dlq-sample-001/replay",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "dlq",
+                "dlq-sample-001",
+                "replay"
+              ]
+            },
+            "description": "Replay מבוקר לאירוע ops.dlq (מחייב admin RBAC ומדיניות HIGH HITL עם allow_auto_approve=false, ומפרסם webhook.dlq.replayed)."
+          }
+        },
+        {
+          "name": "MCP Gateway — List Webhook DLQ (webhook_dlq_list)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"p19-dlq-list-1\",\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"webhook_dlq_list\",\n    \"arguments\": {\n      \"provider\": \"github\",\n      \"limit\": 20\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp/rpc",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "rpc"
+              ]
+            },
+            "description": "קריאת Read-Only לכלי MCP webhook_dlq_list (סה\"כ 36 כלי MCP Gateway)."
+          }
+        }
+      ]
     }
   ]
 }
