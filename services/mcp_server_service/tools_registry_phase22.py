@@ -7,6 +7,7 @@ from services.mcp_server_service.tools_pc_bridge_gui import (
     pc_gui_action,
     pc_list_windows,
 )
+from services.mcp_server_service.tools_registry_phase23 import PHASE23_TOOL_SPECS
 
 _RO_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
 _DEV_ADMIN_ROLES: tuple[str, ...] = ("developer", "admin")
@@ -56,4 +57,5 @@ PHASE22_TOOL_SPECS: dict[str, dict[str, Any]] = {
             "ledger_signature": {"type": "string"},
         }, ["action_type", "window_title"], _ADMIN_ONLY_ROLES,
     ),
+    **PHASE23_TOOL_SPECS,
 }

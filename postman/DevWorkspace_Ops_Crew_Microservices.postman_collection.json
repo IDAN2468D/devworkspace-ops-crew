@@ -2085,6 +2085,169 @@
           }
         }
       ]
+    },
+    {
+      "name": "23 - Israel Life-Ops (Phase 23)",
+      "item": [
+        {
+          "name": "Israel Life-Ops — Health Check (:8013)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8013/health",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8013",
+              "path": [
+                "health"
+              ]
+            },
+            "description": "בדיקת תקינות ישירה ל-israel_lifeops_service (פורט 8013, read_only=true, offline_fallback=true)."
+          }
+        },
+        {
+          "name": "Israel Life-Ops — Next Transit Departures (GTFS/Rail)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"Rishon LeZion\",\n  \"destination\": \"Tel Aviv Savidor\",\n  \"mode\": \"any\",\n  \"limit\": 5\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8013/api/v1/il/transit",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8013",
+              "path": [
+                "api",
+                "v1",
+                "il",
+                "transit"
+              ]
+            },
+            "description": "יציאות רכבת ישראל/אוטובוסים (Read-Only + עטיפת untrusted_data)."
+          }
+        },
+        {
+          "name": "Israel Life-Ops — Track Package (Israel Post/Couriers)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tracking_number\": \"RR123456789IL\",\n  \"carrier\": \"auto\"\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8013/api/v1/il/packages",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8013",
+              "path": [
+                "api",
+                "v1",
+                "il",
+                "packages"
+              ]
+            },
+            "description": "מעקב חבילות ומשלוחים בישראל (Read-Only + עטיפת untrusted_data)."
+          }
+        },
+        {
+          "name": "Israel Life-Ops — Find Restaurant Tables (Ontopo Link Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Tel Aviv\",\n  \"party_size\": 2,\n  \"time\": \"20:00\",\n  \"limit\": 5\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8013/api/v1/il/dining",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8013",
+              "path": [
+                "api",
+                "v1",
+                "il",
+                "dining"
+              ]
+            },
+            "description": "חיפוש זמינות שולחנות ב-Ontopo (Read-Only, auto_booking=false, קישור https://ontopo בלבד)."
+          }
+        },
+        {
+          "name": "Israel Life-Ops — Compare Supermarket Prices",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    \"חלב\",\n    \"לחם\",\n    \"ביצים\"\n  ],\n  \"city\": \"Rishon LeZion\"\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8013/api/v1/il/prices",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8013",
+              "path": [
+                "api",
+                "v1",
+                "il",
+                "prices"
+              ]
+            },
+            "description": "השוואת מחירי סל מוצרים ברשתות שיווק בישראל (Read-Only, מטבע ILS)."
+          }
+        }
+      ]
     }
   ]
 }

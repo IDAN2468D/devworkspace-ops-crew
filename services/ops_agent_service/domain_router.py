@@ -17,6 +17,10 @@ from services.ops_agent_service.agents_documents import (
 )
 from services.ops_agent_service.agents_finance_markets import build_finance_markets_agents
 from services.ops_agent_service.agents_governance import build_governance_agents
+from services.ops_agent_service.agents_israel_lifeops import (
+    ISRAEL_LIFEOPS_DOMAIN_KEYWORDS,
+    build_israel_lifeops_domain_agents,
+)
 from services.ops_agent_service.agents_lifestyle import build_lifestyle_agents
 from services.ops_agent_service.agents_pc_ops import (
     PC_OPS_DOMAIN_KEYWORDS,
@@ -35,10 +39,10 @@ from services.ops_agent_service.agents_sre import build_incident_sre_agent
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
 
 AgentDomain = Literal[
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops",
 ]
 DOMAIN_ORDER: tuple[AgentDomain, ...] = (
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops",
 )
 _CROSS_CUTTING_KEYWORDS: tuple[str, ...] = (
     "morning brief", "בריף בוקר", "סריקה רוחבית", "full scan", "daily brief", "סיכום בוקר",
@@ -93,6 +97,7 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
     ),
     "pc_ops": PC_OPS_DOMAIN_KEYWORDS,
     "documents": DOCUMENTS_DOMAIN_KEYWORDS,
+    "israel_lifeops": ISRAEL_LIFEOPS_DOMAIN_KEYWORDS,
 }
 
 
@@ -174,6 +179,7 @@ def build_domain_members(
             _add(build_finance_markets_agents(make_model(), mcp_bundle))
         _add(build_pc_ops_domain_agents(domain, make_model))
         _add(build_documents_domain_agents(domain, make_model))
+        _add(build_israel_lifeops_domain_agents(domain, make_model))
         _add(build_phase14_domain_agents(domain, make_model, mcp_bundle))
 
     return members

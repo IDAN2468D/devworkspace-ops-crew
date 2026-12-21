@@ -56,6 +56,9 @@ TOPIC_MEMORY_PURGED = "memory.purged"
 TOPIC_PC_GUI_REQUESTED = "pc.gui.requested"
 TOPIC_PC_GUI_EXECUTED = "pc.gui.executed"
 TOPIC_PC_SCREEN_CAPTURED = "pc.screen.captured"
+# Phase 23 topics (Israel Life-Ops Service)
+TOPIC_LIFEOPS_IL_ALERT = "lifeops.il.alert"
+TOPIC_LIFEOPS_IL_BRIEFING = "lifeops.il.briefing"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -108,4 +111,6 @@ ALL_TOPICS = [
     TOPIC_PC_GUI_REQUESTED,
     TOPIC_PC_GUI_EXECUTED,
     TOPIC_PC_SCREEN_CAPTURED,
+    TOPIC_LIFEOPS_IL_ALERT,
+    TOPIC_LIFEOPS_IL_BRIEFING,
 ]
