@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: israel-lifeops-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: israel-lifeops-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: israel-lifeops-service
+  template:
+    metadata:
+      labels:
+        app: israel-lifeops-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      containers:
+        - name: israel-lifeops-service
+          image: ghcr.io/idan2468d/devworkspace-israel_lifeops_service:latest
+          ports:
+            - containerPort: 8013
+              name: http
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8013
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8013
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: israel-lifeops-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: israel-lifeops-service
+spec:
+  selector:
+    app: israel-lifeops-service
+  ports:
+    - name: http
+      port: 8013
+      targetPort: 8013

@@ -1,0 +1,48 @@
+"""Configuration and untrusted-data wrapper for israel_lifeops_service (:8013)."""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MAX_HTTP_TIMEOUT_SECONDS = 15.0
+
+
+class IsraelLifeOpsSettings(BaseSettings):
+    """Read-Only Israel Life-Ops settings with strict HTTP timeout and offline fallback."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    service_name: str = "israel-lifeops-service"
+    israel_lifeops_port: int = 8013
+    il_default_city: str = "rishon_lezion"
+    il_http_timeout_seconds: float = Field(default=5.0, gt=0.0, le=MAX_HTTP_TIMEOUT_SECONDS)
+    il_lifeops_offline_fallback: bool = True
+
+    il_gtfs_api_url: str = ""
+    il_gtfs_api_key: str = ""
+    il_packages_api_url: str = ""
+    il_packages_api_key: str = ""
+    il_ontopo_api_url: str = ""
+    il_ontopo_api_key: str = ""
+    il_prices_api_url: str = ""
+    il_prices_api_key: str = ""
+
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "kafka:9092"
+
+
+def wrap_untrusted_data(content: str, source: str) -> str:
+    """Wrap external Read-Only connector content in escaped <untrusted_data> delimiters."""
+    safe_source = re.sub(r"[^a-zA-Z0-9_.:-]", "_", (source or "il_lifeops").strip()) or "il_lifeops"
+    escaped = re.sub(r"</\s*untrusted_data\s*>", "&lt;/untrusted_data&gt;", content or "", flags=re.I)
+    return f'<untrusted_data source="{safe_source}">\n{escaped}\n</untrusted_data>'
+
+
+@lru_cache
+def get_israel_lifeops_settings() -> IsraelLifeOpsSettings:
+    """Return cached IsraelLifeOpsSettings instance."""
+    return IsraelLifeOpsSettings()

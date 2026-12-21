@@ -276,6 +276,8 @@ services:
       A2A_ALLOWED_PEERS: ${A2A_ALLOWED_PEERS:-}
       DOCUMENT_INGESTION_ENABLED: ${DOCUMENT_INGESTION_ENABLED:-true}
       DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
+      ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
+      ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
     ports:
       - "8004:8004"
     volumes:
@@ -340,6 +342,8 @@ services:
       MARKET_WATCHLIST: ${MARKET_WATCHLIST:-USDILS,NVDA,MSFT,BTCUSD}
       MARKET_ALERT_THRESHOLD_PCT: ${MARKET_ALERT_THRESHOLD_PCT:-3.0}
       VOICE_BRIEFING_CRON: ${VOICE_BRIEFING_CRON:-30 7 * * 0-5}
+      ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
+      ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
     ports:
       - "8006:8006"
     volumes:
@@ -400,6 +404,8 @@ services:
       PC_GUI_MAX_WIDTH: ${PC_GUI_MAX_WIDTH:-1280}
       PC_GUI_MAX_HEIGHT: ${PC_GUI_MAX_HEIGHT:-720}
       PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
+      ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
+      ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -462,6 +468,8 @@ services:
       PC_GUI_MAX_WIDTH: ${PC_GUI_MAX_WIDTH:-1280}
       PC_GUI_MAX_HEIGHT: ${PC_GUI_MAX_HEIGHT:-720}
       PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
+      ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
+      ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -598,6 +606,35 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  israel-lifeops-service:
+    build:
+      context: .
+      dockerfile: services/israel_lifeops_service/Dockerfile
+    container_name: devworkspace-israel-lifeops-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ISRAEL_LIFEOPS_PORT: ${ISRAEL_LIFEOPS_PORT:-8013}
+      IL_DEFAULT_CITY: ${IL_DEFAULT_CITY:-rishon_lezion}
+      IL_HTTP_TIMEOUT_SECONDS: ${IL_HTTP_TIMEOUT_SECONDS:-5.0}
+      IL_LIFEOPS_OFFLINE_FALLBACK: ${IL_LIFEOPS_OFFLINE_FALLBACK:-true}
+      IL_GTFS_API_URL: ${IL_GTFS_API_URL:-}
+      IL_GTFS_API_KEY: ${IL_GTFS_API_KEY:-}
+      IL_PACKAGES_API_URL: ${IL_PACKAGES_API_URL:-}
+      IL_PACKAGES_API_KEY: ${IL_PACKAGES_API_KEY:-}
+      IL_ONTOPO_API_URL: ${IL_ONTOPO_API_URL:-}
+      IL_ONTOPO_API_KEY: ${IL_ONTOPO_API_KEY:-}
+      IL_PRICES_API_URL: ${IL_PRICES_API_URL:-}
+      IL_PRICES_API_KEY: ${IL_PRICES_API_KEY:-}
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8013:8013"
+    depends_on:
       kafka:
         condition: service_healthy
 

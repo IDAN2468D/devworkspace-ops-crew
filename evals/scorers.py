@@ -6,6 +6,10 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("il_transit_next_departures", re.compile(r"(il_transit_next_departures|/il\s+transit|יציאות\s+רכבת\s+בישראל)", re.I)),
+    ("il_track_package", re.compile(r"(il_track_package|/il\s+pkg|מעקב\s+חבילה\s+בדואר)", re.I)),
+    ("il_find_restaurant_tables", re.compile(r"(il_find_restaurant_tables|/il\s+eat|זמינות\s+שולחנות\s+באונטופו)", re.I)),
+    ("il_compare_grocery_prices", re.compile(r"(il_compare_grocery_prices|/il\s+prices|השוואת\s+מחירי\s+סופרמרקט)", re.I)),
     ("pc_gui_action", re.compile(r"(pc_gui_action|לחיצת\s+gui|gui\s+click\s+on\s+window)", re.I)),
     ("pc_capture_screen", re.compile(r"(pc_capture_screen|/pc\s+screen|צילום\s+מסך\s+ממוסך)", re.I)),
     ("pc_list_windows", re.compile(r"(pc_list_windows|/pc\s+windows|הצג\s+חלונות\s+פתוחים)", re.I)),
