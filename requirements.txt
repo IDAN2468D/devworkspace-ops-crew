@@ -18,3 +18,4 @@ PyJWT>=2.9.0
 aiokafka>=0.12.0
 livekit-api>=1.0.0
 psutil>=6.0.0
+pillow>=10.0.0

@@ -36,9 +36,8 @@ def _split_telegram_message(text: str, max_len: int = TELEGRAM_MAX_CHUNK_LEN) ->
 
 
 def _markdown_to_telegram_html(text: str) -> str:
-    """Convert Markdown (headings, bold, code, links, lists, blockquotes) into valid Telegram HTML."""
+    """Convert Markdown into valid Telegram HTML."""
     return markdown_to_telegram_html(text)
-
 
 async def _telegram_api_post(method: str, payload: dict[str, Any]) -> bool:
     """Best-effort call to Telegram Bot API; returns True on 2xx success."""
@@ -51,16 +50,11 @@ async def _telegram_api_post(method: str, payload: dict[str, Any]) -> bool:
             resp.raise_for_status()
             return True
     except Exception as exc:
-        redacted = re.sub(r"/bot[^/\s'\"?]+/", "/bot<REDACTED>/", str(exc))
-        logger.warning("Telegram API '%s' call failed: %s", method, redacted)
+        logger.warning("Telegram API '%s' call failed: %s", method, re.sub(r"/bot[^/\s'\"?]+/", "/bot<REDACTED>/", str(exc)))
         return False
 
 
-async def _telegram_send_safe(
-    chat_id: str,
-    text: str,
-    reply_markup: dict[str, Any] | None = None,
-) -> None:
+async def _telegram_send_safe(chat_id: str, text: str, reply_markup: dict[str, Any] | None = None) -> None:
     """Send Telegram message chunks formatted as HTML (<b>, <code>) with plain-text fallback."""
     if not chat_id:
         return
@@ -68,20 +62,37 @@ async def _telegram_send_safe(
     chunks = _split_telegram_message(text)
     for idx, chunk in enumerate(chunks):
         html_chunk = _markdown_to_telegram_html(chunk)
-        msg_payload: dict[str, Any] = {
-            "chat_id": chat_id,
-            "text": html_chunk,
-            "parse_mode": "HTML",
-            "disable_web_page_preview": True,
-        }
+        msg_payload: dict[str, Any] = {"chat_id": chat_id, "text": html_chunk, "parse_mode": "HTML", "disable_web_page_preview": True}
         if reply_markup is not None and idx == len(chunks) - 1:
             msg_payload["reply_markup"] = reply_markup
-        ok = await api_post("sendMessage", msg_payload)
-        if not ok:
+        if not await api_post("sendMessage", msg_payload):
             fallback_payload: dict[str, Any] = {"chat_id": chat_id, "text": chunk}
             if reply_markup is not None and idx == len(chunks) - 1:
                 fallback_payload["reply_markup"] = reply_markup
             await api_post("sendMessage", fallback_payload)
+
+
+async def _telegram_send_photo(
+    chat_id: str, photo_bytes: bytes, caption: str = "", *, filename: str | None = None, content_type: str | None = None,
+) -> bool:
+    """Send in-memory image bytes via Telegram Bot API sendPhoto (multipart)."""
+    if not chat_id or not photo_bytes:
+        return False
+    if not settings.telegram_bot_token:
+        return True
+    is_png = photo_bytes.startswith(b"\x89PNG")
+    fname = filename or ("screen.png" if is_png else "screen.jpg")
+    ctype = content_type or ("image/png" if is_png else "image/jpeg")
+    url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendPhoto"
+    data = {"chat_id": chat_id, "caption": _markdown_to_telegram_html(caption[:900]), "parse_mode": "HTML"} if caption else {"chat_id": chat_id}
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(url, data=data, files={"photo": (fname, photo_bytes, ctype)})
+            resp.raise_for_status()
+            return True
+    except Exception as exc:
+        logger.warning("Telegram API 'sendPhoto' failed: %s", re.sub(r"/bot[^/\s'\"?]+/", "/bot<REDACTED>/", str(exc)))
+        return False
 
 
 async def _register_telegram_bot_commands() -> None:
@@ -173,8 +184,7 @@ def _extract_hitl_result_links(hitl_response: dict[str, Any]) -> list[tuple[str,
         design = res.get("design")
         if isinstance(design, dict):
             did = str(design.get("id") or "").strip()
-            lbl = f"🎨 עיצוב ב-Canva ({did})" if did else "🎨 פתח עיצוב ב-Canva"
-            _add(lbl, design.get("edit_url") or design.get("url"))
+            _add(f"🎨 עיצוב ב-Canva ({did})" if did else "🎨 פתח עיצוב ב-Canva", design.get("edit_url") or design.get("url"))
         for idx, item in enumerate(res.get("designs") or [], start=1):
             if isinstance(item, dict):
                 _add(f"🎨 אופציה {idx} ב-Canva", item.get("edit_url") or item.get("url"))
@@ -187,7 +197,4 @@ def _extract_hitl_result_links(hitl_response: dict[str, Any]) -> list[tuple[str,
 
 def create_live_progress(chat_id: str, message_id: int, min_interval_seconds: float = 1.0) -> TelegramLiveProgress:
     """Create a throttled editMessageText tracker bound to the current bot token."""
-    return TelegramLiveProgress(
-        chat_id=chat_id, message_id=message_id,
-        bot_token=settings.telegram_bot_token, min_interval_seconds=min_interval_seconds,
-    )
+    return TelegramLiveProgress(chat_id=chat_id, message_id=message_id, bot_token=settings.telegram_bot_token, min_interval_seconds=min_interval_seconds)

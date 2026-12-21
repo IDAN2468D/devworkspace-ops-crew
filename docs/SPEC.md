@@ -859,6 +859,12 @@ flowchart LR
 - **MCP, HITL & Telegram:** הרחבת `tools_pc_bridge_gui.py` (`pc_list_windows`, `pc_capture_screen`, `pc_gui_action`, `42 -> 45`), מדיניות `pc_gui_action` (`CRITICAL`, `allow_auto_approve: false`, חתימה ב-`ledger_signer.py`) ב-`policies.yaml` + `handlers_phase22.py`, ופקודות `/pc windows` ו-`/pc screen` ב-`pc_commands.py`.
 - **בדיקות ו-Evals:** `tests/test_phase22_pc_bridge_gui.py` + Postman Folder `22` + 4 Evals (`108 -> 112`).
 
+## Phase 22.5 — Live PC Screenshot & Telegram `sendPhoto`
+- **`shared/schemas_phase22.py` [UPDATE, `<=200 LOC`]:** `PCScreenCaptureResult` עודכן עם `image_base64: str | None = None` ו-`mode: str = "dry_run"`.
+- **`services/local_pc_bridge/gui_executors.py` [UPDATE, `<=200 LOC`]:** כאשר `PC_GUI_OFFLINE_MOCK=false` ו-`dry_run=False`, בדיקת Hard Deny-List לחלון המבוקש ולחלון הפעיל (`GetForegroundWindow`) לפני `PIL.ImageGrab.grab()` בזיכרון בלבד, הקטנה ל-`<=PC_GUI_MAX_WIDTH x PC_GUI_MAX_HEIGHT` (`1280x720`) וכיווץ JPEG (`<=512KB`) עם `mode="live"`.
+- **`services/notification_service/services/{pc_gui_commands,telegram_client}.py` [UPDATE, `<=200 LOC`]:** הוספת `_telegram_send_photo` (Multipart `sendPhoto`), שליחת `dry_run=False` כאשר `PC_GUI_OFFLINE_MOCK=false`, העברת `image_base64` כתמונה עם כיתוב חלון/רזולוציה/PII, ושמירת `403`/`503`.
+- **תלויות:** הוספת `pillow>=10.0.0` ל-`requirements.txt` עבור `PIL.ImageGrab` ב-Bridge המקומי.
+
 ## Phase 23 — `israel_lifeops_service` (`:8013`) & `IsraelLifeOpsAgent` (#36)
 - **`shared/schemas_phase23.py` [NEW, `<=200 LOC`]:** `ILTransitRequest`, `ILTransitDeparture`, `ILPackageTrackRequest`, `ILPackageStatus`, `ILDiningSearchRequest`, `ILGroceryCompareRequest`.
 - **`shared/events_topics.py` [UPDATE]:** הוספת 2 נושאי Kafka: `lifeops.il.alert`, `lifeops.il.briefing`.

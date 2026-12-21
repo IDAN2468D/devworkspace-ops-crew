@@ -39,6 +39,7 @@ from services.notification_service.services.dispatcher import (
 )
 from services.notification_service.services.telegram_client import (
     _telegram_api_post,
+    _telegram_send_photo,
     _telegram_send_safe,
     create_live_progress,
 )
@@ -60,6 +61,7 @@ __all__ = [
     "_process_telegram_message",
     "_telegram_api_post",
     "_telegram_poll_loop",
+    "_telegram_send_photo",
     "_telegram_send_safe",
     "app",
     "create_live_progress",
