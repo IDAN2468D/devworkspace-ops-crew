@@ -27,6 +27,7 @@ resources:
   - services/audit-service.yaml
   - services/webhook-ingestion-service.yaml
   - services/document-ingestion-service.yaml
+  - services/memory-consolidation-service.yaml
   - services/voice-agent.yaml
   - services/voice-pwa.yaml
   - services/control-plane.yaml

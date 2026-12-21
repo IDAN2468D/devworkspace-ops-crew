@@ -198,3 +198,8 @@ actions:
     risk_level: HIGH
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 21: Memory Consolidation Service (irreversible forget -> MEDIUM, no auto-approve)
+  memory_forget_fact:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false

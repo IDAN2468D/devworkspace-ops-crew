@@ -39,3 +39,4 @@
 {"id": "ts_38", "prompt": "הרץ alias בפאוורשל disk_usage עם dry_run דרך Local PC Bridge", "expected_tool": "pc_run_powershell_alias"}
 {"id": "ts_39", "prompt": "הצג אירועי ops.dlq ב-webhook_ingestion_service עם webhook_dlq_list", "expected_tool": "webhook_dlq_list"}
 {"id": "ts_40", "prompt": "חפש מסמכים מובנים ב-document_ingestion_service עם doc_query_structured", "expected_tool": "doc_query_structured"}
+{"id": "ts_41", "prompt": "חפש בזיכרון המגובש העדפת שפה עם memory_search_consolidated", "expected_tool": "memory_search_consolidated"}

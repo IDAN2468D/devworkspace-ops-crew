@@ -48,6 +48,10 @@ TOPIC_WEBHOOK_DLQ_REPLAYED = "webhook.dlq.replayed"
 TOPIC_DOC_UPLOADED = "doc.uploaded"
 TOPIC_DOC_INGESTED = "doc.ingested"
 TOPIC_DOC_FAILED = "doc.failed"
+# Phase 21 topics (Memory Consolidation Service)
+TOPIC_MEMORY_CONSOLIDATED = "memory.consolidated"
+TOPIC_MEMORY_CONFLICT_RESOLVED = "memory.conflict.resolved"
+TOPIC_MEMORY_PURGED = "memory.purged"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -94,4 +98,7 @@ ALL_TOPICS = [
     TOPIC_DOC_UPLOADED,
     TOPIC_DOC_INGESTED,
     TOPIC_DOC_FAILED,
+    TOPIC_MEMORY_CONSOLIDATED,
+    TOPIC_MEMORY_CONFLICT_RESOLVED,
+    TOPIC_MEMORY_PURGED,
 ]

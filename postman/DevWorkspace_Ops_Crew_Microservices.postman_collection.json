@@ -1739,6 +1739,174 @@
           }
         }
       ]
+    },
+    {
+      "name": "21 - Memory Consolidation (Phase 21)",
+      "item": [
+        {
+          "name": "Memory Consolidation — Health Check (:8012)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8012/health",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8012",
+              "path": [
+                "health"
+              ]
+            },
+            "description": "בדיקת תקינות ישירה ל-memory_consolidation_service (פורט 8012), כולל half_life_days ו-min_confidence (0.65)."
+          }
+        },
+        {
+          "name": "Memory Consolidation — Consolidate Batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "default"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"default\",\n  \"min_confidence\": 0.65,\n  \"events\": [\n    {\n      \"event_type\": \"ops.run.completed\",\n      \"payload\": {\n        \"facts\": [\n          {\n            \"category\": \"preference\",\n            \"subject_key\": \"reply_language\",\n            \"fact_text\": \"User prefers concise Hebrew replies\",\n            \"confidence\": 0.92\n          }\n        ]\n      }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8012/api/v1/memory/consolidate",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8012",
+              "path": [
+                "api",
+                "v1",
+                "memory",
+                "consolidate"
+              ]
+            },
+            "description": "זיקוק עובדות זיכרון עם חסימת PII/סודות, סף ביטחון >=0.65, פתרון סתירות (superseded_by) וסנכרון ChromaDB."
+          }
+        },
+        {
+          "name": "Memory Consolidation — List Facts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Tenant-ID",
+                "value": "default"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:8012/api/v1/memory/facts?limit=20",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8012",
+              "path": [
+                "api",
+                "v1",
+                "memory",
+                "facts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "שליפת עובדות זיכרון מגובשות מבודדות לפי tenant_id."
+          }
+        },
+        {
+          "name": "Memory Consolidation — Search Facts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "default"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Hebrew\",\n  \"min_decay_score\": 0.2,\n  \"limit\": 10\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8012/api/v1/memory/search",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8012",
+              "path": [
+                "api",
+                "v1",
+                "memory",
+                "search"
+              ]
+            },
+            "description": "חיפוש סמנטי/מילוני מדורג לפי confidence * decay_score ומבודד tenant_id."
+          }
+        },
+        {
+          "name": "MCP Gateway — Search Consolidated Memory",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"p21-memory-search-1\",\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"memory_search_consolidated\",\n    \"arguments\": {\n      \"query\": \"Hebrew\",\n      \"tenant_id\": \"default\",\n      \"limit\": 10\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp/rpc",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "rpc"
+              ]
+            },
+            "description": "קריאת Read-Only לכלי MCP memory_search_consolidated (סה\"כ 42 כלי MCP Gateway)."
+          }
+        }
+      ]
     }
   ]
 }

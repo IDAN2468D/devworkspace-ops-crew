@@ -60,6 +60,10 @@ _PHASE20_READ_ONLY_MCP_TOOLS = frozenset({
     "doc_query_structured",
     "doc_get_receipt_summary",
 })
+_PHASE21_READ_ONLY_MCP_TOOLS = frozenset({
+    "memory_search_consolidated",
+    "memory_list_facts",
+})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart",
     "webhook_dlq_replay",
@@ -71,6 +75,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE18_READ_ONLY_MCP_TOOLS
     | _PHASE19_READ_ONLY_MCP_TOOLS
     | _PHASE20_READ_ONLY_MCP_TOOLS
+    | _PHASE21_READ_ONLY_MCP_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -131,6 +136,7 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "pc_run_powershell_alias",
     "webhook_dlq_replay",
     "doc_ingest_file",
+    "memory_forget_fact",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

@@ -7,6 +7,7 @@ from typing import Any
 
 from services.notification_service import multimodal
 from services.notification_service.services import (
+    memory_commands,
     pc_commands,
     phase16_commands,
     telegram_client,
@@ -92,7 +93,7 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
 
@@ -102,6 +103,8 @@ async def _dispatch_slash_command(
         return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
     if cmd == "/pc":
         return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
+    if cmd == "/memory":
+        return await memory_commands.handle_memory_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe)
     if cmd in phase16_commands.PHASE16_COMMANDS:
         return await phase16_commands.handle_phase16_command(cmd, chat_id, args, send_safe, control_plane_url=settings.control_plane_url)
 
