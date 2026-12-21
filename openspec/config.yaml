@@ -1,0 +1,29 @@
+schema: spec-driven
+
+context: |
+  Project: devworkspace-ops-crew (9 Python microservices under services/ + shared/).
+  Legacy monolith app/ is frozen for backward-compatible tests only — never add new features to app/.
+  New Python modules under services/ops_agent_service/, services/mcp_server_service/, and evals/ must stay <= 200 lines (enforced by scripts/check_line_limits.py).
+  Preserve existing API contracts, tests in tests/, and Postman collections unless explicitly approved in the change spec.
+  Security & Governance: enforce Pre-LLM Input Guard, Pre-Tool Policy Guard, HITL gate for state-changing actions, Post-LLM Output Guard, and Read-Only DB Guard (SELECT with LIMIT + timeout). Never commit .env or secrets/.
+  Write prose in Hebrew (keep code, file paths, schemas, and technical terms in English).
+
+rules:
+  proposal:
+    - Always include an explicit Non-Goals / Out of Scope section (explicitly excluding app/ legacy monolith).
+    - Keep proposals concise and focused on a single coherent change.
+  specs:
+    - Define exact API/MCP contracts, JSON schemas, error codes, and testable Acceptance Criteria.
+  design:
+    - Map every new or modified file under services/ or shared/ and confirm compliance with the 200-line module ceiling.
+  tasks:
+    - Break implementation into small atomic tasks, each paired with a concrete verification command (pytest / ruff / evals).
+
+operations:
+  apply:
+    guidance:
+      - Wait for explicit human approval of the proposal, specs, design, and tasks before writing or editing code.
+      - Before finishing, run all local verification gates from AGENTS.md (ruff, pytest, deterministic evals, check_line_limits.py, docker compose config -q).
+  archive:
+    guidance:
+      - Update docs/STATE.md with a concise summary line after archiving a completed change.

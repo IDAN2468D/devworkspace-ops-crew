@@ -1,4 +1,4 @@
-"""Phase 23 MCP tool specifications (4 Read-Only Israel Life-Ops tools; 45 -> 49)."""
+"""Phase 23 MCP tool specifications (4 Read-Only Israel Life-Ops tools; 45 -> 49, +Phase 24 -> 50)."""
 
 from typing import Any
 
@@ -8,6 +8,7 @@ from services.mcp_server_service.tools_israel_lifeops import (
     il_track_package,
     il_transit_next_departures,
 )
+from services.mcp_server_service.tools_registry_phase24 import PHASE24_TOOL_SPECS
 
 _RO_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
 
@@ -62,4 +63,5 @@ PHASE23_TOOL_SPECS: dict[str, dict[str, Any]] = {
             "chains": {"type": "array", "items": {"type": "string"}},
         }, ["items"],
     ),
+    **PHASE24_TOOL_SPECS,
 }
