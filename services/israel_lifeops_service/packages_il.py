@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -64,7 +65,7 @@ def track_package(req: ILPackageTrackRequest, cfg: IsraelLifeOpsSettings) -> dic
         headers = {"Authorization": f"Bearer {cfg.il_packages_api_key}"} if cfg.il_packages_api_key else {}
         try:
             resp = httpx.get(
-                f"{cfg.il_packages_api_url.rstrip('/')}/track/{req.tracking_number.strip()}",
+                f"{cfg.il_packages_api_url.rstrip('/')}/track/{quote(req.tracking_number.strip(), safe='')}",
                 params={"carrier": req.carrier},
                 headers=headers,
                 timeout=timeout,

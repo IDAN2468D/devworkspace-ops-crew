@@ -65,3 +65,75 @@ spec:
         - ip: "192.168.65.254"
           hostnames:
             - "host.docker.internal"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webhook-ingestion-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      containers:
+        - name: webhook-ingestion-service
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: document-ingestion-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      containers:
+        - name: document-ingestion-service
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "384Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memory-consolidation-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      containers:
+        - name: memory-consolidation-service
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "384Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: israel-lifeops-service
+  namespace: devworkspace-ops-crew
+spec:
+  template:
+    spec:
+      containers:
+        - name: israel-lifeops-service
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

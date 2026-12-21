@@ -20,6 +20,8 @@ spec:
                   - hitl-service
                   - scheduler-service
                   - mcp-server-service
+                  - document-ingestion-service
+                  - memory-consolidation-service
       ports:
         - protocol: TCP
           port: 5432
@@ -45,6 +47,7 @@ spec:
                   - api-gateway
                   - ops-agent-service
                   - notification-service
+                  - webhook-ingestion-service
       ports:
         - protocol: TCP
           port: 6379
@@ -88,3 +91,217 @@ spec:
       ports:
         - protocol: TCP
           port: 27017
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: webhook-ingestion-least-privilege
+  namespace: devworkspace-ops-crew
+spec:
+  podSelector:
+    matchLabels:
+      app: webhook-ingestion-service
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - api-gateway
+                  - mcp-server-service
+                  - hitl-service
+      ports:
+        - protocol: TCP
+          port: 8010
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - protocol: TCP
+          port: 9092
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ops-agent-service
+      ports:
+        - protocol: TCP
+          port: 8004
+    - to:
+        - podSelector:
+            matchLabels:
+              app: audit-service
+      ports:
+        - protocol: TCP
+          port: 8009
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: document-ingestion-least-privilege
+  namespace: devworkspace-ops-crew
+spec:
+  podSelector:
+    matchLabels:
+      app: document-ingestion-service
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - api-gateway
+                  - mcp-server-service
+                  - ops-agent-service
+                  - notification-service
+                  - rag-service
+      ports:
+        - protocol: TCP
+          port: 8011
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - protocol: TCP
+          port: 9092
+    - to:
+        - podSelector:
+            matchLabels:
+              app: rag-service
+      ports:
+        - protocol: TCP
+          port: 8003
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: memory-consolidation-least-privilege
+  namespace: devworkspace-ops-crew
+spec:
+  podSelector:
+    matchLabels:
+      app: memory-consolidation-service
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - api-gateway
+                  - mcp-server-service
+                  - hitl-service
+                  - notification-service
+      ports:
+        - protocol: TCP
+          port: 8012
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - protocol: TCP
+          port: 9092
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: israel-lifeops-least-privilege
+  namespace: devworkspace-ops-crew
+spec:
+  podSelector:
+    matchLabels:
+      app: israel-lifeops-service
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - api-gateway
+                  - mcp-server-service
+                  - ops-agent-service
+                  - scheduler-service
+                  - notification-service
+      ports:
+        - protocol: TCP
+          port: 8013
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - protocol: TCP
+          port: 9092
+    - ports:
+        - protocol: TCP
+          port: 443
