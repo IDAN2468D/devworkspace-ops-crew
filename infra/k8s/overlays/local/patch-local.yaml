@@ -137,3 +137,18 @@ spec:
             limits:
               cpu: "250m"
               memory: "256Mi"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devworkspace-config
+  namespace: devworkspace-ops-crew
+data:
+  PC_BRIDGE_ENABLED: "true"
+  PC_GUI_OFFLINE_MOCK: "false"
+  WEBHOOK_PROXY_ENABLED: "true"
+  DOC_OFFLINE_FALLBACK: "false"
+  MEMORY_OFFLINE_FALLBACK: "false"
+  MEMORY_CHROMA_ENABLED: "true"
+  IL_LIFEOPS_OFFLINE_FALLBACK: "false"
+  IL_GTFS_API_URL: "https://open-bus-stride-api.hasadna.org.il"
