@@ -6,6 +6,9 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("pc_gui_action", re.compile(r"(pc_gui_action|לחיצת\s+gui|gui\s+click\s+on\s+window)", re.I)),
+    ("pc_capture_screen", re.compile(r"(pc_capture_screen|/pc\s+screen|צילום\s+מסך\s+ממוסך)", re.I)),
+    ("pc_list_windows", re.compile(r"(pc_list_windows|/pc\s+windows|הצג\s+חלונות\s+פתוחים)", re.I)),
     ("memory_forget_fact", re.compile(r"(memory_forget_fact|/memory\s+forget|מחק\s+עובדת\s+זיכרון)", re.I)),
     ("memory_search_consolidated", re.compile(r"(memory_search_consolidated|/memory\s+search|חפש\s+בזיכרון\s+המגובש)", re.I)),
     ("memory_list_facts", re.compile(r"(memory_list_facts|/memory\s+list|הצג\s+עובדות\s+זיכרון)", re.I)),

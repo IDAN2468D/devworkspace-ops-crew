@@ -158,3 +158,8 @@ data:
   MEMORY_CHROMA_ENABLED: "false"
   MEMORY_CHROMA_PERSIST_DIR: "/app/data/chroma_memory"
   MEMORY_CONSUMER_GROUP: "memory-consolidation-group"
+  # Phase 22: Local PC Bridge Layer 2 (PC_BRIDGE_SECRET belongs strictly in Secret)
+  PC_ALLOWED_GUI_WINDOWS: "visual studio code,vscode,notepad,windows terminal,antigravity,spotify"
+  PC_GUI_MAX_WIDTH: "1280"
+  PC_GUI_MAX_HEIGHT: "720"
+  PC_GUI_OFFLINE_MOCK: "true"

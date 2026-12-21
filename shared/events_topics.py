@@ -52,6 +52,10 @@ TOPIC_DOC_FAILED = "doc.failed"
 TOPIC_MEMORY_CONSOLIDATED = "memory.consolidated"
 TOPIC_MEMORY_CONFLICT_RESOLVED = "memory.conflict.resolved"
 TOPIC_MEMORY_PURGED = "memory.purged"
+# Phase 22 topics (Local PC Bridge Layer 2)
+TOPIC_PC_GUI_REQUESTED = "pc.gui.requested"
+TOPIC_PC_GUI_EXECUTED = "pc.gui.executed"
+TOPIC_PC_SCREEN_CAPTURED = "pc.screen.captured"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -101,4 +105,7 @@ ALL_TOPICS = [
     TOPIC_MEMORY_CONSOLIDATED,
     TOPIC_MEMORY_CONFLICT_RESOLVED,
     TOPIC_MEMORY_PURGED,
+    TOPIC_PC_GUI_REQUESTED,
+    TOPIC_PC_GUI_EXECUTED,
+    TOPIC_PC_SCREEN_CAPTURED,
 ]

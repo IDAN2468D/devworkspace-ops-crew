@@ -1907,6 +1907,184 @@
           }
         }
       ]
+    },
+    {
+      "name": "22 - Local PC Bridge Layer 2 (Phase 22)",
+      "item": [
+        {
+          "name": "PC Bridge GUI — List Open Windows",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-PC-Bridge-Timestamp",
+                "value": "1800000000"
+              },
+              {
+                "key": "X-PC-Bridge-Signature",
+                "value": "replace_with_hmac_sha256"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:8787/pc/gui/windows",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8787",
+              "path": [
+                "pc",
+                "gui",
+                "windows"
+              ]
+            },
+            "description": "שליפת רשימת חלונות פתוחים עם סימון allowlist/hard_deny ומיסוך PII בכותרת (מוגן HMAC + Kill Switch 503)."
+          }
+        },
+        {
+          "name": "PC Bridge GUI — Capture Screen (Dry-Run + PII Mask)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-PC-Bridge-Timestamp",
+                "value": "1800000000"
+              },
+              {
+                "key": "X-PC-Bridge-Signature",
+                "value": "replace_with_hmac_sha256"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"window_title\": \"Visual Studio Code\",\n  \"max_width\": 1280,\n  \"max_height\": 720,\n  \"redact_pii\": true,\n  \"dry_run\": true\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8787/pc/gui/screen",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8787",
+              "path": [
+                "pc",
+                "gui",
+                "screen"
+              ]
+            },
+            "description": "לכידת מסך מוגבלת רזולוציה עם מיסוך PII ו-Hard Deny-List (חוסם בנקים/1Password/UAC/regedit)."
+          }
+        },
+        {
+          "name": "PC Bridge GUI — Governed Action (Dry-Run)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-PC-Bridge-Timestamp",
+                "value": "1800000000"
+              },
+              {
+                "key": "X-PC-Bridge-Signature",
+                "value": "replace_with_hmac_sha256"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_type\": \"gui_click\",\n  \"window_title\": \"Notepad\",\n  \"x\": 120,\n  \"y\": 80,\n  \"button\": \"left\",\n  \"dry_run\": true\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8787/pc/gui/action",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8787",
+              "path": [
+                "pc",
+                "gui",
+                "action"
+              ]
+            },
+            "description": "פעולת GUI מבוקרת (focus/click/type) בברירת מחדל dry_run=true, כפופה ל-CRITICAL HITL וחתימת Ledger."
+          }
+        },
+        {
+          "name": "MCP Gateway — List Windows (pc_list_windows)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"p22-list-windows-1\",\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"pc_list_windows\",\n    \"arguments\": {}\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp/rpc",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "rpc"
+              ]
+            },
+            "description": "קריאת Read-Only לכלי MCP pc_list_windows (סה\"כ 45 כלי MCP Gateway)."
+          }
+        },
+        {
+          "name": "HITL CRITICAL — pc_gui_action Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_type\": \"pc_gui_action\",\n  \"title\": \"Focus Notepad window (CRITICAL HITL)\",\n  \"payload\": {\n    \"action_type\": \"focus_window\",\n    \"window_title\": \"Notepad\",\n    \"dry_run\": true,\n    \"dry_run_preview\": \"DRY_RUN focus_window target='Notepad'\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/hitl/actions",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hitl",
+                "actions"
+              ]
+            },
+            "description": "בקשת CRITICAL HITL (ttl_seconds=600, allow_auto_approve=false, חתימת AuditLedgerSigner)."
+          }
+        }
+      ]
     }
   ]
 }

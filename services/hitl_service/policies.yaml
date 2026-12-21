@@ -203,3 +203,8 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 22: Local PC Bridge Layer 2 (Governed GUI — CRITICAL, ledger-signed, no auto-approve)
+  pc_gui_action:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
