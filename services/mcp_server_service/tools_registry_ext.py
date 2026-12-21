@@ -2,6 +2,11 @@
 
 from typing import Any
 
+from services.mcp_server_service.tools_documents import (
+    doc_get_receipt_summary,
+    doc_ingest_file,
+    doc_query_structured,
+)
 from services.mcp_server_service.tools_finance import (
     analyze_cashflow_variance,
     get_fx_rate_ils,
@@ -153,5 +158,20 @@ EXTENDED_TOOL_SPECS: dict[str, dict[str, Any]] = {
         webhook_dlq_replay, "Replay a failed ops.dlq webhook event with audit trail (admin RBAC, HITL HIGH, no auto-approve)",
         {"event_id": {"type": "string"}, "target_topic": {"type": "string"}, "reason": {"type": "string", "default": "manual_replay"}, "requested_by": {"type": "string", "default": "admin"}, "hitl_approval_id": {"type": "string"}, "dry_run": {"type": "boolean", "default": True}},
         ["event_id"], ADMIN_ONLY_ROLES,
+    ),
+    "doc_ingest_file": _tool_spec(
+        doc_ingest_file, "Ingest a PDF/PNG/JPG/WEBP document (<=15MB) via OCR with PII redaction and structured extraction",
+        {"filename": {"type": "string"}, "content_base64": {"type": "string"}, "content_type": {"type": "string", "default": "application/pdf"}, "doc_type_hint": {"type": "string", "enum": ["receipt", "invoice", "contract", "generic"]}, "ocr_langs": {"type": "string", "default": "heb+eng"}, "raw_text_override": {"type": "string"}},
+        ["filename", "content_base64"], DEV_ADMIN_ROLES,
+    ),
+    "doc_query_structured": _tool_spec(
+        doc_query_structured, "Query tenant-scoped structured documents (receipts, invoices, contracts) (Read-Only)",
+        {"doc_type": {"type": "string", "enum": ["receipt", "invoice", "contract", "generic"]}, "vendor": {"type": "string"}, "search_text": {"type": "string"}, "min_total": {"type": "number"}, "max_total": {"type": "number"}, "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 200}},
+        [], READ_ONLY_ROLES,
+    ),
+    "doc_get_receipt_summary": _tool_spec(
+        doc_get_receipt_summary, "Summarize tenant-scoped receipt/invoice spend, VAT totals, and breakdown by vendor (Read-Only)",
+        {"vendor": {"type": "string"}, "min_total": {"type": "number"}, "max_total": {"type": "number"}, "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 200}},
+        [], READ_ONLY_ROLES,
     ),
 }

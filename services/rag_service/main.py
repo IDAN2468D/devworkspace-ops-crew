@@ -6,10 +6,12 @@ from typing import Any
 from fastapi import FastAPI, Query
 
 from services.rag_service.config import get_rag_settings
+from services.rag_service.doc_listener import handle_doc_ingested
 from services.rag_service.store import DriveRAGStore
 from services.rag_service.sync_tracker import IncrementalSyncTracker
 from shared.errors import register_error_handlers
 from shared.events import TOPIC_RAG_DOCUMENT_INGESTED, KafkaEventBus
+from shared.events_topics import TOPIC_DOC_INGESTED
 from shared.observability import register_observability
 from shared.schemas import RAGIngestRequest, RAGSearchResponse
 from shared.tracing import get_current_traceparent, init_tracing
@@ -33,22 +35,18 @@ event_bus = KafkaEventBus(
 )
 
 
+async def _on_doc_ingested(topic: str, event: Any) -> None:
+    await handle_doc_ingested(topic, event, rag_store=drive_rag_store, tracker=sync_tracker, bus=event_bus)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     seeded = drive_rag_store.seed_sample_specs_if_empty()
     await event_bus.start_producer()
+    await event_bus.start_consumer(topics=[TOPIC_DOC_INGESTED], group_id="rag-service-doc-group", handler=_on_doc_ingested)
     for doc in seeded:
-        sync_tracker.check_and_update(
-            doc_id=doc["doc_id"],
-            content=doc["content"],
-            tenant_id="default",
-        )
-        await event_bus.publish(
-            topic=TOPIC_RAG_DOCUMENT_INGESTED,
-            event_type="rag.document.ingested",
-            key=doc["doc_id"],
-            payload={**doc, "tenant_id": "default"},
-        )
+        sync_tracker.check_and_update(doc_id=doc["doc_id"], content=doc["content"], tenant_id="default")
+        await event_bus.publish(topic=TOPIC_RAG_DOCUMENT_INGESTED, event_type="rag.document.ingested", key=doc["doc_id"], payload={**doc, "tenant_id": "default"})
     try:
         yield
     finally:

@@ -1577,6 +1577,168 @@
           }
         }
       ]
+    },
+    {
+      "name": "20 - Document Ingestion (Phase 20)",
+      "item": [
+        {
+          "name": "Document Ingestion — Health Check (:8011)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8011/health",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8011",
+              "path": [
+                "health"
+              ]
+            },
+            "description": "בדיקת תקינות ישירה ל-document_ingestion_service (פורט 8011), כולל מגבלת 15MB, allowlist פורמטים ושפות OCR (heb+eng)."
+          }
+        },
+        {
+          "name": "Document Ingestion — Ingest Receipt (HE/EN OCR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "default"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filename\": \"rami_levy_receipt.pdf\",\n  \"content_type\": \"application/pdf\",\n  \"content_base64\": \"JVBERi0xLjQKU2FtcGxlIFJlY2VpcHQ=\",\n  \"doc_type_hint\": \"receipt\",\n  \"ocr_langs\": \"heb+eng\",\n  \"source\": \"postman\"\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8011/api/v1/documents/ingest",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8011",
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "ingest"
+              ]
+            },
+            "description": "קליטת מסמך (<=15MB, pdf/png/jpg/webp), מיסוך PII, חילוץ מובנה ופרסום doc.ingested לאינדוקס ב-rag_service."
+          }
+        },
+        {
+          "name": "Document Ingestion — Get Document by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Tenant-ID",
+                "value": "default"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:8011/api/v1/documents/doc-sample-001",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8011",
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "doc-sample-001"
+              ]
+            },
+            "description": "שליפת מסמך בודד מבודד לפי tenant_id (מחזיר 404 על אי-התאמת tenant)."
+          }
+        },
+        {
+          "name": "Document Ingestion — Query Structured Documents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "default"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doc_type\": \"receipt\",\n  \"limit\": 20\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8011/api/v1/documents/query",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8011",
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "query"
+              ]
+            },
+            "description": "שאילתה מובנית מבודדת tenant על קבלות, חשבוניות וחוזים שנקלטו."
+          }
+        },
+        {
+          "name": "MCP Gateway — Receipt Summary (doc_get_receipt_summary)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"p20-receipt-summary-1\",\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"doc_get_receipt_summary\",\n    \"arguments\": {\n      \"tenant_id\": \"default\",\n      \"limit\": 50\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/mcp/rpc",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mcp",
+                "rpc"
+              ]
+            },
+            "description": "קריאת Read-Only לכלי MCP doc_get_receipt_summary (סה\"כ 39 כלי MCP Gateway)."
+          }
+        }
+      ]
     }
   ]
 }

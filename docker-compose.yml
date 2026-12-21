@@ -211,6 +211,7 @@ services:
       CHROMA_PERSIST_DIR: /app/data/chroma
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
     ports:
       - "8003:8003"
     volumes:
@@ -267,6 +268,8 @@ services:
       RUN_TOKEN_CAP: ${RUN_TOKEN_CAP:-50000}
       CHAOS_ENABLED: ${CHAOS_ENABLED:-false}
       A2A_ALLOWED_PEERS: ${A2A_ALLOWED_PEERS:-}
+      DOCUMENT_INGESTION_ENABLED: ${DOCUMENT_INGESTION_ENABLED:-true}
+      DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
     ports:
       - "8004:8004"
     volumes:
@@ -382,6 +385,9 @@ services:
       PC_BRIDGE_ENABLED: ${PC_BRIDGE_ENABLED:-false}
       PC_BRIDGE_URL: ${PC_BRIDGE_URL:-http://host.docker.internal:8787}
       PC_BRIDGE_SECRET: ${PC_BRIDGE_SECRET:-}
+      DOCUMENT_INGESTION_ENABLED: ${DOCUMENT_INGESTION_ENABLED:-true}
+      DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
+      DOC_OCR_LANGS: ${DOC_OCR_LANGS:-heb+eng}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -436,6 +442,8 @@ services:
       PC_BRIDGE_SECRET: ${PC_BRIDGE_SECRET:-}
       WEBHOOK_INGESTION_ENABLED: ${WEBHOOK_INGESTION_ENABLED:-true}
       WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
+      DOCUMENT_INGESTION_ENABLED: ${DOCUMENT_INGESTION_ENABLED:-true}
+      DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -514,6 +522,35 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+
+  document-ingestion-service:
+    build:
+      context: .
+      dockerfile: services/document_ingestion_service/Dockerfile
+    container_name: devworkspace-document-ingestion-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DOCUMENT_INGESTION_PORT: ${DOCUMENT_INGESTION_PORT:-8011}
+      DOC_MAX_FILE_BYTES: ${DOC_MAX_FILE_BYTES:-15728640}
+      DOC_OCR_LANGS: ${DOC_OCR_LANGS:-heb+eng}
+      DOC_OCR_BACKEND: ${DOC_OCR_BACKEND:-mock}
+      DOC_OFFLINE_FALLBACK: ${DOC_OFFLINE_FALLBACK:-true}
+      DB_ENABLED: ${DOC_DB_ENABLED:-true}
+      DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/scheduler_db
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      RAG_SERVICE_URL: http://rag-service:8003
+    ports:
+      - "8011:8011"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      rag-service:
+        condition: service_started
 
   api-gateway:
     build:
