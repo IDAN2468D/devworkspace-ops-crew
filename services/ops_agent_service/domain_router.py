@@ -11,6 +11,10 @@ from agno.models.google import Gemini
 from services.ops_agent_service.agents_business import build_business_agents
 from services.ops_agent_service.agents_core import build_core_agents
 from services.ops_agent_service.agents_creative_sales import build_creative_sales_agents
+from services.ops_agent_service.agents_documents import (
+    DOCUMENTS_DOMAIN_KEYWORDS,
+    build_documents_domain_agents,
+)
 from services.ops_agent_service.agents_finance_markets import build_finance_markets_agents
 from services.ops_agent_service.agents_governance import build_governance_agents
 from services.ops_agent_service.agents_lifestyle import build_lifestyle_agents
@@ -31,10 +35,10 @@ from services.ops_agent_service.agents_sre import build_incident_sre_agent
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
 
 AgentDomain = Literal[
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents",
 ]
 DOMAIN_ORDER: tuple[AgentDomain, ...] = (
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents",
 )
 _CROSS_CUTTING_KEYWORDS: tuple[str, ...] = (
     "morning brief", "בריף בוקר", "סריקה רוחבית", "full scan", "daily brief", "סיכום בוקר",
@@ -88,6 +92,7 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
         "תזרים", "פיננסים", "השקעות", "שער",
     ),
     "pc_ops": PC_OPS_DOMAIN_KEYWORDS,
+    "documents": DOCUMENTS_DOMAIN_KEYWORDS,
 }
 
 
@@ -168,6 +173,7 @@ def build_domain_members(
         elif domain == "finance":
             _add(build_finance_markets_agents(make_model(), mcp_bundle))
         _add(build_pc_ops_domain_agents(domain, make_model))
+        _add(build_documents_domain_agents(domain, make_model))
         _add(build_phase14_domain_agents(domain, make_model, mcp_bundle))
 
     return members

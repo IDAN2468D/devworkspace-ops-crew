@@ -5,32 +5,21 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from services.notification_service.multimodal import (
-    handle_photo_message,
-    handle_voice_message,
-    has_photo_message,
-    has_voice_message,
+from services.notification_service import multimodal
+from services.notification_service.services import (
+    pc_commands,
+    phase16_commands,
+    telegram_client,
+    telegram_commands,
 )
-from services.notification_service.services import pc_commands, phase16_commands
 from services.notification_service.services.batch_commands import handle_approve_low_command
 from services.notification_service.services.dispatcher import resolve_hook, settings
+from services.notification_service.services.document_forwarder import maybe_forward_document_message
 from services.notification_service.services.ops_commands import handle_ops_command
 from services.notification_service.services.schedule_parser import parse_telegram_schedule_args  # noqa: F401
 from services.notification_service.services.telegram_client import (
-    _build_help_text,
-    _extract_hitl_action_id_from_reply,
     _is_authorized_telegram_chat,
     _telegram_send_safe,
-)
-from services.notification_service.services.telegram_commands import (
-    _handle_clear_session_command,
-    _handle_delete_job_command,
-    _handle_edit_command,
-    _handle_jobs_command,
-    _handle_pending_command,
-    _handle_schedule_command,
-    _handle_trigger_command,
-    _run_telegram_ops_task,
 )
 from services.notification_service.services.voice_call_handler import (
     VOICE_CALL_BUTTON_TEXT,
@@ -58,18 +47,20 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         await send_safe(chat_id, "⛔ צ'אט זה אינו מורשה להפעיל משימות ב-DevWorkspace Ops Crew.")
         return {"ok": False, "source": "telegram", "type": "unauthorized", "authorized": False, "chat_id": chat_id}
 
-    if has_voice_message(message):
-        return await handle_voice_message(message, settings=settings, send_reply=send_safe)
-    if has_photo_message(message):
-        return await handle_photo_message(message, settings=settings, send_reply=send_safe)
+    if multimodal.has_voice_message(message):
+        return await multimodal.handle_voice_message(message, settings=settings, send_reply=send_safe)
+    if (doc_res := await maybe_forward_document_message(message, settings=settings, send_reply=send_safe)) is not None:
+        return doc_res
+    if multimodal.has_photo_message(message):
+        return await multimodal.handle_photo_message(message, settings=settings, send_reply=send_safe)
     if not text:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
 
     reply_msg = message.get("reply_to_message")
     if isinstance(reply_msg, dict) and not text.startswith("/"):
-        replied_action_id = _extract_hitl_action_id_from_reply(reply_msg)
+        replied_action_id = telegram_client._extract_hitl_action_id_from_reply(reply_msg)
         if replied_action_id:
-            return await _handle_edit_command(chat_id, replied_action_id, text)
+            return await telegram_commands._handle_edit_command(chat_id, replied_action_id, text)
 
     raw_sender = message.get("from")
     user_id = raw_sender.get("id") if isinstance(raw_sender, dict) else chat_id
@@ -84,7 +75,7 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
             chat_id, text, send_safe, user_role=user_role, requested_by=requested_by, user_id=user_id
         )
 
-    return await _run_telegram_ops_task(chat_id, text)
+    return await telegram_commands._run_telegram_ops_task(chat_id, text)
 
 
 async def _dispatch_slash_command(
@@ -98,7 +89,7 @@ async def _dispatch_slash_command(
     if cmd in ("/start", "/help"):
         await send_safe(
             chat_id,
-            f"{_build_help_text()}\n"
+            f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
             f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}",
@@ -118,7 +109,7 @@ async def _dispatch_slash_command(
         if not args:
             await send_safe(chat_id, "✍️ שלח משימה אחרי הפקודה (למשל: /task בדוק מיילים דחופים) — או פשוט כתוב הודעה רגילה בצ'אט!")
             return {"ok": False, "source": "telegram", "type": "task", "error": "empty_prompt"}
-        return await _run_telegram_ops_task(chat_id, args)
+        return await telegram_commands._run_telegram_ops_task(chat_id, args)
 
     if cmd == "/schedule":
         try:
@@ -126,16 +117,16 @@ async def _dispatch_slash_command(
         except ValueError as exc:
             await send_safe(chat_id, f"⚠️ {exc}")
             return {"ok": False, "source": "telegram", "type": "schedule", "error": str(exc)}
-        return await _handle_schedule_command(chat_id, parsed)
+        return await telegram_commands._handle_schedule_command(chat_id, parsed)
 
     if cmd == "/jobs":
-        return await _handle_jobs_command(chat_id)
+        return await telegram_commands._handle_jobs_command(chat_id)
     if cmd == "/trigger":
-        return await _handle_trigger_command(chat_id, args)
+        return await telegram_commands._handle_trigger_command(chat_id, args)
     if cmd in ("/deletejob", "/unschedule"):
-        return await _handle_delete_job_command(chat_id, args)
+        return await telegram_commands._handle_delete_job_command(chat_id, args)
     if cmd == "/pending":
-        return await _handle_pending_command(chat_id)
+        return await telegram_commands._handle_pending_command(chat_id)
     if cmd == "/approve_low":
         return await handle_approve_low_command(chat_id, args=args, send_fn=send_safe)
     if cmd == "/playbook":
@@ -172,9 +163,9 @@ async def _dispatch_slash_command(
 
     if cmd == "/edit":
         target_id, _, edit_body = args.partition(" ")
-        return await _handle_edit_command(chat_id, target_id, edit_body)
+        return await telegram_commands._handle_edit_command(chat_id, target_id, edit_body)
     if cmd == "/clear":
-        return await _handle_clear_session_command(chat_id)
+        return await telegram_commands._handle_clear_session_command(chat_id)
 
     await send_safe(chat_id, f"❓ פקודה לא מוכרת '{cmd}'. שלח /help לרשימת הפקודות, או כתוב הודעה חופשית לביצוע משימה.")
     return {"ok": False, "source": "telegram", "type": "unknown_command", "command": cmd}

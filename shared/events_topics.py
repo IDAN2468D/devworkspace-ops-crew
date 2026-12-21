@@ -44,6 +44,10 @@ TOPIC_PC_BRIDGE_KILLED = "pc.bridge.killed"
 TOPIC_WEBHOOK_RECEIVED = "webhook.received"
 TOPIC_WEBHOOK_REJECTED = "webhook.rejected"
 TOPIC_WEBHOOK_DLQ_REPLAYED = "webhook.dlq.replayed"
+# Phase 20 topics (Document Ingestion Service)
+TOPIC_DOC_UPLOADED = "doc.uploaded"
+TOPIC_DOC_INGESTED = "doc.ingested"
+TOPIC_DOC_FAILED = "doc.failed"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -87,4 +91,7 @@ ALL_TOPICS = [
     TOPIC_WEBHOOK_RECEIVED,
     TOPIC_WEBHOOK_REJECTED,
     TOPIC_WEBHOOK_DLQ_REPLAYED,
+    TOPIC_DOC_UPLOADED,
+    TOPIC_DOC_INGESTED,
+    TOPIC_DOC_FAILED,
 ]

@@ -6,6 +6,9 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("doc_ingest_file", re.compile(r"(doc_ingest_file|הכנס\s+מסמך\s+ל-?ocr|ingest\s+scanned\s+pdf)", re.I)),
+    ("doc_query_structured", re.compile(r"(doc_query_structured|חפש\s+מסמכים\s+מובנים|query\s+structured\s+documents)", re.I)),
+    ("doc_get_receipt_summary", re.compile(r"(doc_get_receipt_summary|סיכום\s+הוצאות\s+קבלות\s+ומע\"מ)", re.I)),
     ("webhook_dlq_replay", re.compile(r"(webhook_dlq_replay|בצע\s+replay\s+ל-?dlq|שחזר\s+אירוע\s+ops\.dlq)", re.I)),
     ("webhook_dlq_list", re.compile(r"(webhook_dlq_list|הצג\s+אירועי\s+ops\.dlq|list\s+webhook\s+dlq)", re.I)),
     ("pc_run_powershell_alias", re.compile(r"(powershell\s+alias|pc_run_powershell_alias|פאוורשל\s+(?:disk_usage|git_status|docker_ps)|הרץ\s+alias\s+בפאוורשל)", re.I)),

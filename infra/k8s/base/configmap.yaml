@@ -140,3 +140,11 @@ data:
   WEBHOOK_REQUIRE_TIMESTAMP: "true"
   WEBHOOK_DLQ_CONSUMER_GROUP: "webhook-ingestion-dlq-group"
   WEBHOOK_AUTO_TRIAGE: "false"
+  # Phase 20: Document Ingestion Service (:8011 — DB credentials belong strictly in Secret)
+  DOCUMENT_INGESTION_SERVICE_URL: "http://document-ingestion-service:8011"
+  DOCUMENT_INGESTION_PORT: "8011"
+  DOCUMENT_INGESTION_ENABLED: "true"
+  DOC_MAX_FILE_BYTES: "15728640"
+  DOC_OCR_LANGS: "heb+eng"
+  DOC_OCR_BACKEND: "mock"
+  DOC_OFFLINE_FALLBACK: "true"
