@@ -44,6 +44,18 @@ images:
   - name: ghcr.io/idan2468d/devworkspace-control_plane
     newName: devworkspace-control_plane
     newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-webhook_ingestion_service
+    newName: devworkspace-webhook_ingestion_service
+    newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-document_ingestion_service
+    newName: devworkspace-document_ingestion_service
+    newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-memory_consolidation_service
+    newName: devworkspace-memory_consolidation_service
+    newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-israel_lifeops_service
+    newName: devworkspace-israel_lifeops_service
+    newTag: local
 
 patches:
   - path: patch-local.yaml

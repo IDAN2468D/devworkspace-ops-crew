@@ -7,11 +7,20 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from services.memory_consolidation_service.chroma_sync import ChromaSyncAdapter
 from services.memory_consolidation_service.conflict_resolver import (
     compute_decay_score,
     resolve_conflicts,
 )
 from services.memory_consolidation_service.extractor import extract_facts_from_batch
+from services.memory_consolidation_service.pg_queries import (
+    delete_memory_db,
+    fetch_active_for_key,
+    fetch_memory_by_id,
+    list_memories_db,
+    mark_superseded_db,
+    upsert_memory_row,
+)
 from shared.events import KafkaEventBus
 from shared.events_topics import (
     TOPIC_MEMORY_CONFLICT_RESOLVED,
@@ -29,50 +38,7 @@ from shared.schemas_phase21 import (
 
 logger = logging.getLogger(__name__)
 _TOKEN_RE = re.compile(r"[\w\u0590-\u05ff]+", re.U)
-
-
-class ChromaSyncAdapter:
-    """Optional ChromaDB vector sync adapter (graceful no-op when disabled/offline)."""
-
-    def __init__(self, *, enabled: bool = False, persist_dir: str = "./data/chroma_memory", collection_name: str = "consolidated_memories", client: Any | None = None) -> None:
-        self.enabled, self.persist_dir, self.collection_name = enabled, persist_dir, collection_name
-        self._collection: Any | None = client
-
-    def _get_collection(self) -> Any | None:
-        if self._collection is not None:
-            return self._collection
-        if not self.enabled:
-            return None
-        try:
-            import chromadb
-
-            self._collection = chromadb.PersistentClient(path=self.persist_dir).get_or_create_collection(name=self.collection_name)
-            return self._collection
-        except Exception as exc:
-            logger.warning("ChromaDB sync unavailable (%s); continuing offline", exc)
-            return None
-
-    def upsert(self, fact: MemoryFact) -> bool:
-        col = self._get_collection()
-        if col is None:
-            return False
-        try:
-            col.upsert(ids=[fact.id], documents=[fact.fact_text], metadatas=[{"tenant_id": fact.tenant_id, "category": fact.category, "subject_key": fact.subject_key}])
-            return True
-        except Exception as exc:
-            logger.warning("ChromaDB upsert failed for %s: %s", fact.id, exc)
-            return False
-
-    def delete(self, fact_id: str) -> bool:
-        col = self._get_collection()
-        if col is None:
-            return False
-        try:
-            col.delete(ids=[fact_id])
-            return True
-        except Exception as exc:
-            logger.warning("ChromaDB delete failed for %s: %s", fact_id, exc)
-            return False
+__all__ = ["ChromaSyncAdapter", "InMemoryMemoryStore", "MemoryConsolidationService", "PostgresMemoryStore"]
 
 
 class InMemoryMemoryStore:
@@ -107,12 +73,7 @@ class InMemoryMemoryStore:
         self, tenant_id: str, *, category: MemoryCategory | None = None,
         include_superseded: bool = False, limit: int = 50,
     ) -> list[MemoryFact]:
-        items = [
-            f for f in self._facts.values()
-            if f.tenant_id == tenant_id
-            and (category is None or f.category == category)
-            and (include_superseded or f.superseded_by is None)
-        ]
+        items = [f for f in self._facts.values() if f.tenant_id == tenant_id and (category is None or f.category == category) and (include_superseded or f.superseded_by is None)]
         for f in items:
             f.decay_score = compute_decay_score(f.created_at, half_life_days=self.half_life_days)
         items.sort(key=lambda f: f.updated_at, reverse=True)
@@ -159,6 +120,52 @@ class PostgresMemoryStore(InMemoryMemoryStore):
     @property
     def backend(self) -> str:
         return "postgres" if self._engine is not None else "in_memory"
+
+    def _pg(self, op: str, fn: Any, fallback: Any) -> Any:
+        if self._engine is not None:
+            try:
+                return fn()
+            except Exception as exc:
+                logger.warning("Postgres memory %s failed (%s); falling back to memory", op, exc)
+        return fallback()
+
+    def _cache(self, fact: MemoryFact) -> MemoryFact:
+        self._facts[fact.id] = fact
+        return fact
+
+    def upsert_fact(self, fact: MemoryFact, *, now: datetime | None = None) -> tuple[MemoryFact, list[MemoryConflictResolution]]:
+        if self._engine is not None:
+            for existing in self._pg("conflict fetch", lambda: fetch_active_for_key(self._engine, fact.tenant_id, fact.category, fact.subject_key), list):
+                self._cache(existing)
+        saved, resolutions = super().upsert_fact(fact, now=now)
+        def _write() -> None:
+            upsert_memory_row(self._engine, saved)
+            for res in resolutions:
+                mark_superseded_db(self._engine, tenant_id=res.tenant_id, old_fact_id=res.superseded_fact_id, winner_fact_id=res.winner_fact_id, updated_at=res.resolved_at)
+        self._pg("upsert", _write, lambda: None)
+        return saved, resolutions
+
+    def get(self, fact_id: str, tenant_id: str) -> MemoryFact | None:
+        base = super().get
+        return self._pg("get", lambda: self._cache(r) if (r := fetch_memory_by_id(self._engine, fact_id, tenant_id)) else base(fact_id, tenant_id), lambda: base(fact_id, tenant_id))
+
+    def list_facts(self, tenant_id: str, *, category: MemoryCategory | None = None, include_superseded: bool = False, limit: int = 50) -> list[MemoryFact]:
+        base = super().list_facts
+        def _read() -> list[MemoryFact]:
+            rows = [self._cache(r) for r in list_memories_db(self._engine, tenant_id, category=category, include_superseded=include_superseded, limit=limit)]
+            for f in rows:
+                f.decay_score = compute_decay_score(f.created_at, half_life_days=self.half_life_days)
+            return rows
+        return self._pg("list", _read, lambda: base(tenant_id, category=category, include_superseded=include_superseded, limit=limit))
+
+    def delete(self, fact_id: str, tenant_id: str) -> MemoryFact | None:
+        target = self.get(fact_id, tenant_id)
+        if target is None:
+            return None
+        self._pg("delete", lambda: delete_memory_db(self._engine, fact_id, tenant_id), lambda: False)
+        self._facts.pop(fact_id, None)
+        self.chroma_sync.delete(fact_id)
+        return target
 
 
 class MemoryConsolidationService:

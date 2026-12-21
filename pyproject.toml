@@ -2,6 +2,10 @@
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-v"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    'ignore:Field name "schema_json" in "ElicitationRequestState" shadows an attribute in parent "BaseModel":UserWarning',
+]
 
 [tool.ruff]
 target-version = "py312"

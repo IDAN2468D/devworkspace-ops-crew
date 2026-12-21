@@ -103,7 +103,7 @@ def create_app(
         try:
             record, duplicate = await pipeline.ingest(scoped_req)
         except PayloadTooLargeError as exc:
-            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+            raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=str(exc)) from exc
         except UnsupportedMediaError as exc:
             raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(exc)) from exc
         except (binascii.Error, ValueError) as exc:

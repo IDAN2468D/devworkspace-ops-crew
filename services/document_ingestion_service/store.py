@@ -16,6 +16,12 @@ from services.document_ingestion_service.ocr_engine import (
     wrap_untrusted_data,
 )
 from services.document_ingestion_service.parsers import parse_document
+from services.document_ingestion_service.pg_queries import (
+    fetch_document_by_id,
+    fetch_document_by_sha256,
+    insert_document_row,
+    query_documents_db,
+)
 from shared.events import KafkaEventBus
 from shared.events_topics import TOPIC_DOC_FAILED, TOPIC_DOC_INGESTED, TOPIC_DOC_UPLOADED
 from shared.schemas_phase20 import (
@@ -43,6 +49,18 @@ def _matches_query(rec: DocumentIngestionRecord, req: DocumentQueryRequest) -> b
     if req.min_total is not None and (total_val is None or float(total_val) < req.min_total):
         return False
     return not (req.max_total is not None and (total_val is None or float(total_val) > req.max_total))
+
+
+def _summarize_receipts(records: list[DocumentIngestionRecord], tenant_id: str) -> dict[str, Any]:
+    receipts = [r for r in records if r.doc_type in ("receipt", "invoice")]
+    by_vendor: dict[str, float] = {}
+    total_amount = total_vat = 0.0
+    for rec in receipts:
+        amt, vat = float(rec.structured_json.get("total") or 0.0), float(rec.structured_json.get("vat_amount") or 0.0)
+        vnd = str(rec.structured_json.get("vendor") or "unknown")
+        total_amount, total_vat, by_vendor[vnd] = total_amount + amt, total_vat + vat, round(by_vendor.get(vnd, 0.0) + amt, 2)
+    currency = str(receipts[0].structured_json.get("currency") or "ILS") if receipts else "ILS"
+    return {"tenant_id": tenant_id, "count": len(receipts), "total_amount": round(total_amount, 2), "total_vat": round(total_vat, 2), "currency": currency, "by_vendor": by_vendor}
 
 
 class InMemoryDocumentStore:
@@ -76,15 +94,7 @@ class InMemoryDocumentStore:
         return matches[: req.limit]
 
     def receipt_summary(self, tenant_id: str, vendor: str | None = None) -> dict[str, Any]:
-        receipts = [r for r in self.query(DocumentQueryRequest(tenant_id=tenant_id, vendor=vendor, limit=500)) if r.doc_type in ("receipt", "invoice")]
-        by_vendor: dict[str, float] = {}
-        total_amount = total_vat = 0.0
-        for rec in receipts:
-            amt, vat = float(rec.structured_json.get("total") or 0.0), float(rec.structured_json.get("vat_amount") or 0.0)
-            vnd = str(rec.structured_json.get("vendor") or "unknown")
-            total_amount, total_vat, by_vendor[vnd] = total_amount + amt, total_vat + vat, round(by_vendor.get(vnd, 0.0) + amt, 2)
-        currency = str(receipts[0].structured_json.get("currency") or "ILS") if receipts else "ILS"
-        return {"tenant_id": tenant_id, "count": len(receipts), "total_amount": round(total_amount, 2), "total_vat": round(total_vat, 2), "currency": currency, "by_vendor": by_vendor}
+        return _summarize_receipts(self.query(DocumentQueryRequest(tenant_id=tenant_id, vendor=vendor, limit=500)), tenant_id)
 
 
 class PostgresDocumentStore(InMemoryDocumentStore):
@@ -92,9 +102,7 @@ class PostgresDocumentStore(InMemoryDocumentStore):
 
     def __init__(self, database_url: str, *, enabled: bool = False) -> None:
         super().__init__()
-        self.database_url = database_url
-        self.enabled = enabled
-        self._engine: Any = None
+        self.database_url, self.enabled, self._engine = database_url, enabled, None
         if enabled and database_url:
             try:
                 from sqlalchemy import create_engine
@@ -108,39 +116,43 @@ class PostgresDocumentStore(InMemoryDocumentStore):
     def backend(self) -> str:
         return "postgres" if self._engine is not None else "in_memory"
 
-    def save(self, record: DocumentIngestionRecord) -> tuple[DocumentIngestionRecord, bool]:
-        saved, dup = super().save(record)
-        if not dup and self._engine is not None:
+    def _pg(self, op: str, fn: Any, fallback: Any) -> Any:
+        if self._engine is not None:
             try:
-                from sqlalchemy import text
-
-                stmt = text(
-                    "INSERT INTO ingested_documents (id, tenant_id, filename, content_type, doc_type, "
-                    "sha256, size_bytes, extracted_text, structured_json, source, created_at) "
-                    "VALUES (:id, :tenant_id, :filename, :content_type, :doc_type, :sha256, :size_bytes, "
-                    ":extracted_text, :structured_json, :source, :created_at) "
-                    "ON CONFLICT (tenant_id, sha256) DO NOTHING"
-                )
-                with self._engine.begin() as conn:
-                    conn.execute(stmt, {
-                        "id": saved.doc_id, "tenant_id": saved.tenant_id, "filename": saved.filename,
-                        "content_type": saved.content_type, "doc_type": saved.doc_type, "sha256": saved.sha256,
-                        "size_bytes": saved.size_bytes, "extracted_text": saved.extracted_text,
-                        "structured_json": json.dumps(saved.structured_json, ensure_ascii=False),
-                        "source": saved.source, "created_at": saved.created_at,
-                    })
+                return fn()
             except Exception as exc:
-                logger.warning("Postgres write failed (%s); retained in memory", exc)
+                logger.warning("Postgres %s failed (%s); falling back to memory", op, exc)
+        return fallback()
+
+    def _cache(self, rec: DocumentIngestionRecord) -> DocumentIngestionRecord:
+        self._by_id[rec.doc_id], self._by_hash[(rec.tenant_id, rec.sha256)] = rec, rec.doc_id
+        return rec
+
+    def get_by_sha256(self, tenant_id: str, sha256: str) -> DocumentIngestionRecord | None:
+        base = super().get_by_sha256
+        return self._pg("sha256 lookup", lambda: self._cache(r) if (r := fetch_document_by_sha256(self._engine, tenant_id, sha256, wrap_untrusted_data)) else base(tenant_id, sha256), lambda: base(tenant_id, sha256))
+
+    def save(self, record: DocumentIngestionRecord) -> tuple[DocumentIngestionRecord, bool]:
+        if (existing := self.get_by_sha256(record.tenant_id, record.sha256)) is not None:
+            return existing, True
+        saved, dup = super().save(record)
+        if not dup:
+            self._pg("write", lambda: insert_document_row(self._engine, saved), lambda: None)
         return saved, dup
+
+    def get(self, doc_id: str, tenant_id: str) -> DocumentIngestionRecord | None:
+        base = super().get
+        return self._pg("get", lambda: self._cache(r) if (r := fetch_document_by_id(self._engine, doc_id, tenant_id, wrap_untrusted_data)) else base(doc_id, tenant_id), lambda: base(doc_id, tenant_id))
+
+    def query(self, req: DocumentQueryRequest) -> list[DocumentIngestionRecord]:
+        base = super().query
+        return self._pg("query", lambda: [self._cache(r) for r in query_documents_db(self._engine, req, wrap_untrusted_data, _matches_query)], lambda: base(req))
 
 
 class DocumentIngestionService:
     """Orchestrates validation, OCR, PII redaction, parsing, storage, and Kafka events."""
 
-    def __init__(
-        self, store: InMemoryDocumentStore, event_bus: KafkaEventBus,
-        ocr_engine: OCREngineProtocol | None = None, *, max_file_bytes: int = MAX_FILE_BYTES,
-    ) -> None:
+    def __init__(self, store: InMemoryDocumentStore, event_bus: KafkaEventBus, ocr_engine: OCREngineProtocol | None = None, *, max_file_bytes: int = MAX_FILE_BYTES) -> None:
         self.store, self.event_bus = store, event_bus
         self.ocr_engine: OCREngineProtocol = ocr_engine or DeterministicMockOCREngine()
         self.max_file_bytes = min(max(1, int(max_file_bytes)), MAX_FILE_BYTES)
@@ -148,30 +160,15 @@ class DocumentIngestionService:
     async def ingest(self, req: DocumentUploadRequest) -> tuple[DocumentIngestionRecord, bool]:
         try:
             raw_bytes = base64.b64decode(req.content_base64, validate=True)
-            extension, mime = validate_upload(
-                req.filename, req.content_type, raw_bytes, max_bytes=self.max_file_bytes,
-            )
+            extension, mime = validate_upload(req.filename, req.content_type, raw_bytes, max_bytes=self.max_file_bytes)
         except Exception as exc:
-            await self.event_bus.publish(
-                topic=TOPIC_DOC_FAILED, event_type=TOPIC_DOC_FAILED,
-                payload={"tenant_id": req.tenant_id, "filename": req.filename, "error": str(exc)}, key=req.tenant_id,
-            )
+            await self.event_bus.publish(topic=TOPIC_DOC_FAILED, event_type=TOPIC_DOC_FAILED, payload={"tenant_id": req.tenant_id, "filename": req.filename, "error": str(exc)}, key=req.tenant_id)
             raise
-
         sha256 = hashlib.sha256(raw_bytes).hexdigest()
-        await self.event_bus.publish(
-            topic=TOPIC_DOC_UPLOADED, event_type=TOPIC_DOC_UPLOADED,
-            payload={"tenant_id": req.tenant_id, "filename": req.filename, "sha256": sha256, "size_bytes": len(raw_bytes)},
-            key=sha256,
-        )
-        existing = self.store.get_by_sha256(req.tenant_id, sha256)
-        if existing is not None:
+        await self.event_bus.publish(topic=TOPIC_DOC_UPLOADED, event_type=TOPIC_DOC_UPLOADED, payload={"tenant_id": req.tenant_id, "filename": req.filename, "sha256": sha256, "size_bytes": len(raw_bytes)}, key=sha256)
+        if (existing := self.store.get_by_sha256(req.tenant_id, sha256)) is not None:
             return existing, True
-
-        pages = self.ocr_engine.extract_pages(
-            raw_bytes, filename=req.filename, extension=extension,
-            languages=req.ocr_langs, doc_type_hint=req.doc_type_hint, raw_text_override=req.raw_text_override,
-        )
+        pages = self.ocr_engine.extract_pages(raw_bytes, filename=req.filename, extension=extension, languages=req.ocr_langs, doc_type_hint=req.doc_type_hint, raw_text_override=req.raw_text_override)
         extracted_text = "\n\n".join(p.raw_text for p in pages)
         masked = sorted({e for p in pages for e in p.masked_entities})
         doc_type, structured = parse_document(extracted_text, filename=req.filename, hint=req.doc_type_hint)
