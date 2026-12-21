@@ -189,6 +189,8 @@ services:
       OPS_CONTROL_MODE: ${OPS_CONTROL_MODE:-mock}
       WEBHOOK_INGESTION_ENABLED: ${WEBHOOK_INGESTION_ENABLED:-true}
       WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
+      MEMORY_CONSOLIDATION_ENABLED: ${MEMORY_CONSOLIDATION_ENABLED:-true}
+      MEMORY_CONSOLIDATION_SERVICE_URL: http://memory-consolidation-service:8012
     ports:
       - "8002:8002"
     volumes:
@@ -388,6 +390,8 @@ services:
       DOCUMENT_INGESTION_ENABLED: ${DOCUMENT_INGESTION_ENABLED:-true}
       DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
       DOC_OCR_LANGS: ${DOC_OCR_LANGS:-heb+eng}
+      MEMORY_CONSOLIDATION_ENABLED: ${MEMORY_CONSOLIDATION_ENABLED:-true}
+      MEMORY_CONSOLIDATION_SERVICE_URL: http://memory-consolidation-service:8012
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -444,6 +448,8 @@ services:
       WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
       DOCUMENT_INGESTION_ENABLED: ${DOCUMENT_INGESTION_ENABLED:-true}
       DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
+      MEMORY_CONSOLIDATION_ENABLED: ${MEMORY_CONSOLIDATION_ENABLED:-true}
+      MEMORY_CONSOLIDATION_SERVICE_URL: http://memory-consolidation-service:8012
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -551,6 +557,37 @@ services:
         condition: service_healthy
       rag-service:
         condition: service_started
+
+  memory-consolidation-service:
+    build:
+      context: .
+      dockerfile: services/memory_consolidation_service/Dockerfile
+    container_name: devworkspace-memory-consolidation-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MEMORY_CONSOLIDATION_PORT: ${MEMORY_CONSOLIDATION_PORT:-8012}
+      MEMORY_DECAY_HALF_LIFE_DAYS: ${MEMORY_DECAY_HALF_LIFE_DAYS:-30.0}
+      MEMORY_MIN_CONFIDENCE: ${MEMORY_MIN_CONFIDENCE:-0.65}
+      MEMORY_OFFLINE_FALLBACK: ${MEMORY_OFFLINE_FALLBACK:-true}
+      DB_ENABLED: ${MEMORY_DB_ENABLED:-true}
+      DATABASE_URL: postgresql+psycopg://ops_user:ops_password@postgres:5432/scheduler_db
+      CHROMA_ENABLED: ${MEMORY_CHROMA_ENABLED:-false}
+      CHROMA_PERSIST_DIR: /app/data/chroma_memory
+      CHROMA_COLLECTION_NAME: consolidated_memories
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MEMORY_CONSUMER_GROUP: ${MEMORY_CONSUMER_GROUP:-memory-consolidation-group}
+    ports:
+      - "8012:8012"
+    volumes:
+      - chroma_memory_data:/app/data/chroma_memory
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
 
   api-gateway:
     build:
@@ -666,3 +703,4 @@ volumes:
   chroma_data:
   es_data:
   voice_tasks_data:
+  chroma_memory_data:

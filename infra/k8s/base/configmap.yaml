@@ -148,3 +148,13 @@ data:
   DOC_OCR_LANGS: "heb+eng"
   DOC_OCR_BACKEND: "mock"
   DOC_OFFLINE_FALLBACK: "true"
+  # Phase 21: Memory Consolidation Service (:8012 — DB credentials belong strictly in Secret)
+  MEMORY_CONSOLIDATION_SERVICE_URL: "http://memory-consolidation-service:8012"
+  MEMORY_CONSOLIDATION_PORT: "8012"
+  MEMORY_CONSOLIDATION_ENABLED: "true"
+  MEMORY_DECAY_HALF_LIFE_DAYS: "30.0"
+  MEMORY_MIN_CONFIDENCE: "0.65"
+  MEMORY_OFFLINE_FALLBACK: "true"
+  MEMORY_CHROMA_ENABLED: "false"
+  MEMORY_CHROMA_PERSIST_DIR: "/app/data/chroma_memory"
+  MEMORY_CONSUMER_GROUP: "memory-consolidation-group"

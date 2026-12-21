@@ -139,7 +139,7 @@ async def test_service_endpoints_dedup_tenant_and_rag_listener() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_39_tools_rbac_and_document_client() -> None:
-    assert len(TOOL_REGISTRY) == 39
+    assert len(TOOL_REGISTRY) == 42
     for ro in ("doc_query_structured", "doc_get_receipt_summary"):
         assert check_tool_role_permission("viewer", ro) and check_mcp_tool_permission("viewer", ro)
     assert not check_tool_role_permission("viewer", "doc_ingest_file") and check_tool_role_permission("developer", "doc_ingest_file")

@@ -134,6 +134,10 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         from services.hitl_service.handlers_phase19 import build_phase19_dry_run_preview
 
         return build_phase19_dry_run_preview(action_type, payload)
+    if action_type == "memory_forget_fact":
+        from services.hitl_service.handlers_phase21 import build_phase21_dry_run_preview
+
+        return build_phase21_dry_run_preview(action_type, payload)
 
     keys = sorted(str(k) for k in payload.keys())
     return {

@@ -6,6 +6,9 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("memory_forget_fact", re.compile(r"(memory_forget_fact|/memory\s+forget|מחק\s+עובדת\s+זיכרון)", re.I)),
+    ("memory_search_consolidated", re.compile(r"(memory_search_consolidated|/memory\s+search|חפש\s+בזיכרון\s+המגובש)", re.I)),
+    ("memory_list_facts", re.compile(r"(memory_list_facts|/memory\s+list|הצג\s+עובדות\s+זיכרון)", re.I)),
     ("doc_ingest_file", re.compile(r"(doc_ingest_file|הכנס\s+מסמך\s+ל-?ocr|ingest\s+scanned\s+pdf)", re.I)),
     ("doc_query_structured", re.compile(r"(doc_query_structured|חפש\s+מסמכים\s+מובנים|query\s+structured\s+documents)", re.I)),
     ("doc_get_receipt_summary", re.compile(r"(doc_get_receipt_summary|סיכום\s+הוצאות\s+קבלות\s+ומע\"מ)", re.I)),

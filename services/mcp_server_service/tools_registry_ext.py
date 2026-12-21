@@ -18,6 +18,11 @@ from services.mcp_server_service.tools_lifeops import (
     morning_brief_digest,
     receipt_audit_summary,
 )
+from services.mcp_server_service.tools_memory import (
+    memory_forget_fact,
+    memory_list_facts,
+    memory_search_consolidated,
+)
 from services.mcp_server_service.tools_pc_bridge import (
     pc_launch_app,
     pc_list_files,
@@ -173,5 +178,20 @@ EXTENDED_TOOL_SPECS: dict[str, dict[str, Any]] = {
         doc_get_receipt_summary, "Summarize tenant-scoped receipt/invoice spend, VAT totals, and breakdown by vendor (Read-Only)",
         {"vendor": {"type": "string"}, "min_total": {"type": "number"}, "max_total": {"type": "number"}, "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 200}},
         [], READ_ONLY_ROLES,
+    ),
+    "memory_search_consolidated": _tool_spec(
+        memory_search_consolidated, "Search tenant-scoped consolidated episodic/semantic memory facts (Read-Only)",
+        {"query": {"type": "string"}, "category": {"type": "string"}, "include_superseded": {"type": "boolean", "default": False}, "min_decay_score": {"type": "number", "default": 0.0}, "limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 200}},
+        [], READ_ONLY_ROLES,
+    ),
+    "memory_list_facts": _tool_spec(
+        memory_list_facts, "List tenant-scoped consolidated memory facts (Read-Only)",
+        {"category": {"type": "string"}, "include_superseded": {"type": "boolean", "default": False}, "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": 200}},
+        [], READ_ONLY_ROLES,
+    ),
+    "memory_forget_fact": _tool_spec(
+        memory_forget_fact, "Forget/purge a tenant-scoped consolidated memory fact (HITL MEDIUM, no auto-approve)",
+        {"fact_id": {"type": "string"}, "reason": {"type": "string", "default": "user_requested_forget"}, "requested_by": {"type": "string", "default": "user"}, "hitl_approval_id": {"type": "string"}},
+        ["fact_id"], DEV_ADMIN_ROLES,
     ),
 }
