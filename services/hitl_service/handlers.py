@@ -70,6 +70,10 @@ from services.hitl_service.handlers_phase21 import (
     PHASE21_HANDLERS,
     build_phase21_dry_run_preview,
 )
+from services.hitl_service.handlers_phase22 import (
+    PHASE22_HANDLERS,
+    build_phase22_dry_run_preview,
+)
 
 settings = get_hitl_settings()
 
@@ -86,6 +90,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase19_dry_run_preview(action_type, payload)
     if action_type in PHASE21_HANDLERS:
         return build_phase21_dry_run_preview(action_type, payload)
+    if action_type in PHASE22_HANDLERS:
+        return build_phase22_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -103,6 +109,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE18_HANDLERS,
     **PHASE19_HANDLERS,
     **PHASE21_HANDLERS,
+    **PHASE22_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -114,6 +121,7 @@ __all__ = [
     "PHASE18_HANDLERS",
     "PHASE19_HANDLERS",
     "PHASE21_HANDLERS",
+    "PHASE22_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -135,6 +143,7 @@ __all__ = [
     "build_phase18_dry_run_preview",
     "build_phase19_dry_run_preview",
     "build_phase21_dry_run_preview",
+    "build_phase22_dry_run_preview",
     "httpx",
     "settings",
 ]

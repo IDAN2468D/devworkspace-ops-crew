@@ -77,6 +77,14 @@ PS_ALIAS_COMMANDS: dict[str, tuple[str, ...]] = {
 }
 
 DEFAULT_ALLOWED_PS_ALIASES: tuple[str, ...] = tuple(PS_ALIAS_COMMANDS.keys())
+DEFAULT_ALLOWED_GUI_WINDOWS: tuple[str, ...] = (
+    "visual studio code",
+    "vscode",
+    "notepad",
+    "windows terminal",
+    "antigravity",
+    "spotify",
+)
 
 
 def validate_bind_host(host: str) -> str:
@@ -107,6 +115,10 @@ class PCBridgeSettings(BaseSettings):
     pc_allowed_roots: str = _default_roots_csv()
     pc_allowed_apps: str = ",".join(DEFAULT_ALLOWED_APPS.keys())
     pc_allowed_ps_aliases: str = ",".join(DEFAULT_ALLOWED_PS_ALIASES)
+    pc_allowed_gui_windows: str = ",".join(DEFAULT_ALLOWED_GUI_WINDOWS)
+    pc_gui_max_width: int = 1280
+    pc_gui_max_height: int = 720
+    pc_gui_offline_mock: bool = True
 
     @field_validator("pc_bridge_host")
     @classmethod
@@ -136,6 +148,9 @@ class PCBridgeSettings(BaseSettings):
             if key in PS_ALIAS_COMMANDS:
                 selected[key] = PS_ALIAS_COMMANDS[key]
         return selected
+
+    def parsed_allowed_gui_windows(self) -> tuple[str, ...]:
+        return tuple(item.strip().lower() for item in self.pc_allowed_gui_windows.split(",") if item.strip())
 
 
 @lru_cache

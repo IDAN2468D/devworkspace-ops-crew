@@ -191,6 +191,10 @@ services:
       WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
       MEMORY_CONSOLIDATION_ENABLED: ${MEMORY_CONSOLIDATION_ENABLED:-true}
       MEMORY_CONSOLIDATION_SERVICE_URL: http://memory-consolidation-service:8012
+      PC_ALLOWED_GUI_WINDOWS: ${PC_ALLOWED_GUI_WINDOWS:-visual studio code,vscode,notepad,windows terminal,antigravity,spotify}
+      PC_GUI_MAX_WIDTH: ${PC_GUI_MAX_WIDTH:-1280}
+      PC_GUI_MAX_HEIGHT: ${PC_GUI_MAX_HEIGHT:-720}
+      PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
     ports:
       - "8002:8002"
     volumes:
@@ -392,6 +396,10 @@ services:
       DOC_OCR_LANGS: ${DOC_OCR_LANGS:-heb+eng}
       MEMORY_CONSOLIDATION_ENABLED: ${MEMORY_CONSOLIDATION_ENABLED:-true}
       MEMORY_CONSOLIDATION_SERVICE_URL: http://memory-consolidation-service:8012
+      PC_ALLOWED_GUI_WINDOWS: ${PC_ALLOWED_GUI_WINDOWS:-visual studio code,vscode,notepad,windows terminal,antigravity,spotify}
+      PC_GUI_MAX_WIDTH: ${PC_GUI_MAX_WIDTH:-1280}
+      PC_GUI_MAX_HEIGHT: ${PC_GUI_MAX_HEIGHT:-720}
+      PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -450,6 +458,10 @@ services:
       DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
       MEMORY_CONSOLIDATION_ENABLED: ${MEMORY_CONSOLIDATION_ENABLED:-true}
       MEMORY_CONSOLIDATION_SERVICE_URL: http://memory-consolidation-service:8012
+      PC_ALLOWED_GUI_WINDOWS: ${PC_ALLOWED_GUI_WINDOWS:-visual studio code,vscode,notepad,windows terminal,antigravity,spotify}
+      PC_GUI_MAX_WIDTH: ${PC_GUI_MAX_WIDTH:-1280}
+      PC_GUI_MAX_HEIGHT: ${PC_GUI_MAX_HEIGHT:-720}
+      PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

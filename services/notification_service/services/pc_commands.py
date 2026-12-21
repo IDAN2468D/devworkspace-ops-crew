@@ -19,6 +19,10 @@ from services.notification_service.services.pc_actions import (
     handle_pc_run,
     resolve_pc_admin_role,
 )
+from services.notification_service.services.pc_gui_commands import (
+    handle_pc_screen,
+    handle_pc_windows,
+)
 from services.notification_service.services.telegram_client import _telegram_send_safe
 from shared.events_topics import TOPIC_PC_BRIDGE_KILLED
 from shared.rbac import Role
@@ -26,7 +30,7 @@ from shared.rbac import Role
 logger = logging.getLogger(__name__)
 
 PC_COMMANDS = frozenset({"/pc"})
-PC_HELP_LINE = "- `/pc [status | apps | files | open <app> | run <alias> | stop]` — שליטה מאובטחת ב-Local PC Bridge"
+PC_HELP_LINE = "- `/pc [status | apps | windows | screen | files | open <app> | run <alias> | stop]` — שליטה מאובטחת ב-Local PC Bridge"
 
 
 def _resolve_pc_client(client: PCBridgeClientProtocol | None) -> PCBridgeClientProtocol:
@@ -131,6 +135,10 @@ async def handle_pc_command(
 
     if sub in ("files", "ls"):
         return await handle_pc_files(chat_id, tail, client=client, send_fn=sender)
+    if sub == "windows":
+        return await handle_pc_windows(chat_id, send_fn=sender)
+    if sub == "screen":
+        return await handle_pc_screen(chat_id, tail, user_role=user_role, user_id=user_id, send_fn=sender)
     if sub in ("open", "app"):
         return await handle_pc_open(chat_id, tail, requested_by=requested_by, tenant_id=tenant_id, send_fn=sender, hitl_enqueuer=hitl_enqueuer)
     if sub in ("run", "ps"):
@@ -163,6 +171,8 @@ async def handle_pc_command(
         "• `/pc status` — CPU/RAM/Disk ותהליכים מובילים\n"
         "• `/pc apps` — אפליקציות ו-PowerShell Aliases מאושרים\n"
         "• `/pc files [downloads|desktop|workspace]` — רשימת קבצים\n"
+        "• `/pc windows` — חלונות פתוחים (Read-Only)\n"
+        "• `/pc screen [window]` — צילום מסך ממוסך PII (`developer`/`admin`)\n"
         "• `/pc open <app>` — פתיחת אפליקציה (אישור `HITL MEDIUM`)\n"
         "• `/pc run <alias>` — הרצת PowerShell Alias (אישור `HITL CRITICAL`)\n"
         "• `/pc stop [סיבה]` — Kill Switch מיידי (`admin` / בעלים)",

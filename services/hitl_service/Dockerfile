@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY shared ./shared
 COPY services/__init__.py ./services/__init__.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
+COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
+COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py
 COPY services/hitl_service ./services/hitl_service
 
 RUN mkdir -p /app/data

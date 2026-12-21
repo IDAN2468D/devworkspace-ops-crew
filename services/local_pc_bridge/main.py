@@ -22,6 +22,7 @@ from services.local_pc_bridge.executors import (
     read_text_file,
     run_ps_alias,
 )
+from services.local_pc_bridge.gui_executors import capture_screen, execute_gui_action, list_windows
 from services.local_pc_bridge.security_guard import KillSwitchState, verify_bridge_hmac
 from shared.schemas_phase18 import (
     PCAppLaunchRequest,
@@ -32,6 +33,13 @@ from shared.schemas_phase18 import (
     PCFileReadRequest,
     PCPowerShellRequest,
     PCSystemStats,
+)
+from shared.schemas_phase22 import (
+    PCGuiActionRequest,
+    PCGuiActionResult,
+    PCScreenCaptureRequest,
+    PCScreenCaptureResult,
+    PCWindowInfo,
 )
 
 HMAC_TIMESTAMP_HEADER = "X-PC-Bridge-Timestamp"
@@ -147,6 +155,26 @@ def create_app(
         triggered_by = str(payload.get("triggered_by") or "telegram_admin")
         snap = ks.activate(reason=reason, triggered_by=triggered_by)
         return {"status": "killed", **snap}
+
+    @bridge_app.get("/pc/gui/windows", response_model=list[PCWindowInfo])
+    def pc_gui_windows() -> list[PCWindowInfo]:
+        return list_windows(cfg.parsed_allowed_gui_windows(), offline_mock=cfg.pc_gui_offline_mock)
+
+    @bridge_app.post("/pc/gui/screen", response_model=PCScreenCaptureResult)
+    def pc_gui_screen(req: PCScreenCaptureRequest = Body(default_factory=PCScreenCaptureRequest)) -> PCScreenCaptureResult:
+        try:
+            return capture_screen(req, cfg)
+        except Exception as exc:
+            _handle_exec_error(exc)
+            raise
+
+    @bridge_app.post("/pc/gui/action", response_model=PCGuiActionResult)
+    def pc_gui_action(req: PCGuiActionRequest) -> PCGuiActionResult:
+        try:
+            return execute_gui_action(req, cfg)
+        except Exception as exc:
+            _handle_exec_error(exc)
+            raise
 
     return bridge_app
 

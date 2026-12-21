@@ -30,6 +30,7 @@ from services.mcp_server_service.tools_pc_bridge import (
     pc_run_powershell_alias,
     pc_system_stats,
 )
+from services.mcp_server_service.tools_registry_phase22 import PHASE22_TOOL_SPECS
 from services.mcp_server_service.tools_security import (
     check_ingress_reachability,
     scan_dependencies_osv,
@@ -194,4 +195,5 @@ EXTENDED_TOOL_SPECS: dict[str, dict[str, Any]] = {
         {"fact_id": {"type": "string"}, "reason": {"type": "string", "default": "user_requested_forget"}, "requested_by": {"type": "string", "default": "user"}, "hitl_approval_id": {"type": "string"}},
         ["fact_id"], DEV_ADMIN_ROLES,
     ),
+    **PHASE22_TOOL_SPECS,
 }
