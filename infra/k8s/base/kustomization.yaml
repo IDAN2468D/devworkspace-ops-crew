@@ -25,6 +25,7 @@ resources:
   - services/notification-service.yaml
   - services/mcp-server-service.yaml
   - services/audit-service.yaml
+  - services/webhook-ingestion-service.yaml
   - services/voice-agent.yaml
   - services/voice-pwa.yaml
   - services/control-plane.yaml

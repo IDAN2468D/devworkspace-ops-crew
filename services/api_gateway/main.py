@@ -88,6 +88,7 @@ async def aggregated_health() -> dict[str, Any]:
         "notification-service": settings.notification_service_url,
         "mcp-server-service": settings.mcp_server_service_url,
         "audit-service": settings.audit_service_url,
+        "webhook-ingestion-service": settings.webhook_ingestion_service_url,
     }
     async def _probe(client: httpx.AsyncClient, name: str, base_url: str) -> tuple[str, dict[str, Any]]:
         try:

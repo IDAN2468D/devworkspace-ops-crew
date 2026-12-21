@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException, Request, status
 
+from services.api_gateway.webhooks_proxy import proxy_webhook_if_enabled
 from shared.events import TOPIC_WEBHOOK_GITHUB_RECEIVED, KafkaEventBus
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,10 @@ def verify_github_signature(body: bytes, signature_header: str | None, secret: s
 
 def register_github_webhook(router: APIRouter, settings: Any, event_bus: KafkaEventBus) -> None:
     @router.post("/github")
-    async def github_webhook(request: Request) -> dict[str, Any]:
+    async def github_webhook(request: Request) -> Any:
+        proxied = await proxy_webhook_if_enabled(request, settings, "github")
+        if proxied is not None:
+            return proxied
         body = await request.body()
         signature = request.headers.get("x-hub-signature-256")
         if settings.github_webhook_secret and not verify_github_signature(

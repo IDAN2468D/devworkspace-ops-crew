@@ -187,6 +187,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GOOGLE_USER_TOKEN_PATH: /app/secrets/google_user_token.json
       OPS_CONTROL_MODE: ${OPS_CONTROL_MODE:-mock}
+      WEBHOOK_INGESTION_ENABLED: ${WEBHOOK_INGESTION_ENABLED:-true}
+      WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
     ports:
       - "8002:8002"
     volumes:
@@ -432,6 +434,8 @@ services:
       PC_BRIDGE_ENABLED: ${PC_BRIDGE_ENABLED:-false}
       PC_BRIDGE_URL: ${PC_BRIDGE_URL:-http://host.docker.internal:8787}
       PC_BRIDGE_SECRET: ${PC_BRIDGE_SECRET:-}
+      WEBHOOK_INGESTION_ENABLED: ${WEBHOOK_INGESTION_ENABLED:-true}
+      WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -476,6 +480,41 @@ services:
       ops-agent-service:
         condition: service_started
 
+  webhook-ingestion-service:
+    build:
+      context: .
+      dockerfile: services/webhook_ingestion_service/Dockerfile
+    container_name: devworkspace-webhook-ingestion-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      WEBHOOK_INGESTION_PORT: ${WEBHOOK_INGESTION_PORT:-8010}
+      WEBHOOK_REPLAY_WINDOW_SECONDS: ${WEBHOOK_REPLAY_WINDOW_SECONDS:-300}
+      WEBHOOK_DEDUP_TTL_SECONDS: ${WEBHOOK_DEDUP_TTL_SECONDS:-86400}
+      WEBHOOK_REQUIRE_SIGNATURE: ${WEBHOOK_REQUIRE_SIGNATURE:-true}
+      WEBHOOK_REQUIRE_TIMESTAMP: ${WEBHOOK_REQUIRE_TIMESTAMP:-true}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GMAIL_WEBHOOK_SECRET: ${GMAIL_WEBHOOK_SECRET:-}
+      GMAIL_WEBHOOK_TOKEN: ${GMAIL_WEBHOOK_TOKEN:-}
+      ALERTMANAGER_WEBHOOK_SECRET: ${ALERTMANAGER_WEBHOOK_SECRET:-}
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-}
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      WEBHOOK_DLQ_CONSUMER_GROUP: ${WEBHOOK_DLQ_CONSUMER_GROUP:-webhook-ingestion-dlq-group}
+      AUDIT_SERVICE_URL: http://audit-service:8009
+      OPS_AGENT_SERVICE_URL: http://ops-agent-service:8004
+      WEBHOOK_AUTO_TRIAGE: ${WEBHOOK_AUTO_TRIAGE:-false}
+    ports:
+      - "8010:8010"
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   api-gateway:
     build:
       context: .
@@ -494,6 +533,8 @@ services:
       NOTIFICATION_SERVICE_URL: http://notification-service:8007
       MCP_SERVER_SERVICE_URL: http://mcp-server-service:8008
       AUDIT_SERVICE_URL: http://audit-service:8009
+      WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
+      WEBHOOK_PROXY_ENABLED: ${WEBHOOK_PROXY_ENABLED:-false}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_ENABLED: "true"
@@ -518,6 +559,7 @@ services:
       - notification-service
       - mcp-server-service
       - audit-service
+      - webhook-ingestion-service
       - redis
       - livekit-server
 

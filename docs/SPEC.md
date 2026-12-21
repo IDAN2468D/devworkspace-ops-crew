@@ -806,3 +806,68 @@ flowchart LR
   - `tests/test_phase18_pc_bridge_security.py`
   - `tests/test_phase18_mcp_hitl_pc.py`
   - `tests/test_phase18_agent_telegram_pc.py`
+
+---
+
+# SPEC — Phases 19–23 — Service Expansion Suite (`devworkspace-ops-crew`)
+
+מפרט טכני מלא לחמשת שלבי ההרחבה (`19`–`23`) בתקרת `<=200 LOC` לכל מודול Python, עם לקוחות `InMemory` אופליין לבדיקות CI, אפס שינויים ב-`app/`, ותאימות מלאה ל-Docker Compose ו-Kubernetes Kustomize (`local`/`prod`).
+
+## Phase 19 — `webhook_ingestion_service` (`:8010`)
+- **`shared/schemas_phase19.py` [NEW, `<=200 LOC`]:** `WebhookEnvelope`, `WebhookVerifyResult`, `DLQEventRecord`, `DLQReplayRequest`, `DLQReplayResult`.
+- **`shared/events_topics.py` [UPDATE]:** הוספת 3 נושאי Kafka: `webhook.received`, `webhook.rejected`, `webhook.dlq.replayed`.
+- **`services/webhook_ingestion_service/` [NEW, כל קובץ `<=200 LOC`]:**
+  - `config.py`: הגדרות פורט `8010`, חלון Replay `300s`, סודות חתימה לפי ספק (`github`, `gmail`, `alertmanager`, `whatsapp`).
+  - `verifiers.py`: אימות `HMAC-SHA256` בזמן קבוע לכל ספק ודחיית חתימות חסרות/פגות תוקף (`401`).
+  - `dedup.py`: מניעת עיבוד כפול ב-`Redis` (עם `InMemoryDedupStore` אופליין) לפי `(provider, delivery_id)` עם TTL.
+  - `dlq_replay.py`: שליפה ו-Replay מבוקר של אירועים מ-`ops.dlq` חזרה ל-Kafka עם Audit Trail.
+  - `main.py`: FastAPI (`GET /health`, `POST /webhooks/{provider}`, `GET /api/v1/webhooks/dlq`, `POST /api/v1/webhooks/dlq/{event_id}/replay`).
+- **Gateway, MCP & HITL:** ניתוב Proxy מ-`api_gateway` ל-`webhook_ingestion_service`, 2 כלי MCP חדשים (`webhook_dlq_list`, `webhook_dlq_replay` ב-`tools_webhooks.py`, `34 -> 36`), מדיניות `webhook_dlq_replay` (`HIGH`) ב-`policies.yaml`.
+- **בדיקות ו-Evals:** `tests/test_phase19_webhook_ingestion.py` + Postman Folder `19` + 4 Evals (`96 -> 100`).
+
+## Phase 20 — `document_ingestion_service` (`:8011`)
+- **`shared/schemas_phase20.py` [NEW, `<=200 LOC`]:** `DocumentUploadRequest`, `OCRPageResult`, `StructuredReceipt`, `StructuredContract`, `DocumentIngestionRecord`, `DocumentQueryRequest`.
+- **`shared/events_topics.py` [UPDATE]:** הוספת 3 נושאי Kafka: `doc.uploaded`, `doc.ingested`, `doc.failed`.
+- **`services/document_ingestion_service/` [NEW, כל קובץ `<=200 LOC`]:**
+  - `config.py`: פורט `8011`, מגבלת קובץ (`15MB`), פורמטים מותרים (`pdf`, `png`, `jpg`, `webp`), שפות OCR (`heb+eng`).
+  - `ocr_engine.py`: מתאם OCR/Vision מודולרי עם `DeterministicMockOCREngine` לאופליין ומיסוך PII לפני שמירה/LLM.
+  - `parsers.py`: חילוץ מובנה לקבלות/חשבוניות (ספק, תאריך, סכום, מטבע, מע"מ, שורות פריטים) ולחוזים/טבלאות.
+  - `store.py`: שמירת רשומות מובנות ב-`PostgreSQL` (מיגרציית `Alembic 003`: טבלת `ingested_documents`) + פרסום `doc.ingested` לאינדוקס אוטומטי ב-`rag_service`.
+  - `main.py`: FastAPI (`GET /health`, `POST /api/v1/documents/ingest`, `GET /api/v1/documents/{doc_id}`, `POST /api/v1/documents/query`).
+- **MCP, Agent & Telegram:** `tools_documents.py` (`doc_ingest_file`, `doc_query_structured`, `doc_get_receipt_summary`, `36 -> 39`), סוכן #35 (`DocumentIngestionAgent` ב-`agents_documents.py` + `domain_router.py`), ותמיכה בקליטת קבצים/תמונות מטלגרם.
+- **בדיקות ו-Evals:** `tests/test_phase20_document_ingestion.py` + Postman Folder `20` + 4 Evals (`100 -> 104`).
+
+## Phase 21 — `memory_consolidation_service` (`:8012`)
+- **`shared/schemas_phase21.py` [NEW, `<=200 LOC`]:** `MemoryFact`, `MemoryConsolidationBatch`, `MemoryConflictResolution`, `MemoryQueryRequest`, `MemoryForgetRequest`.
+- **`shared/events_topics.py` [UPDATE]:** הוספת 3 נושאי Kafka: `memory.consolidated`, `memory.conflict.resolved`, `memory.purged`.
+- **`services/memory_consolidation_service/` [NEW, כל קובץ `<=200 LOC`]:**
+  - `config.py`: פורט `8012`, פרמטרי דעיכה (`MEMORY_DECAY_HALF_LIFE_DAYS`), סף ביטחון (`>=0.65`), בידוד `tenant_id`.
+  - `extractor.py`: זיקוק עובדות אפיזודיות וסמנטיות מאירועי `agent_runs` ותוצאות HITL עם חסימת PII רגיש.
+  - `conflict_resolver.py`: זיהוי סתירות מול עובדות קיימות (העדפת מידע חדש/מאומת, סימון `superseded_by`) וחישוב `decay_score`.
+  - `store.py`: התמדה ב-`PostgreSQL` (`Alembic 003`: טבלת `consolidated_memories`) + סנכרון וקטורי ל-`ChromaDB` (עם `InMemoryMemoryStore` אופליין).
+  - `main.py`: FastAPI (`GET /health`, `POST /api/v1/memory/consolidate`, `POST /api/v1/memory/search`, `GET /api/v1/memory/facts`, `DELETE /api/v1/memory/facts/{fact_id}`).
+- **MCP, HITL & Telegram:** `tools_memory.py` (`memory_search_consolidated`, `memory_list_facts`, `memory_forget_fact`, `39 -> 42`), מדיניות `memory_forget_fact` (`MEDIUM`) ב-`policies.yaml`, ופקודות `/memory list|search|forget` בטלגרם.
+- **בדיקות ו-Evals:** `tests/test_phase21_memory_consolidation.py` + Postman Folder `21` + 4 Evals (`104 -> 108`).
+
+## Phase 22 — `local_pc_bridge` Layer 2 (Governed GUI & Screen Automation, `127.0.0.1:8787`)
+- **`shared/schemas_phase22.py` [NEW, `<=200 LOC`]:** `PCWindowInfo`, `PCScreenCaptureRequest`, `PCScreenCaptureResult`, `PCGuiActionRequest`, `PCGuiActionResult`.
+- **`shared/events_topics.py` [UPDATE]:** הוספת 3 נושאי Kafka: `pc.gui.requested`, `pc.gui.executed`, `pc.screen.captured`.
+- **`services/local_pc_bridge/` [EXTEND, כל קובץ `<=200 LOC`]:**
+  - `gui_guard.py` [NEW]: `PC_ALLOWED_GUI_WINDOWS` Allowlist + Hard Deny-List קשיח לחלונות רגישים (בנקים, מנהלי סיסמאות, `1Password`/`Bitwarden`, חלונות Admin/UAC, `regedit`) + מיסוך PII/טוקנים לפני החזרת Metadata/OCR של צילום מסך.
+  - `gui_executors.py` [NEW]: `list_windows`, `capture_screen` (רזולוציה מוגבלת + Redaction), `focus_window`, `gui_click`, `gui_type_text` — עם `dry_run=True` כברירת מחדל ו-Mock דטרמיניסטי אופליין ל-CI.
+  - `main.py` [UPDATE]: Endpoints חדשים `GET /pc/gui/windows`, `POST /pc/gui/screen`, `POST /pc/gui/action` (כולם מוגני HMAC + Kill Switch `503`).
+- **MCP, HITL & Telegram:** הרחבת `tools_pc_bridge_gui.py` (`pc_list_windows`, `pc_capture_screen`, `pc_gui_action`, `42 -> 45`), מדיניות `pc_gui_action` (`CRITICAL`, `allow_auto_approve: false`, חתימה ב-`ledger_signer.py`) ב-`policies.yaml` + `handlers_phase22.py`, ופקודות `/pc windows` ו-`/pc screen` ב-`pc_commands.py`.
+- **בדיקות ו-Evals:** `tests/test_phase22_pc_bridge_gui.py` + Postman Folder `22` + 4 Evals (`108 -> 112`).
+
+## Phase 23 — `israel_lifeops_service` (`:8013`) & `IsraelLifeOpsAgent` (#36)
+- **`shared/schemas_phase23.py` [NEW, `<=200 LOC`]:** `ILTransitRequest`, `ILTransitDeparture`, `ILPackageTrackRequest`, `ILPackageStatus`, `ILDiningSearchRequest`, `ILGroceryCompareRequest`.
+- **`shared/events_topics.py` [UPDATE]:** הוספת 2 נושאי Kafka: `lifeops.il.alert`, `lifeops.il.briefing`.
+- **`services/israel_lifeops_service/` [NEW, כל קובץ `<=200 LOC`]:**
+  - `config.py`: פורט `8013`, ברירת מחדל עיר/אזור, Timeout קשיח ומתג `IL_LIFEOPS_OFFLINE_FALLBACK`.
+  - `transit_gtfs.py`: שליפת זמני אמת/לו"ז לתחבורה ציבורית בישראל (GTFS / רכבת ישראל / קווי אוטובוס) עם Fallback אופליין.
+  - `packages_il.py`: מעקב סטטוס משלוחים וחבילות (דואר ישראל וחברות שילוח מקומיות).
+  - `dining_ontopo.py`: חיפוש זמינות שולחנות ותפריטים במסעדות בישראל (Read-Only + החזרת קישור הזמנה בלבד).
+  - `prices_il.py`: השוואת מחירי סל מוצרים בסופרמרקטים בישראל לפי עיר/רשת.
+  - `main.py`: FastAPI (`GET /health`, `POST /api/v1/il/transit`, `POST /api/v1/il/packages`, `POST /api/v1/il/dining`, `POST /api/v1/il/prices`).
+- **MCP, Agent, Scheduler & Telegram:** `tools_israel_lifeops.py` (`4` כלי MCP חדשים, `45 -> 49`, ו-`4` מחברי Read-Only -> `44`), סוכן #36 (`IsraelLifeOpsAgent` ב-`agents_israel_lifeops.py` + `<untrusted_data>` + `domain_router.py`), עבודת תדריך בוקר ב-`scheduler_service` (תחבורה + חבילות פעילות), ופקודות `/il transit|pkg|eat` בטלגרם.
+- **בדיקות ו-Evals:** `tests/test_phase23_israel_lifeops.py` + Postman Folder `23` + 4 Evals (`112 -> 116`).

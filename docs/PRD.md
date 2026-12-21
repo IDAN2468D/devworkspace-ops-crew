@@ -432,3 +432,31 @@
 - שליטת GUI חופשית בעכבר ומקלדת (`pyautogui` / UI Automation) — מיועד לשכבה 2 עתידית (Phase 18.5 / 19).
 - מחיקה לצמיתות (`Remove-Item -Recurse -Force`) או גישה לתיקיות מערכת/סודות (`C:\Windows`, `System32`, `.ssh`, `.env`, `secrets/`).
 - חשיפת ה-Local PC Bridge לרשת הציבורית (`0.0.0.0`).
+
+---
+
+# PRD — Phases 19–23 — Service Expansion Suite (`devworkspace-ops-crew`)
+
+- **ענפי יעד:** `feat/phase19-webhook-ingestion-service`, `feat/phase20-document-ingestion-service`, `feat/phase21-memory-consolidation-service`, `feat/phase22-pc-bridge-gui-layer2`, `feat/phase23-israel-lifeops-service`
+- **תאריך עדכון:** `2026-12-20`
+- **בסיס ארכיטקטוני:** המשך ישיר ל-Phase 18.5 (`11` מיקרוסרוויסים + `local_pc_bridge` + `voice-pwa` + `control-plane`, `34` סוכנים, `40` מחברי MCP Read-Only, `34` כלי `MCP Gateway`, `560/560` טסטים עוברים, `96/96` Evals דטרמיניסטיים).
+
+## מטרת העדכון (Phases 19–23)
+
+הרחבת הפלטפורמה ב-4 מיקרוסרוויסים עצמאיים חדשים (`webhook_ingestion_service`, `document_ingestion_service`, `memory_consolidation_service`, `israel_lifeops_service`) ובשדרוג **Layer 2 (GUI & Screen Automation)** ל-`local_pc_bridge` — תוך שמירה קשיחה על תקרת `<=200 LOC` לכל מודול Python, `0` עריכות ב-`app/`, הגנת `HITL v2` + `Cryptographic Ledger`, וביצוע אופליין דטרמיניסטי מלא ב-CI.
+
+## דרישות פונקציונליות (FR-19 עד FR-23)
+
+| מזהה | שלב / שירות | דרישה פונקציונלית | רמת HITL / אבטחה | עדיפות |
+| :--- | :--- | :--- | :---: | :---: |
+| **FR-19** | **Phase 19 — `webhook_ingestion_service` (`:8010`)** | פיצול קליטת Webhooks (`GitHub`, `Gmail`, `Alertmanager`, `WhatsApp`) מ-`api_gateway`, אימות חתימות HMAC לכל ספק, Deduplication ב-`Redis`, ניהול ו-Replay של `ops.dlq`, ו-2 כלי MCP (`34 -> 36`). | `HMAC` קשיח; `admin` RBAC + `HIGH` HITL ל-DLQ Replay | P0 |
+| **FR-20** | **Phase 20 — `document_ingestion_service` (`:8011`)** | עיבוד מסמכים מולטימודאליים: OCR בעברית/אנגלית, חילוץ טבלאות מ-PDF סרוקים, קבלות, חשבוניות וחוזים ל-JSON מובנה ב-`PostgreSQL`, פרסום `doc.ingested` לאינדוקס אוטומטי ב-`rag_service`, סוכן #35 (`DocumentIngestionAgent`) ו-3 כלי MCP (`36 -> 39`). | Pre-LLM PII Redaction + `<untrusted_data>` + הגבלת גודל קובץ | P0 |
+| **FR-21** | **Phase 21 — `memory_consolidation_service` (`:8012`)** | צרכן Kafka אסינכרוני על `agent_runs` ותוצאות HITL המזקק זיכרון אפיזודי וסמנטי ארוך-טווח לפי `tenant_id`, פותר סתירות, מנהל דעיכה (`TTL/decay`), מסנכרן `PostgreSQL` + `ChromaDB`, חושף 3 כלי MCP (`39 -> 42`) ופקודת `/memory` בטלגרם. | בידוד `tenant_id` קשיח; `MEDIUM` HITL למחיקת זיכרון | P0 |
+| **FR-22** | **Phase 22 — `local_pc_bridge` Layer 2 (`127.0.0.1:8787`)** | שדרוג ה-Bridge המקומי לשליטת GUI מבוקרת: רשימת חלונות, צילום מסך עם מיסוך PII אוטומטי, מיקוד חלון, לחיצת עכבר והקלדה ב-Window Allowlist בלבד, 3 כלי MCP (`42 -> 45`) ופקודות `/pc screen|windows|stop`. | `CRITICAL` HITL (`allow_auto_approve: false`) + Ledger + Hard Deny-List לחלונות רגישים + Kill Switch | P0 |
+| **FR-23** | **Phase 23 — `israel_lifeops_service` (`:8013`)** | שירות Life-Ops ישראלי עם `IsraelLifeOpsAgent` (#36), `4` מחברי Read-Only (`40 -> 44`) ו-`4` כלי MCP (`45 -> 49`): תחבורה ציבורית (GTFS/רכבת ישראל), מעקב חבילות (דואר ישראל/שליחויות), חיפוש שולחנות (`Ontopo` Read-Only + קישור הזמנה) והשוואת מחירי סופרמרקטים, פקודות `/il` ותזמון בוקר ב-`scheduler_service`. | `Read-Only` בלבד + `<untrusted_data>` + Offline Fallbacks ל-CI | P1 |
+
+## דרישות לא-פונקציונליות וממשל (Phases 19–23 NFRs)
+
+- **תקרת מודולריות (`AGENTS.md`):** כל קובץ `.py` חדש או מעודכן נשמר `<=200 LOC` (`scripts/check_line_limits.py` = `0` חריגות), `0` שגיאות `ruff`, ו-**`0` עריכות ב-`app/`**.
+- **בדיקות, Evals ו-Postman:** הרחבה מדורגת מ-`96/96` ל-**`116/116` Evals דטרמיניסטיים (`--strict`)** (`+4` לכל שלב), תיקיות Postman `19`–`23`, וכיסוי אופליין מלא ללא קריאות רשת/GUI חיות ב-CI.
+- **ממשל סודות ותשתיות:** כל סוד חדש (`WEBHOOK_SIGNING_SECRETS`, `OCR_API_KEY`, `IL_TRANSIT_API_KEY`) נשמר ב-`.env.example` וב-`infra/k8s/base/secret.example.yaml` בלבד — לעולם לא ב-`configmap.yaml` או ב-Git.
