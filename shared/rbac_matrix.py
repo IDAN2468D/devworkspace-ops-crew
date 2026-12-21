@@ -73,6 +73,9 @@ _PHASE23_READ_ONLY_MCP_TOOLS = frozenset({
     "il_find_restaurant_tables",
     "il_compare_grocery_prices",
 })
+_PHASE24_READ_ONLY_MCP_TOOLS = frozenset({
+    "check_openspec_drift",
+})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart",
     "webhook_dlq_replay",
@@ -88,6 +91,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE21_READ_ONLY_MCP_TOOLS
     | _PHASE22_READ_ONLY_MCP_TOOLS
     | _PHASE23_READ_ONLY_MCP_TOOLS
+    | _PHASE24_READ_ONLY_MCP_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
