@@ -1,10 +1,10 @@
-"""Read-Only GTFS / Israel Railways / bus connector (OpenBus Stride + offline fallback)."""
+﻿"""Read-Only GTFS / CurlBus SIRI transit connector with offline deterministic fallback."""
 
 from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -19,28 +19,25 @@ from shared.schemas_phase23 import ILTransitDeparture, ILTransitRequest
 
 logger = logging.getLogger(__name__)
 _IL_TZ = ZoneInfo("Asia/Jerusalem")
-_CITY_HE_MAP: dict[str, str] = {
-    "rishon lezion": "ראשון לציון",
-    "rishon_lezion": "ראשון לציון",
-    "tel aviv": "תל אביב",
-    "tel_aviv": "תל אביב",
-    "jerusalem": "ירושלים",
-    "haifa": "חיפה",
-    "beer sheva": "באר שבע",
-    "petah tikva": "פתח תקווה",
-    "holon": "חולון",
-    "bat yam": "בת ים",
-    "netanya": "נתניה",
-    "ashdod": "אשדוד",
-    "rehovot": "רחובות",
-    "ramat gan": "רמת גן",
-    "herzliya": "הרצליה",
+_CITY_STOP_MAP: dict[str, str] = {
+    "rishon lezion": "36606",
+    "rishon_lezion": "36606",
+    "ראשון לציון": "36606",
+    "tel aviv": "20001",
+    "tel_aviv": "20001",
+    "תל אביב": "20001",
+    "jerusalem": "1000",
+    "ירושלים": "1000",
+    "haifa": "40001",
+    "חיפה": "40001",
 }
 
 
-def _normalize_he_city(name: str) -> str:
-    clean = (name or "").strip().replace("-", " ")
-    return _CITY_HE_MAP.get(clean.lower(), clean)
+def _resolve_stop_code(origin: str, default_city: str) -> str:
+    clean = (origin or default_city or "20001").strip()
+    if clean.isdigit() and 3 <= len(clean) <= 6:
+        return clean
+    return _CITY_STOP_MAP.get(clean.lower(), "20001")
 
 
 def _fallback_departures(req: ILTransitRequest, default_city: str) -> list[ILTransitDeparture]:
@@ -61,71 +58,56 @@ def _fallback_departures(req: ILTransitRequest, default_city: str) -> list[ILTra
     return rows[: req.limit]
 
 
-def _fetch_openbus_stride(req: ILTransitRequest, base_url: str, timeout: float) -> list[ILTransitDeparture]:
-    now_utc = datetime.now(UTC)
-    today = now_utc.astimezone(_IL_TZ).strftime("%Y-%m-%d")
-    origin_he = _normalize_he_city(req.origin)
-    dest_he = _normalize_he_city(req.destination) if req.destination else ""
-    r_params: dict[str, Any] = {"date_from": today, "date_to": today, "limit": 25}
-    if req.line:
-        r_params["route_short_name"] = req.line.strip()
-    if origin_he:
-        r_params["route_long_name_contains"] = origin_he
-    resp = httpx.get(f"{base_url}/gtfs_routes/list", params=r_params, timeout=timeout)
-    if resp.status_code != 200 or not isinstance(resp.json(), list):
+def _fetch_curlbus(req: ILTransitRequest, base_url: str, default_city: str, timeout: float) -> list[ILTransitDeparture]:
+    stop_code = _resolve_stop_code(req.origin, default_city)
+    resp = httpx.get(f"{base_url}/{stop_code}", headers={"Accept": "application/json"}, timeout=timeout)
+    if resp.status_code != 200:
         return []
-    routes = resp.json()
-    if dest_he:
-        filtered = [r for r in routes if dest_he in str(r.get("route_long_name") or "")]
-        if filtered:
-            routes = filtered
-    start_from = now_utc.isoformat()
-    start_to = (now_utc + timedelta(hours=3)).isoformat()
+    body = resp.json()
+    visits = (body.get("visits") or {}).get(stop_code) if isinstance(body, dict) else None
+    if not isinstance(visits, list):
+        return []
+    now_utc = datetime.now(UTC)
     out: list[ILTransitDeparture] = []
-    for route in routes[:6]:
-        is_rail = str(route.get("route_type") or "") == "2" or "רכבת" in str(route.get("agency_name") or "")
-        mode = "rail" if is_rail else "bus"
-        if req.mode != "any" and req.mode != mode:
+    for item in visits:
+        if not isinstance(item, dict):
             continue
-        rides_resp = httpx.get(
-            f"{base_url}/gtfs_rides/list",
-            params={"gtfs_route_id": route.get("id"), "start_time_from": start_from, "start_time_to": start_to, "limit": 2, "order_by": "start_time asc"},
-            timeout=timeout,
-        )
-        if rides_resp.status_code != 200 or not isinstance(rides_resp.json(), list):
+        line = str(item.get("line_name") or "?")
+        if req.line and req.line.strip().lower() not in line.lower():
             continue
-        long_name = str(route.get("route_long_name") or "")
-        parts = [p.strip() for p in long_name.split("<->", 1)]
-        r_origin = parts[0] if parts and parts[0] else req.origin
-        r_dest = parts[1] if len(parts) > 1 and parts[1] else (req.destination or "Israel")
-        for ride in rides_resp.json():
-            raw_st = str(ride.get("start_time") or "")
-            if not raw_st:
-                continue
-            dt_utc = datetime.fromisoformat(raw_st.replace("Z", "+00:00"))
-            dt_il = dt_utc.astimezone(_IL_TZ)
-            eta = max(0, int((dt_utc - now_utc).total_seconds() // 60))
-            out.append(
-                ILTransitDeparture(
-                    mode=mode,
-                    line=str(route.get("route_short_name") or "?"),
-                    operator=str(route.get("agency_name") or "MOT"),
-                    origin=r_origin,
-                    destination=r_dest,
-                    departure_time=dt_il.strftime("%H:%M"),
-                    eta_minutes=eta,
-                    delay_minutes=0,
-                    platform="",
-                    untrusted_note=wrap_untrusted_data(long_name, "openbus_stride"),
-                )
+        eta_raw = str(item.get("eta") or item.get("timestamp") or "")
+        if not eta_raw:
+            continue
+        try:
+            dt = datetime.fromisoformat(eta_raw.replace("Z", "+00:00"))
+            dt_il = dt.astimezone(_IL_TZ) if dt.tzinfo else dt.replace(tzinfo=_IL_TZ)
+            eta_min = max(0, int((dt_il.astimezone(UTC) - now_utc).total_seconds() // 60))
+        except ValueError:
+            continue
+        static = item.get("static_info") if isinstance(item.get("static_info"), dict) else {}
+        route_info = static.get("route") if isinstance(static.get("route"), dict) else {}
+        dest_obj = route_info.get("destination") if isinstance(route_info.get("destination"), dict) else {}
+        dest_name = (dest_obj.get("name") or {}).get("HE") if isinstance(dest_obj.get("name"), dict) else None
+        dest = str(dest_name or req.destination or item.get("destination_id") or "Israel")
+        out.append(
+            ILTransitDeparture(
+                mode="bus",
+                line=line,
+                operator=str(item.get("operator_id") or "MOT"),
+                origin=f"{req.origin} (#{stop_code})",
+                destination=dest,
+                departure_time=dt_il.strftime("%H:%M"),
+                eta_minutes=eta_min,
+                delay_minutes=0,
+                platform=stop_code,
+                untrusted_note=wrap_untrusted_data(f"SIRI stop {stop_code} -> {dest}", "curlbus_siri"),
             )
-            if len(out) >= req.limit:
-                return sorted(out, key=lambda d: d.eta_minutes)[: req.limit]
+        )
     return sorted(out, key=lambda d: d.eta_minutes)[: req.limit]
 
 
 def get_next_departures(req: ILTransitRequest, cfg: IsraelLifeOpsSettings) -> dict[str, Any]:
-    """Return upcoming Israeli rail/bus departures (OpenBus Stride / GTFS + offline fallback)."""
+    """Return upcoming Israeli rail/bus departures (CurlBus SIRI / GTFS + offline fallback)."""
     timeout = min(max(0.5, float(cfg.il_http_timeout_seconds)), MAX_HTTP_TIMEOUT_SECONDS)
     mode_used = "offline_fallback"
     departures: list[ILTransitDeparture] = []
@@ -133,10 +115,10 @@ def get_next_departures(req: ILTransitRequest, cfg: IsraelLifeOpsSettings) -> di
     if not cfg.il_lifeops_offline_fallback and cfg.il_gtfs_api_url:
         base_url = cfg.il_gtfs_api_url.rstrip("/")
         try:
-            if "open-bus-stride-api" in base_url:
-                departures = _fetch_openbus_stride(req, base_url, timeout)
+            if "curlbus.app" in base_url:
+                departures = _fetch_curlbus(req, base_url, cfg.il_default_city, timeout)
                 if departures:
-                    mode_used = "live_openbus_stride"
+                    mode_used = "live_curlbus_siri"
             else:
                 headers = {"Authorization": f"Bearer {cfg.il_gtfs_api_key}"} if cfg.il_gtfs_api_key else {}
                 resp = httpx.get(

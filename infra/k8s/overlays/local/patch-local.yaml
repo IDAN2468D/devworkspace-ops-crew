@@ -1,4 +1,4 @@
-apiVersion: apps/v1
+﻿apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: api-gateway
@@ -151,4 +151,4 @@ data:
   MEMORY_OFFLINE_FALLBACK: "false"
   MEMORY_CHROMA_ENABLED: "true"
   IL_LIFEOPS_OFFLINE_FALLBACK: "false"
-  IL_GTFS_API_URL: "https://open-bus-stride-api.hasadna.org.il"
+  IL_GTFS_API_URL: "https://curlbus.app"
