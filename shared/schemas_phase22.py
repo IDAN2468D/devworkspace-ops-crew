@@ -38,14 +38,15 @@ class PCScreenCaptureRequest(BaseModel):
 
 
 class PCScreenCaptureResult(BaseModel):
-    """PII-redacted screen capture metadata and optional text returned by POST /pc/gui/screen."""
+    """PII-redacted screen capture metadata and optional text/image returned by POST /pc/gui/screen."""
 
     capture_id: str = Field(default_factory=lambda: f"cap_{uuid4().hex[:12]}")
     status: PCGuiStatus = "dry_run"
+    mode: str = "dry_run"
     window_title: str = ""
     width: int = Field(default=0, ge=0)
     height: int = Field(default=0, ge=0)
-    image_base64: str = ""
+    image_base64: str | None = None
     extracted_text: str = ""
     pii_redacted: bool = True
     masked_entities: list[str] = Field(default_factory=list)

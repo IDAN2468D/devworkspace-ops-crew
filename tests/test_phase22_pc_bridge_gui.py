@@ -80,7 +80,7 @@ def test_gui_executors_dry_run_and_validation() -> None:
     assert not wins[1].allowed and str(wins[1].blocked_reason).startswith("hard_deny:")
 
     scr = gx.capture_screen(s22.PCScreenCaptureRequest(window_title="Notepad", max_width=1920, max_height=1080), cfg, mock_text="email a@b.com")
-    assert scr.status == "dry_run" and scr.image_base64 == "" and scr.width <= 1280 and "a@b.com" not in scr.extracted_text
+    assert scr.status == "dry_run" and scr.mode == "dry_run" and scr.image_base64 is None and scr.width <= 1280 and "a@b.com" not in scr.extracted_text
     with pytest.raises(PermissionError):
         gx.capture_screen(s22.PCScreenCaptureRequest(window_title="1Password"), cfg)
 
