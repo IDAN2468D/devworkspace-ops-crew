@@ -11,8 +11,10 @@ from services.notification_service.services import (
     memory_commands,
     pc_commands,
     phase16_commands,
+    phone_commands,
     telegram_client,
     telegram_commands,
+    voice_call_handler,
 )
 from services.notification_service.services.batch_commands import handle_approve_low_command
 from services.notification_service.services.dispatcher import resolve_hook, settings
@@ -22,10 +24,6 @@ from services.notification_service.services.schedule_parser import parse_telegra
 from services.notification_service.services.telegram_client import (
     _is_authorized_telegram_chat,
     _telegram_send_safe,
-)
-from services.notification_service.services.voice_call_handler import (
-    VOICE_CALL_BUTTON_TEXT,
-    handle_voice_call_command,
 )
 from services.notification_service.services.weather_command import handle_weather_command
 from services.notification_service.voice_reply import build_simli_avatar_markup
@@ -66,8 +64,8 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
 
     raw_sender = message.get("from")
     user_id = raw_sender.get("id") if isinstance(raw_sender, dict) else chat_id
-    if text == VOICE_CALL_BUTTON_TEXT:
-        return await handle_voice_call_command(chat_id, user_id, send_fn=send_safe)
+    if text == voice_call_handler.VOICE_CALL_BUTTON_TEXT:
+        return await voice_call_handler.handle_voice_call_command(chat_id, user_id, send_fn=send_safe)
 
     if text.startswith("/"):
         sender = raw_sender if isinstance(raw_sender, dict) else {}
@@ -94,7 +92,7 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
 
@@ -104,6 +102,8 @@ async def _dispatch_slash_command(
         return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
     if cmd == "/pc":
         return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
+    if cmd == "/phone":
+        return await phone_commands.handle_phone_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/memory":
         return await memory_commands.handle_memory_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/il":
@@ -142,7 +142,7 @@ async def _dispatch_slash_command(
         return await _handle_playbook_command(chat_id, args, send_safe)
 
     if cmd == "/call":
-        return await handle_voice_call_command(chat_id, user_id, send_fn=send_safe)
+        return await voice_call_handler.handle_voice_call_command(chat_id, user_id, send_fn=send_safe)
 
     if cmd == "/avatar":
         avatar_text, avatar_kb = build_simli_avatar_markup(settings.simli_mini_app_url)
