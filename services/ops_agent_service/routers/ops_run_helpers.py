@@ -6,9 +6,15 @@ import logging
 from typing import Any
 
 import httpx
+from agno.agent import Agent
+from agno.models.google import Gemini
+from agno.team import Team
 from fastapi import HTTPException, Request
 from pydantic import Field
 
+from services.ops_agent_service.agents_pc_ops import build_local_pc_ops_agent
+from services.ops_agent_service.agents_phone_ops import build_phone_ops_agent, is_phone_ops_prompt
+from services.ops_agent_service.domain_router import classify_domains
 from services.ops_agent_service.mcp_client import (
     MCP_CALLER_HEADER,
     MCP_ORIGIN_HEADER,
@@ -91,3 +97,32 @@ def _extract_mcp_headers(request: Request) -> tuple[str, str, str]:
         request.headers.get("x-tenant-id", "").strip(),
         request.headers.get("authorization", "").strip(),
     )
+
+
+def is_pc_ops_prompt(prompt: str) -> bool:
+    """Return True when bilingual domain routing classifies the prompt as local PC or phone ops."""
+    return "pc_ops" in classify_domains(prompt) or is_phone_ops_prompt(prompt)
+
+
+def resolve_ops_runner(ops_main: Any, *, use_fast: bool, prompt: str) -> Any:
+    """Select AndroidPhoneOpsAgent / LocalPCOpsAgent for device prompts, else FastOpsAgent / OpsSupervisor."""
+    base = ops_main.state.get("fast_agent") if use_fast else ops_main.state.get("supervisor")
+    if use_fast and isinstance(base, Agent) and (is_phone_ops_prompt(prompt) or "pc_ops" in classify_domains(prompt)):
+        model = Gemini(
+            id=ops_main.settings.gemini_model_id,
+            api_key=ops_main.settings.google_api_key or None,
+            retries=1,
+            delay_between_retries=2,
+            exponential_backoff=True,
+        )
+        return build_phone_ops_agent(model) if is_phone_ops_prompt(prompt) else build_local_pc_ops_agent(model)
+    bundle = ops_main.state.get("mcp_bundle")
+    if bundle is not None:
+        try:
+            if use_fast and ops_main.settings.fast_ops_dynamic_tool_filter and isinstance(base, Agent):
+                return ops_main.build_fast_ops_agent(bundle, prompt=prompt)
+            if not use_fast and isinstance(base, Team):
+                return ops_main.build_ops_supervisor(bundle, prompt=prompt)
+        except TypeError:
+            pass
+    return base

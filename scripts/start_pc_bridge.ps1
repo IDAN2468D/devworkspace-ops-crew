@@ -47,7 +47,9 @@ if (-not $env:PC_BRIDGE_SECRET) {
     throw "PC_BRIDGE_SECRET is required in .env or environment before starting Local PC Ops Bridge."
 }
 
-$UvicornArgs = "uv run --with-requirements requirements.txt uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port $BridgePort"
+$UvCmd = Get-Command uv -ErrorAction SilentlyContinue
+$UvExe = if ($UvCmd) { $UvCmd.Source } elseif (Test-Path "$env:USERPROFILE\.local\bin\uv.exe") { "$env:USERPROFILE\.local\bin\uv.exe" } else { "uv" }
+$UvicornArgs = "`"$UvExe`" run --with-requirements requirements.txt uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port $BridgePort"
 if ($Background) {
     $existing = Get-NetTCPConnection -LocalPort ([int]$BridgePort) -State Listen -ErrorAction SilentlyContinue
     if ($existing) {

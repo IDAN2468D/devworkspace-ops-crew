@@ -6,8 +6,6 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from agno.agent import Agent
-from agno.team import Team
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
@@ -22,6 +20,8 @@ from services.ops_agent_service.routers.ops_run_helpers import (  # noqa: F401
     _invoke_runner_with_model,
     _is_rate_limit_error_text,
     _synthesize_executed_actions_summary,
+    is_pc_ops_prompt,
+    resolve_ops_runner,
 )
 from services.ops_agent_service.streaming import stream_ops_events
 from services.ops_agent_service.telemetry import CircuitBreakerTripped
@@ -41,17 +41,7 @@ def _use_fast_agent(ops_main: Any, source: str) -> bool:
 
 
 def _resolve_runner(ops_main: Any, *, use_fast: bool, prompt: str) -> Any:
-    base = ops_main.state.get("fast_agent") if use_fast else ops_main.state.get("supervisor")
-    bundle = ops_main.state.get("mcp_bundle")
-    if bundle is not None:
-        try:
-            if use_fast and ops_main.settings.fast_ops_dynamic_tool_filter and isinstance(base, Agent):
-                return ops_main.build_fast_ops_agent(bundle, prompt=prompt)
-            if not use_fast and isinstance(base, Team):
-                return ops_main.build_ops_supervisor(bundle, prompt=prompt)
-        except TypeError:
-            pass
-    return base
+    return resolve_ops_runner(ops_main, use_fast=use_fast, prompt=prompt)
 
 
 @router.post("/api/v1/ops/run", response_model=OpsRunResponse)
@@ -67,7 +57,7 @@ async def run_ops_crew(req: OpsRunWithSessionRequest, request: Request) -> OpsRu
     safe_prompt = input_check.sanitized_text or req.prompt
 
     session_id = req.session_id or "default"
-    if not req.auto_approve:
+    if not req.auto_approve and not is_pc_ops_prompt(safe_prompt):
         cached = ops_main.semantic_cache.get(safe_prompt, namespace=session_id)
         if cached.hit and cached.value is not None:
             pending = await ops_main._fetch_pending_actions()
