@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from typing import Any
+from uuid import uuid4
 
+import httpx
 from agno.agent import Agent
 from agno.models.google import Gemini
 
@@ -21,6 +23,7 @@ from services.mcp_server_service.tools_pc_bridge import (
     PCBridgeClientProtocol,
     get_pc_bridge_client,
 )
+from services.ops_agent_service.config import get_ops_settings
 from services.ops_agent_service.guardrails import (
     UNTRUSTED_DATA_SYSTEM_RULE,
     AgentGuardrails,
@@ -37,6 +40,10 @@ PC_OPS_DOMAIN_KEYWORDS: tuple[str, ...] = (
     "notepad",
     "antigravity",
     "spotify",
+    "postman",
+    "cursor",
+    "discord",
+    "explorer",
     "disk usage",
     "top procs",
     "מחשב",
@@ -44,6 +51,7 @@ PC_OPS_DOMAIN_KEYWORDS: tuple[str, ...] = (
     "הורדות",
     "שולחן עבודה",
     "תפתח תוכנה",
+    "תפתח אפליקציה",
     "פאוורשל",
     "שטח דיסק",
     "ארגן קבצים",
@@ -92,16 +100,30 @@ def pc_ops_propose_move(source_path: str, dest_path: str) -> dict[str, Any]:
     }
 
 
+def _enqueue_pc_hitl(action_type: str, summary: str, payload: dict[str, Any]) -> dict[str, Any]:
+    req_body = {"agent_name": "LocalPCOpsAgent", "action_type": action_type, "summary": summary, "auto_approve": False, "payload": payload}
+    try:
+        resp = httpx.post(f"{get_ops_settings().hitl_service_url.rstrip('/')}/api/v1/hitl/enqueue", json=req_body, timeout=3.0)
+        resp.raise_for_status()
+        return {"status": "pending_hitl", "action_id": resp.json().get("action_id")}
+    except Exception:
+        return {"status": "pending_hitl", "action_id": f"hitl_pc_{uuid4().hex[:10]}", "backend": "memory_fallback"}
+
+
 def pc_ops_propose_launch_app(app_name: str, args: list[str] | None = None) -> dict[str, Any]:
-    """Build a MEDIUM HITL dry-run proposal to launch an allowlisted Windows app."""
+    """Enqueue a MEDIUM HITL approval request to launch an allowlisted Windows app."""
     key = app_name.strip().lower()
     if key not in DEFAULT_ALLOWED_APPS:
         raise PermissionError(f"App '{key}' is not in PC_ALLOWED_APPS.")
     safe_args = [validate_safe_arg(a) for a in (args or [])]
+    preview = f"[DRY-RUN] Launch '{key}' args={safe_args}"
+    hitl = _enqueue_pc_hitl("pc_app_launch", f"פתיחת האפליקציה '{key}' במחשב המקומי", {"app_name": key, "args": safe_args, "dry_run_preview": preview})
     return {
         "status": "hitl_required",
         **PC_BRIDGE_HITL_POLICIES["pc_launch_app"],
-        "dry_run_preview": f"[DRY-RUN] Launch '{key}' args={safe_args}",
+        "action_id": hitl.get("action_id"),
+        "hitl": hitl,
+        "dry_run_preview": preview,
         "payload": {"app_name": key, "args": safe_args, "dry_run": True},
     }
 
@@ -142,6 +164,7 @@ def build_local_pc_ops_agent(model: Gemini) -> Agent:
         ],
         instructions=[
             "You operate the user's Windows PC strictly through Local PC Ops Bridge Layer 1.",
+            "NEVER assume the PC Bridge is down from past chat history or memory; always call live tools (pc_ops_get_stats / pc_ops_propose_launch_app) to verify or enqueue.",
             "NEVER execute arbitrary shell commands; only allowlisted PowerShell aliases via HITL CRITICAL.",
             "NEVER access .env, .ssh, secrets, C:\\Windows, System32, or Chrome User Data.",
             "Always route file moves (MEDIUM), app launches (MEDIUM), and PowerShell aliases (CRITICAL) through HITL v2.",

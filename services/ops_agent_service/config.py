@@ -113,6 +113,11 @@ class OpsAgentSettings(BaseSettings):
     mcp_garmin_cmd: str = ""
     mcp_rss_cmd: str = ""
 
+    # Android Phone Bridge (MacroDroid HTTPS webhook + allowlist)
+    phone_bridge_webhook_url: str = ""
+    phone_bridge_token: str = ""
+    phone_allowed_apps: str = ""
+
 
 @lru_cache
 def get_ops_settings() -> OpsAgentSettings:
