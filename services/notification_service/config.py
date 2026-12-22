@@ -53,6 +53,10 @@ class NotificationSettings(BaseSettings):
     phone_bridge_token: str = ""
     phone_allowed_apps: str = "waze,whatsapp,spotify,youtube,maps,gmail,calendar,camera,clock"
 
+    # Smart Routines & Context Macros (/macro)
+    macro_enabled: bool = True
+    macro_catalog_json: str = ""
+
 
 @lru_cache
 def get_notification_settings() -> NotificationSettings:
