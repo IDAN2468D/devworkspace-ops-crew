@@ -48,6 +48,11 @@ class NotificationSettings(BaseSettings):
     pc_bridge_url: str = "http://host.docker.internal:8787"
     pc_bridge_secret: str = ""
 
+    # Android Auto-Launcher (MacroDroid HTTPS Webhook + Deep-Link fallback)
+    phone_bridge_webhook_url: str = ""
+    phone_bridge_token: str = ""
+    phone_allowed_apps: str = "waze,whatsapp,spotify,youtube,maps,gmail,calendar,camera,clock"
+
 
 @lru_cache
 def get_notification_settings() -> NotificationSettings:

@@ -128,7 +128,7 @@ data:
   PC_BRIDGE_URL: "http://host.docker.internal:8787"
   PC_BRIDGE_PORT: "8787"
   PC_ALLOWED_ROOTS: ""
-  PC_ALLOWED_APPS: "vscode,chrome,antigravity,spotify,terminal,notepad"
+  PC_ALLOWED_APPS: "vscode,chrome,antigravity,spotify,terminal,notepad,postman,docker,cursor,edge,explorer,calc,whatsapp,telegram,discord,teams"
   # Phase 19: Webhook Ingestion Service (signing secrets belong strictly in Secret)
   WEBHOOK_INGESTION_SERVICE_URL: "http://webhook-ingestion-service:8010"
   WEBHOOK_INGESTION_PORT: "8010"
