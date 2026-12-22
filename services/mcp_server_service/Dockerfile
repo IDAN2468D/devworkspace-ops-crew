@@ -18,6 +18,7 @@ COPY services/ops_agent_service/knowledge_graph.py ./services/ops_agent_service/
 COPY services/ops_agent_service/playbook_compiler.py ./services/ops_agent_service/playbook_compiler.py
 COPY services/ops_agent_service/service_catalog.py ./services/ops_agent_service/service_catalog.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
+COPY services/notification_service ./services/notification_service
 COPY services/mcp_server_service ./services/mcp_server_service
 
 RUN mkdir -p /app/data
