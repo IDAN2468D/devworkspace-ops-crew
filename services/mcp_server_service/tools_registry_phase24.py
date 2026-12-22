@@ -1,7 +1,8 @@
-"""Phase 24 MCP tool specification (1 Read-Only OpenSpec drift gate tool; 49 -> 50)."""
+"""Phase 24 MCP tool specifications (OpenSpec drift gate + Context Macro preview; 49 -> 51)."""
 
 from typing import Any
 
+from services.mcp_server_service.tools_macros import preview_context_macro
 from services.mcp_server_service.tools_openspec_drift import check_openspec_drift
 
 _RO_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
@@ -26,6 +27,21 @@ PHASE24_TOOL_SPECS: dict[str, dict[str, Any]] = {
                 "repo_root": {"type": "string", "default": "."},
             },
             "required": ["changed_files"],
+        },
+        "required_roles": _RO_ROLES,
+    },
+    "preview_context_macro": {
+        "fn": preview_context_macro,
+        "description": (
+            "List available Smart Routines & Context Macros or return a zero-side-effect "
+            "dry-run preview with risk levels and allowlist checks (Read-Only)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "macro_name": {"type": "string", "default": ""},
+                "tenant_id": {"type": "string", "default": "default"},
+            },
         },
         "required_roles": _RO_ROLES,
     },

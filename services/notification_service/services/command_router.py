@@ -8,6 +8,7 @@ from typing import Any
 from services.notification_service import multimodal
 from services.notification_service.services import (
     il_commands,
+    macro_commands,
     memory_commands,
     pc_commands,
     phase16_commands,
@@ -92,7 +93,7 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
 
@@ -104,6 +105,8 @@ async def _dispatch_slash_command(
         return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/phone":
         return await phone_commands.handle_phone_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
+    if cmd == "/macro":
+        return await macro_commands.handle_macro_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/memory":
         return await memory_commands.handle_memory_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/il":
@@ -151,20 +154,14 @@ async def _dispatch_slash_command(
 
     if cmd == "/voice":
         low = args.lower()
-        settings.telegram_voice_reply_enabled = (
-            True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_voice_reply_enabled
-        )
-        state_txt = "מופעל 🔊" if settings.telegram_voice_reply_enabled else "כבוי 🔇"
-        await send_safe(chat_id, f"🎙️ מענה קולי אוטומטי בטלגרם כעת: **{state_txt}**")
+        settings.telegram_voice_reply_enabled = True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_voice_reply_enabled
+        await send_safe(chat_id, f"🎙️ מענה קולי אוטומטי בטלגרם כעת: **{'מופעל 🔊' if settings.telegram_voice_reply_enabled else 'כבוי 🔇'}**")
         return {"ok": True, "source": "telegram", "type": "voice_toggle", "voice_enabled": settings.telegram_voice_reply_enabled}
 
     if cmd == "/email":
         low = args.lower()
-        settings.telegram_email_notifications_enabled = (
-            True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_email_notifications_enabled
-        )
-        state_txt = "מופעלות 📧" if settings.telegram_email_notifications_enabled else "כבויות 🔕"
-        await send_safe(chat_id, f"📬 התראות מייל אוטומטיות על פעולות בטלגרם כעת: **{state_txt}**")
+        settings.telegram_email_notifications_enabled = True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_email_notifications_enabled
+        await send_safe(chat_id, f"📬 התראות מייל אוטומטיות על פעולות בטלגרם כעת: **{'מופעלות 📧' if settings.telegram_email_notifications_enabled else 'כבויות 🔕'}**")
         return {"ok": True, "source": "telegram", "type": "email_toggle", "email_notifications_enabled": settings.telegram_email_notifications_enabled}
 
     if cmd == "/edit":

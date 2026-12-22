@@ -59,6 +59,8 @@ TOPIC_PC_SCREEN_CAPTURED = "pc.screen.captured"
 # Phase 23 topics (Israel Life-Ops Service)
 TOPIC_LIFEOPS_IL_ALERT = "lifeops.il.alert"
 TOPIC_LIFEOPS_IL_BRIEFING = "lifeops.il.briefing"
+# Smart Routines & Context Macros
+TOPIC_MACRO_EXECUTED = "macro.executed"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -113,4 +115,5 @@ ALL_TOPICS = [
     TOPIC_PC_SCREEN_CAPTURED,
     TOPIC_LIFEOPS_IL_ALERT,
     TOPIC_LIFEOPS_IL_BRIEFING,
+    TOPIC_MACRO_EXECUTED,
 ]
