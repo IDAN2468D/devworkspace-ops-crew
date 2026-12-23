@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css?v=phase16" />
   <script src="app.js?v=phase16" defer></script>
   <script src="command_center.js?v=phase25" defer></script>
+  <script src="command_center_live.js?v=phase25" defer></script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -70,6 +71,22 @@
         <button id="ccDriveBtn" class="ghost-btn" type="button">תדריך נסיעה (Read-Only)</button>
       </div>
       <div id="ccBriefingOut" class="component-list"></div>
+      <div class="timeline-wrap">
+        <div class="timeline-head">
+          <span>זרם חי (SSE Metadata Only)</span>
+          <span id="ccSseBadge" class="cc-badge cc-offline">מתחבר...</span>
+        </div>
+        <ul id="ccLiveFeed" class="event-timeline">
+          <li class="empty-note">ממתין לאירוע snapshot ראשון...</li>
+        </ul>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-head">
+          <span>הפעלה מהירה (Quick Macros)</span>
+          <span class="mono-meta">Admin • dry_run</span>
+        </div>
+        <div id="ccQuickMacros" class="action-row"></div>
+      </div>
       <div class="timeline-wrap">
         <div class="timeline-head">
           <span>שגרות חכמות (Macros)</span>

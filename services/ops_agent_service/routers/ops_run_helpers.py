@@ -14,6 +14,7 @@ from pydantic import Field
 
 from services.ops_agent_service.agents_pc_ops import build_local_pc_ops_agent
 from services.ops_agent_service.agents_phone_ops import build_phone_ops_agent, is_phone_ops_prompt
+from services.ops_agent_service.agents_vision_debug import is_vision_debug_prompt
 from services.ops_agent_service.domain_router import classify_domains
 from services.ops_agent_service.mcp_client import (
     MCP_CALLER_HEADER,
@@ -100,8 +101,8 @@ def _extract_mcp_headers(request: Request) -> tuple[str, str, str]:
 
 
 def is_pc_ops_prompt(prompt: str) -> bool:
-    """Return True when bilingual domain routing classifies the prompt as local PC or phone ops."""
-    return "pc_ops" in classify_domains(prompt) or is_phone_ops_prompt(prompt)
+    """Return True when bilingual domain routing classifies the prompt as local PC, vision debug, or phone ops."""
+    return "pc_ops" in classify_domains(prompt) or is_phone_ops_prompt(prompt) or is_vision_debug_prompt(prompt)
 
 
 def resolve_ops_runner(ops_main: Any, *, use_fast: bool, prompt: str) -> Any:

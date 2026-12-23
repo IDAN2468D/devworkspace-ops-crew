@@ -17,9 +17,12 @@ COPY services/ops_agent_service/kg_store.py ./services/ops_agent_service/kg_stor
 COPY services/ops_agent_service/knowledge_graph.py ./services/ops_agent_service/knowledge_graph.py
 COPY services/ops_agent_service/playbook_compiler.py ./services/ops_agent_service/playbook_compiler.py
 COPY services/ops_agent_service/service_catalog.py ./services/ops_agent_service/service_catalog.py
+COPY services/ops_agent_service/agents_vision_debug.py ./services/ops_agent_service/agents_vision_debug.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
+COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
+COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_service/pc_health_watchdog.py
 COPY services/notification_service ./services/notification_service
 COPY services/mcp_server_service ./services/mcp_server_service
 

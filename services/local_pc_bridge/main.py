@@ -23,25 +23,12 @@ from services.local_pc_bridge.executors import (
     read_text_file,
     run_ps_alias,
 )
+from services.local_pc_bridge.file_relay_router import router as file_relay_router
 from services.local_pc_bridge.gui_executors import capture_screen, execute_gui_action, list_windows
+from services.local_pc_bridge.health_watchdog_router import router as health_watchdog_router
 from services.local_pc_bridge.security_guard import KillSwitchState, verify_bridge_hmac
-from shared.schemas_phase18 import (
-    PCAppLaunchRequest,
-    PCBridgeHealth,
-    PCExecutionResult,
-    PCFileListRequest,
-    PCFileMoveRequest,
-    PCFileReadRequest,
-    PCPowerShellRequest,
-    PCSystemStats,
-)
-from shared.schemas_phase22 import (
-    PCGuiActionRequest,
-    PCGuiActionResult,
-    PCScreenCaptureRequest,
-    PCScreenCaptureResult,
-    PCWindowInfo,
-)
+from shared import schemas_phase18 as s18
+from shared import schemas_phase22 as s22
 
 HMAC_TIMESTAMP_HEADER = "X-PC-Bridge-Timestamp"
 HMAC_SIGNATURE_HEADER = "X-PC-Bridge-Signature"
@@ -95,9 +82,9 @@ def create_app(
             )
         return await call_next(request)
 
-    @bridge_app.get("/health", response_model=PCBridgeHealth)
-    def health() -> PCBridgeHealth:
-        return PCBridgeHealth(
+    @bridge_app.get("/health", response_model=s18.PCBridgeHealth)
+    def health() -> s18.PCBridgeHealth:
+        return s18.PCBridgeHealth(
             status="killed" if ks.killed else "ok",
             hostname=socket.gethostname(),
             os_version=platform.platform(),
@@ -106,44 +93,44 @@ def create_app(
             allowed_apps=list(cfg.parsed_allowed_apps().keys()),
         )
 
-    @bridge_app.get("/pc/stats", response_model=PCSystemStats)
-    def pc_stats() -> PCSystemStats:
+    @bridge_app.get("/pc/stats", response_model=s18.PCSystemStats)
+    def pc_stats() -> s18.PCSystemStats:
         return get_system_stats()
 
-    @bridge_app.post("/pc/files/list", response_model=PCExecutionResult)
-    def pc_files_list(req: PCFileListRequest) -> PCExecutionResult:
+    @bridge_app.post("/pc/files/list", response_model=s18.PCExecutionResult)
+    def pc_files_list(req: s18.PCFileListRequest) -> s18.PCExecutionResult:
         try:
             return list_files(req, cfg.parsed_allowed_roots())
         except Exception as exc:
             _handle_exec_error(exc)
             raise
 
-    @bridge_app.post("/pc/files/read", response_model=PCExecutionResult)
-    def pc_files_read(req: PCFileReadRequest) -> PCExecutionResult:
+    @bridge_app.post("/pc/files/read", response_model=s18.PCExecutionResult)
+    def pc_files_read(req: s18.PCFileReadRequest) -> s18.PCExecutionResult:
         try:
             return read_text_file(req, cfg.parsed_allowed_roots())
         except Exception as exc:
             _handle_exec_error(exc)
             raise
 
-    @bridge_app.post("/pc/files/move", response_model=PCExecutionResult)
-    def pc_files_move(req: PCFileMoveRequest) -> PCExecutionResult:
+    @bridge_app.post("/pc/files/move", response_model=s18.PCExecutionResult)
+    def pc_files_move(req: s18.PCFileMoveRequest) -> s18.PCExecutionResult:
         try:
             return move_file(req, cfg.parsed_allowed_roots())
         except Exception as exc:
             _handle_exec_error(exc)
             raise
 
-    @bridge_app.post("/pc/apps/launch", response_model=PCExecutionResult)
-    def pc_apps_launch(req: PCAppLaunchRequest) -> PCExecutionResult:
+    @bridge_app.post("/pc/apps/launch", response_model=s18.PCExecutionResult)
+    def pc_apps_launch(req: s18.PCAppLaunchRequest) -> s18.PCExecutionResult:
         try:
             return launch_app(req, cfg.parsed_allowed_apps())
         except Exception as exc:
             _handle_exec_error(exc)
             raise
 
-    @bridge_app.post("/pc/powershell/run", response_model=PCExecutionResult)
-    def pc_powershell_run(req: PCPowerShellRequest) -> PCExecutionResult:
+    @bridge_app.post("/pc/powershell/run", response_model=s18.PCExecutionResult)
+    def pc_powershell_run(req: s18.PCPowerShellRequest) -> s18.PCExecutionResult:
         try:
             return run_ps_alias(req, cfg.parsed_allowed_ps_aliases())
         except Exception as exc:
@@ -157,20 +144,20 @@ def create_app(
         snap = ks.activate(reason=reason, triggered_by=triggered_by)
         return {"status": "killed", **snap}
 
-    @bridge_app.get("/pc/gui/windows", response_model=list[PCWindowInfo])
-    def pc_gui_windows() -> list[PCWindowInfo]:
+    @bridge_app.get("/pc/gui/windows", response_model=list[s22.PCWindowInfo])
+    def pc_gui_windows() -> list[s22.PCWindowInfo]:
         return list_windows(cfg.parsed_allowed_gui_windows(), offline_mock=cfg.pc_gui_offline_mock)
 
-    @bridge_app.post("/pc/gui/screen", response_model=PCScreenCaptureResult)
-    def pc_gui_screen(req: PCScreenCaptureRequest = Body(default_factory=PCScreenCaptureRequest)) -> PCScreenCaptureResult:
+    @bridge_app.post("/pc/gui/screen", response_model=s22.PCScreenCaptureResult)
+    def pc_gui_screen(req: s22.PCScreenCaptureRequest = Body(default_factory=s22.PCScreenCaptureRequest)) -> s22.PCScreenCaptureResult:
         try:
             return capture_screen(req, cfg)
         except Exception as exc:
             _handle_exec_error(exc)
             raise
 
-    @bridge_app.post("/pc/gui/action", response_model=PCGuiActionResult)
-    def pc_gui_action(req: PCGuiActionRequest) -> PCGuiActionResult:
+    @bridge_app.post("/pc/gui/action", response_model=s22.PCGuiActionResult)
+    def pc_gui_action(req: s22.PCGuiActionRequest) -> s22.PCGuiActionResult:
         try:
             return execute_gui_action(req, cfg)
         except Exception as exc:
@@ -178,6 +165,8 @@ def create_app(
             raise
 
     bridge_app.include_router(clipboard_router)
+    bridge_app.include_router(file_relay_router)
+    bridge_app.include_router(health_watchdog_router)
     return bridge_app
 
 

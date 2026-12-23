@@ -21,24 +21,23 @@ HARD_DENY_SUBSTRINGS: tuple[str, ...] = (
     "id_ed25519",
 )
 
-HARD_DENY_SEGMENTS: frozenset[str] = frozenset(
-    {".ssh", "secrets", "system32", "syswow64"}
-)
-
+HARD_DENY_SEGMENTS: frozenset[str] = frozenset({".ssh", "secrets", "system32", "syswow64"})
+SENSITIVE_WINDOW_KEYWORDS: tuple[str, ...] = ("1password", "bitwarden", "keepass", "incognito", "inprivate", ".env")
 SHELL_META_CHARS: tuple[str, ...] = (";", "|", "&", "`", "$", ">", "<", "\n", "\r", "\x00")
-
 FORBIDDEN_PS_TOKENS: tuple[str, ...] = (
-    "encodedcommand",
-    "-enc",
-    "iex",
-    "invoke-expression",
-    "downloadstring",
-    "frombase64string",
-    "remove-item",
-    "rm -rf",
+    "encodedcommand", "-enc", "iex", "invoke-expression",
+    "downloadstring", "frombase64string", "remove-item", "rm -rf",
 )
-
 _ENV_SEGMENT_RE = re.compile(r"^\.env(\..+)?$", re.IGNORECASE)
+
+
+def is_sensitive_window_title(window_title: str) -> tuple[bool, str | None]:
+    """Return (True, matched_keyword) if active window title indicates sensitive/private content."""
+    low = (window_title or "").strip().lower()
+    for kw in SENSITIVE_WINDOW_KEYWORDS:
+        if kw in low:
+            return True, kw
+    return False, None
 
 
 def _normalize_slash(value: str) -> str:

@@ -13,7 +13,16 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, status
 
 from services.api_gateway.webhooks_proxy import proxy_webhook_if_enabled
-from shared.events import TOPIC_WEBHOOK_GITHUB_RECEIVED, KafkaEventBus
+from services.scheduler_service.pr_drift_autofix import (
+    DEFAULT_PR_DEDUP,
+    SUPPORTED_PR_ACTIONS,
+    evaluate_pr_webhook_autofix,
+)
+from shared.events import (
+    TOPIC_WEBHOOK_GITHUB_RECEIVED,
+    KafkaEventBus,
+)
+from shared.events_topics import TOPIC_PR_DRIFT_WEBHOOK_EVALUATED
 
 logger = logging.getLogger(__name__)
 
@@ -81,13 +90,17 @@ def register_github_webhook(router: APIRouter, settings: Any, event_bus: KafkaEv
                     f"on repository '{repo}' (branch: {details['head_branch'] or 'unknown'}, "
                     f"run_id: {details['run_id']}). Investigate the failure and propose actions."
                 )
-        elif github_event == "pull_request" and action in {"opened", "synchronize"}:
+        elif github_event == "pull_request" and action in SUPPORTED_PR_ACTIONS:
             pr = payload.get("pull_request") or {}
-            pr_number = payload.get("number") or pr.get("number")
+            pr_number = int(payload.get("number") or pr.get("number") or 0)
             pr_title, pr_body = str(pr.get("title", "")), str(pr.get("body") or "")
+            head_sha = str((pr.get("head") or {}).get("sha") or "").strip()
+            changed_files = [str(f) for f in (payload.get("changed_files") or pr.get("changed_files") or []) if f]
+            if head_sha and pr_number > 0 and DEFAULT_PR_DEDUP.is_duplicate(repo, pr_number, head_sha):
+                return {"status": "duplicate_ignored", "event": github_event, "repository": repo, "pr_number": pr_number, "head_sha": head_sha}
             details = {
                 "pr_number": pr_number, "title": pr_title, "html_url": pr.get("html_url", ""),
-                "author": (pr.get("user") or {}).get("login", ""),
+                "author": (pr.get("user") or {}).get("login", ""), "head_sha": head_sha,
                 "head_ref": (pr.get("head") or {}).get("ref", ""), "base_ref": (pr.get("base") or {}).get("ref", ""),
             }
             triage_kind = f"pull_request_{action}"
@@ -96,6 +109,19 @@ def register_github_webhook(router: APIRouter, settings: Any, event_bus: KafkaEv
                 f"{UNTRUSTED_WEBHOOK_RULE}\nGitHub Pull Request #{pr_number} was {action} on repository '{repo}'. "
                 f"Review the PR metadata below and propose any required ops actions:\n{pr_untrusted}"
             )
+            if (head_sha or changed_files) and pr_number > 0:
+                autofix = evaluate_pr_webhook_autofix(
+                    pr_number=pr_number, changed_files=changed_files, repo=repo,
+                    head_sha=head_sha, dry_run=True, run_drift_check=bool(changed_files),
+                )
+                details["drift_verdict"] = autofix.verdict
+                details["has_drift"] = autofix.has_drift
+                await event_bus.publish(
+                    topic=TOPIC_PR_DRIFT_WEBHOOK_EVALUATED,
+                    event_type=TOPIC_PR_DRIFT_WEBHOOK_EVALUATED,
+                    payload=autofix.model_dump(mode="json"),
+                    key=f"{repo}#{pr_number}:{head_sha[:12]}",
+                )
         elif github_event == "issue_comment" and action == "created":
             comment, issue = payload.get("comment") or {}, payload.get("issue") or {}
             details = {
