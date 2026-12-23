@@ -165,21 +165,24 @@ def get_system_stats() -> PCSystemStats:
     disk_target = Path.home().anchor or str(Path.cwd())
     disk_free_gb = round(shutil.disk_usage(disk_target).free / (1024**3), 2)
     try:
+        import time
+
         import psutil  # type: ignore[import-untyped]
 
-        cpu = float(psutil.cpu_percent(interval=0.1))
+        cpu = float(psutil.cpu_percent(interval=0.05))
         ram = float(psutil.virtual_memory().percent)
         procs: list[dict[str, Any]] = []
+        deadline = time.monotonic() + 1.2
         for proc in psutil.process_iter(["pid", "name", "memory_percent"]):
+            if time.monotonic() > deadline:
+                break
             info = proc.info
-            procs.append(
-                {
-                    "pid": info.get("pid"),
-                    "name": info.get("name") or "unknown",
-                    "cpu_percent": 0.0,
-                    "memory_percent": round(float(info.get("memory_percent") or 0.0), 2),
-                }
-            )
+            procs.append({
+                "pid": info.get("pid"),
+                "name": info.get("name") or "unknown",
+                "cpu_percent": 0.0,
+                "memory_percent": round(float(info.get("memory_percent") or 0.0), 2),
+            })
         procs.sort(key=lambda item: item["memory_percent"], reverse=True)
         return PCSystemStats(
             cpu_percent=round(min(100.0, max(0.0, cpu)), 2),
@@ -189,8 +192,6 @@ def get_system_stats() -> PCSystemStats:
         )
     except Exception:
         return PCSystemStats(
-            cpu_percent=0.0,
-            ram_percent=0.0,
-            disk_free_gb=disk_free_gb,
+            cpu_percent=0.0, ram_percent=0.0, disk_free_gb=disk_free_gb,
             top_processes=[{"pid": os.getpid(), "name": "python", "cpu_percent": 0.0}],
         )
