@@ -11,6 +11,7 @@ from services.memory_consolidation_service.config import (
     MemoryConsolidationSettings,
     get_memory_settings,
 )
+from services.memory_consolidation_service.conflict_inbox import DEFAULT_CONFLICT_INBOX
 from services.memory_consolidation_service.store import (
     ChromaSyncAdapter,
     InMemoryMemoryStore,
@@ -23,6 +24,7 @@ from shared.events_topics import TOPIC_HITL_ACTION_DECIDED, TOPIC_OPS_RUN_COMPLE
 from shared.observability import register_observability
 from shared.rbac import extract_tenant_context
 from shared.schemas import DomainEvent
+from shared.schemas_memory_conflicts import MemoryConflictResolutionRequest
 from shared.schemas_phase21 import (
     MemoryCategory,
     MemoryConsolidationBatch,
@@ -145,6 +147,34 @@ def create_app(
         if result is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Memory fact '{fact_id}' not found.")
         return result
+
+    @svc_app.get("/memory/conflicts")
+    def list_conflicts(
+        request: Request,
+        x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+        tenant_id: str | None = Query(default=None),
+        include_resolved: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        resolved = _resolve_tenant(request, tenant_id or x_tenant_id or "default", svc_cfg)
+        return DEFAULT_CONFLICT_INBOX.list_conflicts(resolved, include_resolved=include_resolved).model_dump(mode="json")
+
+    @svc_app.post("/memory/conflicts/{conflict_id}/resolve")
+    def resolve_conflict_endpoint(
+        conflict_id: str,
+        body: MemoryConflictResolutionRequest,
+        request: Request,
+        x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    ) -> dict[str, Any]:
+        resolved = _resolve_tenant(request, body.tenant_id or x_tenant_id or "default", svc_cfg)
+        item, err = DEFAULT_CONFLICT_INBOX.resolve_conflict(
+            conflict_id, decision=body.decision, tenant_id=resolved,
+            role=body.role, requested_by=body.requested_by,
+        )
+        if err and err.startswith("FORBIDDEN"):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err)
+        if err == "NOT_FOUND" or item is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Conflict '{conflict_id}' not found.")
+        return {"ok": True, "conflict": item.model_dump(mode="json")}
 
     return svc_app
 

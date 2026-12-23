@@ -70,6 +70,11 @@ TOPIC_PR_DRIFT_WEBHOOK_EVALUATED = "pr.drift.webhook.evaluated"
 TOPIC_FILE_RELAYED = "file.relayed"
 TOPIC_PC_VISION_DIAGNOSED = "pc.vision.diagnosed"
 TOPIC_PC_HEALTH_ALERT = "pc.health.alert"
+# Phase 26 Ops Intelligence Suite
+TOPIC_VOICE_HANDSFREE_EXECUTED = "voice.handsfree.executed"
+TOPIC_PC_FOCUS_SESSION = "pc.focus.session"
+TOPIC_RECEIPT_BUDGET_SYNCED = "receipt.budget.synced"
+TOPIC_DEV_DOCTOR_REPORTED = "dev.doctor.reported"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -131,4 +136,8 @@ ALL_TOPICS = [
     TOPIC_FILE_RELAYED,
     TOPIC_PC_VISION_DIAGNOSED,
     TOPIC_PC_HEALTH_ALERT,
+    TOPIC_VOICE_HANDSFREE_EXECUTED,
+    TOPIC_PC_FOCUS_SESSION,
+    TOPIC_RECEIPT_BUDGET_SYNCED,
+    TOPIC_DEV_DOCTOR_REPORTED,
 ]

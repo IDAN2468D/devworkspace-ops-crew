@@ -14,7 +14,7 @@ from shared.schemas_phase21 import MemoryQueryRequest
 
 logger = logging.getLogger(__name__)
 
-MEMORY_HELP_LINE = "- `/memory [list | search <שאילתה> | forget <fact_id>]` — צפייה וניהול זיכרון ארוך-טווח"
+MEMORY_HELP_LINE = "- `/memory [list | search <שאילתה> | conflicts | forget <fact_id>]` — צפייה וניהול זיכרון ארוך-טווח"
 _VALID_CATEGORIES = frozenset({"episodic", "semantic", "procedural", "preference", "decision"})
 _SECRET_PAT = re.compile(r"(\b(AIza|sk-|ghp_)[0-9A-Za-z\-_]{16,}\b|Bearer\s+\S+|(password|secret|api_key)\s*[:=]\s*\S+)", re.I)
 
@@ -117,6 +117,27 @@ async def handle_memory_command(
         if send_fn:
             await send_fn(chat_id, _format_facts(facts, f"🔎 תוצאות חיפוש זיכרון '{rest}' ({len(facts)}, {mode}):"))
         return {"ok": True, "source": "telegram", "type": "memory_search", "mode": mode, "query": rest, "count": len(facts), "facts": facts}
+
+    if sub == "conflicts":
+        from services.memory_consolidation_service.conflict_inbox import DEFAULT_CONFLICT_INBOX
+
+        digest = DEFAULT_CONFLICT_INBOX.list_conflicts(tenant_id=tenant_id)
+        if not digest.conflicts:
+            if send_fn:
+                await send_fn(chat_id, "🧠 אין סתירות זיכרון פתוחות כרגע.")
+            return {"ok": True, "source": "telegram", "type": "memory_conflicts", "open_count": 0, "conflicts": []}
+        first = digest.conflicts[0]
+        kb = {"inline_keyboard": [[
+            {"text": "Keep New", "callback_data": f"mem_resolve:{first.conflict_id}:keep_new"},
+            {"text": "Keep Old", "callback_data": f"mem_resolve:{first.conflict_id}:keep_old"},
+            {"text": "Forget", "callback_data": f"mem_resolve:{first.conflict_id}:forget"},
+        ]]}
+        lines = [f"⚖️ **תיבת סתירות זיכרון ({digest.open_count} פתוחות):**"]
+        for item in digest.conflicts[:5]:
+            lines.append(f"• `{item.conflict_id}` [{item.subject_key}]: ישן=`{item.old_fact_text[:60]}` | חדש=`{item.new_fact_text[:60]}`")
+        if send_fn:
+            await send_fn(chat_id, "\n".join(lines), reply_markup=kb)
+        return {"ok": True, "source": "telegram", "type": "memory_conflicts", "open_count": digest.open_count, "conflicts": [c.model_dump(mode="json") for c in digest.conflicts], "reply_markup": kb}
 
     if sub == "forget":
         if user_role.strip().lower() not in {"developer", "admin"}:

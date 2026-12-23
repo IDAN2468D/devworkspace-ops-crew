@@ -24,6 +24,10 @@ COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_servic
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
 COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_service/pc_health_watchdog.py
 COPY services/notification_service ./services/notification_service
+COPY services/voice_agent/__init__.py ./services/voice_agent/__init__.py
+COPY services/voice_agent/tools_handsfree.py ./services/voice_agent/tools_handsfree.py
+COPY services/document_ingestion_service ./services/document_ingestion_service
+COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/mcp_server_service ./services/mcp_server_service
 
 RUN mkdir -p /app/data
