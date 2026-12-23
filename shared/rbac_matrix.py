@@ -76,6 +76,7 @@ _PHASE23_READ_ONLY_MCP_TOOLS = frozenset({
 _PHASE24_READ_ONLY_MCP_TOOLS = frozenset({
     "check_openspec_drift",
     "preview_context_macro",
+    "generate_proactive_briefing",
 })
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart",
