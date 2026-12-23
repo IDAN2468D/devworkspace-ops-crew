@@ -1,4 +1,4 @@
-"""Phase 24 MCP tool specs (OpenSpec drift, Macro, Briefing 2.0, Clipboard, PR review; 49 -> 54)."""
+"""Phase 24-25 MCP tool specs (49 -> 54 -> 59)."""
 
 from typing import Any
 
@@ -7,6 +7,7 @@ from services.mcp_server_service.tools_clipboard import clipboard_relay
 from services.mcp_server_service.tools_macros import preview_context_macro
 from services.mcp_server_service.tools_openspec_drift import check_openspec_drift
 from services.mcp_server_service.tools_pr_reviewer import review_pr_spec_drift
+from services.mcp_server_service.tools_registry_phase25 import PHASE25_TOOL_SPECS
 
 _RO_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
 
@@ -77,4 +78,5 @@ PHASE24_TOOL_SPECS: dict[str, dict[str, Any]] = {
         },
         "required_roles": _RO_ROLES,
     },
+    **PHASE25_TOOL_SPECS,
 }

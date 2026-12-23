@@ -65,6 +65,11 @@ TOPIC_MACRO_EXECUTED = "macro.executed"
 TOPIC_BRIEFING_V2_GENERATED = "briefing.v2.generated"
 # Smart Clipboard Relay
 TOPIC_CLIPBOARD_RELAYED = "clipboard.relayed"
+# Phase 25 Ops Automation Suite
+TOPIC_PR_DRIFT_WEBHOOK_EVALUATED = "pr.drift.webhook.evaluated"
+TOPIC_FILE_RELAYED = "file.relayed"
+TOPIC_PC_VISION_DIAGNOSED = "pc.vision.diagnosed"
+TOPIC_PC_HEALTH_ALERT = "pc.health.alert"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -122,4 +127,8 @@ ALL_TOPICS = [
     TOPIC_MACRO_EXECUTED,
     TOPIC_BRIEFING_V2_GENERATED,
     TOPIC_CLIPBOARD_RELAYED,
+    TOPIC_PR_DRIFT_WEBHOOK_EVALUATED,
+    TOPIC_FILE_RELAYED,
+    TOPIC_PC_VISION_DIAGNOSED,
+    TOPIC_PC_HEALTH_ALERT,
 ]

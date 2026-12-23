@@ -9,10 +9,12 @@ from services.notification_service import multimodal
 from services.notification_service.services import (
     briefing_v2_commands,
     clipboard_commands,
+    file_relay_commands,
     il_commands,
     macro_commands,
     memory_commands,
     pc_commands,
+    pc_health_commands,
     phase16_commands,
     phone_commands,
     pr_review_commands,
@@ -92,29 +94,31 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
-    if cmd == "/weather":
-        return await handle_weather_command(chat_id, args)
-    if cmd == "/ops":
-        return await handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by)
-    if cmd == "/pc":
-        return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
-    if cmd == "/phone":
-        return await phone_commands.handle_phone_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
-    if cmd == "/clip":
-        return await clipboard_commands.handle_clip_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe)
-    if cmd == "/pr":
-        return await pr_review_commands.handle_pr_command(chat_id, args, send_fn=send_safe)
-    if cmd == "/briefing":
-        return await briefing_v2_commands.handle_briefing_command(chat_id, args, send_fn=send_safe)
-    if cmd == "/macro":
-        return await macro_commands.handle_macro_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
-    if cmd == "/memory":
-        return await memory_commands.handle_memory_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe)
-    if cmd == "/il":
-        return await il_commands.handle_il_command(chat_id, args, send_fn=send_safe)
+    simple_cmds = {
+        "/weather": lambda: handle_weather_command(chat_id, args),
+        "/ops": lambda: handle_ops_command(chat_id, args, user_role=user_role, requested_by=requested_by),
+        "/pc": lambda: pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe),
+        "/pchealth": lambda: pc_health_commands.handle_pchealth_command(chat_id, args, send_fn=send_safe),
+        "/phone": lambda: phone_commands.handle_phone_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe),
+        "/clip": lambda: clipboard_commands.handle_clip_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe),
+        "/drop": lambda: file_relay_commands.handle_drop_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe),
+        "/pr": lambda: pr_review_commands.handle_pr_command(chat_id, args, send_fn=send_safe),
+        "/briefing": lambda: briefing_v2_commands.handle_briefing_command(chat_id, args, send_fn=send_safe),
+        "/macro": lambda: macro_commands.handle_macro_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe),
+        "/memory": lambda: memory_commands.handle_memory_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe),
+        "/il": lambda: il_commands.handle_il_command(chat_id, args, send_fn=send_safe),
+        "/jobs": lambda: telegram_commands._handle_jobs_command(chat_id),
+        "/trigger": lambda: telegram_commands._handle_trigger_command(chat_id, args),
+        "/pending": lambda: telegram_commands._handle_pending_command(chat_id),
+        "/approve_low": lambda: handle_approve_low_command(chat_id, args=args, send_fn=send_safe),
+        "/call": lambda: voice_call_handler.handle_voice_call_command(chat_id, user_id, send_fn=send_safe),
+        "/clear": lambda: telegram_commands._handle_clear_session_command(chat_id),
+    }
+    if cmd in simple_cmds:
+        return await simple_cmds[cmd]()
     if cmd in phase16_commands.PHASE16_COMMANDS:
         return await phase16_commands.handle_phase16_command(cmd, chat_id, args, send_safe, control_plane_url=settings.control_plane_url)
 
@@ -132,47 +136,30 @@ async def _dispatch_slash_command(
             return {"ok": False, "source": "telegram", "type": "schedule", "error": str(exc)}
         return await telegram_commands._handle_schedule_command(chat_id, parsed)
 
-    if cmd == "/jobs":
-        return await telegram_commands._handle_jobs_command(chat_id)
-    if cmd == "/trigger":
-        return await telegram_commands._handle_trigger_command(chat_id, args)
     if cmd in ("/deletejob", "/unschedule"):
         return await telegram_commands._handle_delete_job_command(chat_id, args)
-    if cmd == "/pending":
-        return await telegram_commands._handle_pending_command(chat_id)
-    if cmd == "/approve_low":
-        return await handle_approve_low_command(chat_id, args=args, send_fn=send_safe)
     if cmd == "/playbook":
         if not args:
             await send_safe(chat_id, "⚠️ שימוש: `/playbook <תיאור אוטומציה בשפה טבעית>`")
             return {"ok": False, "source": "telegram", "type": "playbook", "error": "empty_description"}
         return await _handle_playbook_command(chat_id, args, send_safe)
-
-    if cmd == "/call":
-        return await voice_call_handler.handle_voice_call_command(chat_id, user_id, send_fn=send_safe)
-
     if cmd == "/avatar":
         avatar_text, avatar_kb = build_simli_avatar_markup(settings.simli_mini_app_url)
         await send_safe(chat_id, avatar_text, reply_markup=avatar_kb)
         return {"ok": True, "source": "telegram", "type": "avatar", "chat_id": chat_id, "has_web_app": avatar_kb is not None}
-
     if cmd == "/voice":
         low = args.lower()
         settings.telegram_voice_reply_enabled = True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_voice_reply_enabled
         await send_safe(chat_id, f"🎙️ מענה קולי אוטומטי בטלגרם כעת: **{'מופעל 🔊' if settings.telegram_voice_reply_enabled else 'כבוי 🔇'}**")
         return {"ok": True, "source": "telegram", "type": "voice_toggle", "voice_enabled": settings.telegram_voice_reply_enabled}
-
     if cmd == "/email":
         low = args.lower()
         settings.telegram_email_notifications_enabled = True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_email_notifications_enabled
         await send_safe(chat_id, f"📬 התראות מייל אוטומטיות על פעולות בטלגרם כעת: **{'מופעלות 📧' if settings.telegram_email_notifications_enabled else 'כבויות 🔕'}**")
         return {"ok": True, "source": "telegram", "type": "email_toggle", "email_notifications_enabled": settings.telegram_email_notifications_enabled}
-
     if cmd == "/edit":
         target_id, _, edit_body = args.partition(" ")
         return await telegram_commands._handle_edit_command(chat_id, target_id, edit_body)
-    if cmd == "/clear":
-        return await telegram_commands._handle_clear_session_command(chat_id)
 
     await send_safe(chat_id, f"❓ פקודה לא מוכרת '{cmd}'. שלח /help לרשימת הפקודות, או כתוב הודעה חופשית לביצוע משימה.")
     return {"ok": False, "source": "telegram", "type": "unknown_command", "command": cmd}

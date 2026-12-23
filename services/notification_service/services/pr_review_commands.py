@@ -6,10 +6,11 @@ from typing import Any
 
 from services.notification_service.services.dispatcher import resolve_hook
 from services.notification_service.services.telegram_client import _telegram_send_safe
+from services.scheduler_service.pr_drift_autofix import evaluate_pr_webhook_autofix
 from services.scheduler_service.pr_drift_reviewer import evaluate_pr_drift
 from shared.schemas_pr_review import PRDriftReviewReport
 
-PR_HELP_LINE = "- `/pr review <owner/repo#num> [files...]` — ביקורת מדיניות ו-OpenSpec drift ל-PR (Read-Only)"
+PR_HELP_LINE = "- `/pr [review <ref> | autofix <num>] [files...]` — ביקורת OpenSpec drift והצעת תיקון HITL"
 
 _VERDICT_ICONS = {
     "approve": "✅",
@@ -42,6 +43,24 @@ async def handle_pr_command(
     sender = send_fn or resolve_hook("_telegram_send_safe", _telegram_send_safe)
     sub_tok, _, rest = (raw_args or "").strip().partition(" ")
     sub = sub_tok.strip().lower()
+    if sub == "autofix":
+        num_tok, _, files_raw = rest.strip().partition(" ")
+        digits = num_tok.strip().lstrip("#")
+        if not digits.isdigit():
+            await sender(chat_id, "⚠️ שימוש: `/pr autofix <pr_number> [files...]`")
+            return {"ok": False, "status_code": 400, "source": "telegram", "type": "pr_autofix", "error": "invalid_pr_number"}
+        pr_num = int(digits)
+        files = [f.strip() for f in files_raw.replace(",", " ").split() if f.strip()]
+        suggestion = evaluate_pr_webhook_autofix(
+            pr_number=pr_num, changed_files=files, dry_run=True, post_comment=True, run_drift_check=bool(files),
+        )
+        msg = (
+            f"🛠️ **הצעת Autofix ל-PR #{pr_num} — `{suggestion.verdict}`**\n"
+            f"• זוהה Drift: `{'כן' if suggestion.has_drift else 'לא'}` ({suggestion.findings_count} ממצאים)\n"
+            "• פרסום ה-comment ל-GitHub או עדכון `spec.md` מחייבים אישור **HITL**."
+        )
+        await sender(chat_id, msg)
+        return {"ok": True, "source": "telegram", "type": "pr_autofix", "suggestion": suggestion.model_dump(mode="json")}
     if sub != "review":
         await sender(chat_id, f"🔍 שימוש:\n{PR_HELP_LINE}")
         return {"ok": False, "status_code": 400, "source": "telegram", "type": "pr_help", "error": "unknown_subcommand"}

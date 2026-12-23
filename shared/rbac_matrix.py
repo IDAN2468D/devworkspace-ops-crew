@@ -74,16 +74,14 @@ _PHASE23_READ_ONLY_MCP_TOOLS = frozenset({
     "il_compare_grocery_prices",
 })
 _PHASE24_READ_ONLY_MCP_TOOLS = frozenset({
-    "check_openspec_drift",
-    "preview_context_macro",
-    "generate_proactive_briefing",
-    "review_pr_spec_drift",
+    "check_openspec_drift", "preview_context_macro", "generate_proactive_briefing", "review_pr_spec_drift",
+})
+_PHASE25_READ_ONLY_MCP_TOOLS = frozenset({
+    "command_center_snapshot", "pc_health_watchdog",
 })
 _ADMIN_ONLY_TOOLS = frozenset({
-    "ops_service_restart",
-    "webhook_dlq_replay",
-    "pc_gui_action",
-    "clipboard_relay",
+    "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
+    "file_drop_relay", "pc_vision_debug",
 })
 _VIEWER_ALLOWED_MCP_TOOLS = (
     frozenset({"search_workspace_hybrid", "db_readonly_query"})
@@ -96,6 +94,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE22_READ_ONLY_MCP_TOOLS
     | _PHASE23_READ_ONLY_MCP_TOOLS
     | _PHASE24_READ_ONLY_MCP_TOOLS
+    | _PHASE25_READ_ONLY_MCP_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -160,6 +159,9 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "pc_capture_screen",
     "pc_gui_action",
     "clipboard_relay",
+    "pr_drift_autofix_suggest",
+    "file_drop_relay",
+    "pc_vision_debug",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",
