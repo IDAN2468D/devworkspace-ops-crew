@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -14,10 +15,11 @@ from services.local_pc_bridge.file_relay_executors import (
 )
 from services.mcp_server_service.tools_file_relay import file_drop_relay
 from services.mcp_server_service.tools_registry import TOOL_REGISTRY
+from services.notification_service.services import file_relay_commands
 from services.notification_service.services.file_relay_commands import handle_drop_command
 from shared.events_topics import ALL_TOPICS, TOPIC_FILE_RELAYED
 from shared.rbac_matrix import _ADMIN_ONLY_TOOLS, _WEBHOOK_RESTRICTED_TOOLS
-from shared.schemas_file_relay import MAX_DROP_BYTES
+from shared.schemas_file_relay import MAX_DROP_BYTES, FileDropEntry, FileDropResult
 
 
 def test_registry_rbac_and_topic_wired():
@@ -102,3 +104,27 @@ async def test_telegram_drop_command_rbac_and_push(tmp_path: Path):
     )
     assert ok["ok"] is True
     assert ok["result"]["indexed"] is True
+
+
+@pytest.mark.asyncio
+async def test_telegram_drop_list_uses_pc_bridge_when_enabled():
+    sent: list[str] = []
+
+    async def _send(_cid: str, txt: str, **_kw):
+        sent.append(txt)
+
+    mocked_res = FileDropResult(
+        ok=True, action="list", direction="list", status="ok",
+        files=[FileDropEntry(filename="notes.txt", extension=".txt", byte_size=128)],
+    )
+    with (
+        patch.object(file_relay_commands, "_should_use_pc_bridge", return_value=True),
+        patch.object(file_relay_commands, "_bridge_drop_request", new=AsyncMock(return_value=mocked_res)) as mock_req,
+    ):
+        res = await handle_drop_command("1", "list", user_role="admin", send_fn=_send)
+
+    assert res["ok"] is True
+    assert res["via_bridge"] is True
+    assert "Windows PC" in sent[0]
+    assert "notes.txt" in sent[0]
+    mock_req.assert_awaited_once_with("GET", "/pc/files/drop", params={"limit": 50}, action="list")
