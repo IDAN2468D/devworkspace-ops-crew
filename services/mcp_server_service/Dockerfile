@@ -25,6 +25,8 @@ COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service
 COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_service/pc_health_watchdog.py
 COPY services/notification_service ./services/notification_service
 COPY services/voice_agent/__init__.py ./services/voice_agent/__init__.py
+COPY services/voice_agent/config.py ./services/voice_agent/config.py
+COPY services/voice_agent/schemas.py ./services/voice_agent/schemas.py
 COPY services/voice_agent/tools_handsfree.py ./services/voice_agent/tools_handsfree.py
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
