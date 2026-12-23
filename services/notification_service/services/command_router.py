@@ -7,6 +7,7 @@ from typing import Any
 
 from services.notification_service import multimodal
 from services.notification_service.services import (
+    briefing_v2_commands,
     il_commands,
     macro_commands,
     memory_commands,
@@ -93,7 +94,7 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
 
@@ -105,6 +106,8 @@ async def _dispatch_slash_command(
         return await pc_commands.handle_pc_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/phone":
         return await phone_commands.handle_phone_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
+    if cmd == "/briefing":
+        return await briefing_v2_commands.handle_briefing_command(chat_id, args, send_fn=send_safe)
     if cmd == "/macro":
         return await macro_commands.handle_macro_command(chat_id, args, user_role=user_role, user_id=user_id, requested_by=requested_by, send_fn=send_safe)
     if cmd == "/memory":

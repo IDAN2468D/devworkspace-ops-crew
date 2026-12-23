@@ -77,7 +77,7 @@ def test_http_endpoints_port_8013() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_49_tools_readonly_rbac_and_client() -> None:
-    assert len(TOOL_REGISTRY) == 51
+    assert len(TOOL_REGISTRY) == 52
     for name in ("il_transit_next_departures", "il_track_package", "il_find_restaurant_tables", "il_compare_grocery_prices"):
         assert check_tool_role_permission("viewer", name) and check_mcp_tool_permission("viewer", name)
     mc = il_tools.InMemoryIsraelLifeOpsClient()

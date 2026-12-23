@@ -61,6 +61,8 @@ TOPIC_LIFEOPS_IL_ALERT = "lifeops.il.alert"
 TOPIC_LIFEOPS_IL_BRIEFING = "lifeops.il.briefing"
 # Smart Routines & Context Macros
 TOPIC_MACRO_EXECUTED = "macro.executed"
+# Proactive Morning & Drive Briefing 2.0
+TOPIC_BRIEFING_V2_GENERATED = "briefing.v2.generated"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -116,4 +118,5 @@ ALL_TOPICS = [
     TOPIC_LIFEOPS_IL_ALERT,
     TOPIC_LIFEOPS_IL_BRIEFING,
     TOPIC_MACRO_EXECUTED,
+    TOPIC_BRIEFING_V2_GENERATED,
 ]
