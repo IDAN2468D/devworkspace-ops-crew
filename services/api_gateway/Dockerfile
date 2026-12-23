@@ -10,6 +10,10 @@ COPY services/api_gateway ./services/api_gateway
 COPY services/notification_service ./services/notification_service
 COPY services/mcp_server_service ./services/mcp_server_service
 COPY services/local_pc_bridge ./services/local_pc_bridge
+COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
+COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
+COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
+COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_service/pc_health_watchdog.py
 COPY services/ops_agent_service/__init__.py ./services/ops_agent_service/__init__.py
 COPY services/ops_agent_service/guardrails.py ./services/ops_agent_service/guardrails.py
 

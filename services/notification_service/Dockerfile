@@ -20,6 +20,8 @@ COPY services/mcp_server_service/tools_openspec_drift.py ./services/mcp_server_s
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
+COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
+COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_service/pc_health_watchdog.py
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/online_trace_eval.py ./services/audit_service/online_trace_eval.py
 COPY services/notification_service ./services/notification_service
