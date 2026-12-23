@@ -73,7 +73,7 @@ async def _fetch_pc_bridge_status(settings: Any) -> dict[str, Any]:
     if not (enabled and url and secret):
         return {"online": False, "mode": "unconfigured"}
     try:
-        client = PCBridgeClient(url, secret, timeout=BRIDGE_TIMEOUT_SECONDS)
+        client = PCBridgeClient(url, secret, timeout_seconds=BRIDGE_TIMEOUT_SECONDS)
         stats = await client.get_stats()
         return {
             "online": True,
