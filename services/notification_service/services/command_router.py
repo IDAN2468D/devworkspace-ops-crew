@@ -7,9 +7,18 @@ from typing import Any
 
 from services.notification_service import multimodal
 from services.notification_service.services import (
-    briefing_v2_commands, clipboard_commands, il_commands, macro_commands, memory_commands,
-    pc_commands, phase16_commands, phone_commands, pr_review_commands, telegram_client,
-    telegram_commands, voice_call_handler,
+    briefing_v2_commands,
+    clipboard_commands,
+    il_commands,
+    macro_commands,
+    memory_commands,
+    pc_commands,
+    phase16_commands,
+    phone_commands,
+    pr_review_commands,
+    telegram_client,
+    telegram_commands,
+    voice_call_handler,
 )
 from services.notification_service.services.batch_commands import handle_approve_low_command
 from services.notification_service.services.dispatcher import resolve_hook, settings
@@ -30,18 +39,15 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
     """Process an incoming Telegram text, voice, photo, reply-to-edit, or slash command."""
     if (message.get("from") or {}).get("is_bot") is True:
         return {"ok": True, "source": "telegram", "type": "ignored_bot"}
-
     chat_id = str((message.get("chat") or {}).get("id") or "")
     text = str(message.get("text") or "").strip()
     if not chat_id:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
-
     send_safe = resolve_hook("_telegram_send_safe", _telegram_send_safe)
     if not _is_authorized_telegram_chat(chat_id):
         logger.warning("Rejected unauthorized Telegram message from chat_id='%s'", chat_id)
         await send_safe(chat_id, "⛔ צ'אט זה אינו מורשה להפעיל משימות ב-DevWorkspace Ops Crew.")
         return {"ok": False, "source": "telegram", "type": "unauthorized", "authorized": False, "chat_id": chat_id}
-
     if multimodal.has_voice_message(message):
         return await multimodal.handle_voice_message(message, settings=settings, send_reply=send_safe)
     if (doc_res := await maybe_forward_document_message(message, settings=settings, send_reply=send_safe)) is not None:
@@ -50,7 +56,6 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         return await multimodal.handle_photo_message(message, settings=settings, send_reply=send_safe)
     if not text:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
-
     reply_msg = message.get("reply_to_message")
     if isinstance(reply_msg, dict) and not text.startswith("/"):
         replied_action_id = telegram_client._extract_hitl_action_id_from_reply(reply_msg)
