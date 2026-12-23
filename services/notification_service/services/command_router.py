@@ -7,18 +7,9 @@ from typing import Any
 
 from services.notification_service import multimodal
 from services.notification_service.services import (
-    briefing_v2_commands,
-    clipboard_commands,
-    il_commands,
-    macro_commands,
-    memory_commands,
-    pc_commands,
-    phase16_commands,
-    phone_commands,
-    pr_review_commands,
-    telegram_client,
-    telegram_commands,
-    voice_call_handler,
+    briefing_v2_commands, clipboard_commands, il_commands, macro_commands, memory_commands,
+    pc_commands, phase16_commands, phone_commands, pr_review_commands, telegram_client,
+    telegram_commands, voice_call_handler,
 )
 from services.notification_service.services.batch_commands import handle_approve_low_command
 from services.notification_service.services.dispatcher import resolve_hook, settings
