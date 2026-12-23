@@ -233,7 +233,24 @@ body {
   background: rgba(5, 7, 12, 0.65); border-radius: 10px; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.cc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cc-badge {
+  padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+  border: 1px solid var(--border);
+}
+.cc-ok { color: var(--ok); background: rgba(52, 211, 153, 0.14); }
+.cc-offline { color: var(--warn); background: rgba(251, 191, 36, 0.14); }
+.cc-body { margin-top: 10px; }
+.cc-kv-grid { display: flex; flex-direction: column; gap: 6px; }
+.cc-macro-meta { display: flex; flex-direction: column; gap: 2px; }
+.cc-hitl-item {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 9px 11px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.cc-hitl-info { display: flex; flex-direction: column; gap: 2px; }
+
 @media (max-width: 900px) {
-  .stream-form, .tt-form, .tt-diff-grid { grid-template-columns: 1fr; }
+  .stream-form, .tt-form, .tt-diff-grid, .cc-grid { grid-template-columns: 1fr; }
   .surface-grid { grid-template-columns: 1fr; }
 }
