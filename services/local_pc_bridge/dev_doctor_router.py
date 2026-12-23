@@ -27,6 +27,13 @@ ALLOWLISTED_DEV_PORTS: dict[int, str] = {
     8091: "control_plane_8091",
     8787: "pc_bridge_8787",
 }
+_OPTIONAL_K8S_PORTS: frozenset[int] = frozenset({8080})
+_CORE_REQUIRED_ENV_KEYS: frozenset[str] = frozenset({
+    "JWT_SECRET_KEY",
+    "PC_BRIDGE_SECRET",
+    "TELEGRAM_BOT_TOKEN",
+    "GOOGLE_API_KEY",
+})
 
 
 def _probe_local_port(port: int, timeout: float = 0.25) -> bool:
@@ -63,9 +70,11 @@ def run_env_parity_check(repo_root: Path) -> tuple[DoctorCheckItem, list[str], l
     env_states = _parse_env_key_states(repo_root / ".env")
     missing_keys = sorted(k for k in example_keys if k not in env_states)
     empty_keys = sorted(k for k in example_keys if k in env_states and not env_states[k])
-    status: DoctorStatus = "fail" if missing_keys else ("warn" if empty_keys else "pass")
+    k8s_mode = (repo_root / "infra" / "k8s" / "base" / "configmap.yaml").exists()
+    missing_core = [k for k in missing_keys if k in _CORE_REQUIRED_ENV_KEYS] if k8s_mode else missing_keys
+    status: DoctorStatus = "fail" if missing_core else ("warn" if (missing_keys or empty_keys) else "pass")
     suggestion = None
-    if missing_keys or empty_keys:
+    if missing_core or (not k8s_mode and empty_keys):
         suggestion = DoctorRemediationSuggestion(
             check_name="env_parity",
             title="Review missing/empty .env keys against .env.example",
@@ -74,11 +83,12 @@ def run_env_parity_check(repo_root: Path) -> tuple[DoctorCheckItem, list[str], l
             auto_executed=False,
             risk_level="MEDIUM",
         )
-    detail = (
-        f"missing={len(missing_keys)}, empty={len(empty_keys)}"
-        if (missing_keys or empty_keys)
-        else "All .env.example keys are present and set"
-    )
+    if missing_core:
+        detail = f"missing_core={len(missing_core)}, missing={len(missing_keys)}, empty={len(empty_keys)}"
+    elif missing_keys or empty_keys:
+        detail = f"core_ok, optional_missing={len(missing_keys)}, empty={len(empty_keys)}"
+    else:
+        detail = "All .env.example keys are present and set"
     item = DoctorCheckItem(
         name="env_parity",
         category="env",
@@ -106,7 +116,9 @@ def collect_doctor_report(
     if scope in ("all", "ports"):
         for port, label in ALLOWLISTED_DEV_PORTS.items():
             reachable = bool(probe(port))
-            rem = None if reachable else DoctorRemediationSuggestion(
+            optional = port in _OPTIONAL_K8S_PORTS
+            status: DoctorStatus = "pass" if reachable else ("warn" if optional else "fail")
+            rem = None if (reachable or optional) else DoctorRemediationSuggestion(
                 check_name=label,
                 title=f"Restart or inspect local service on 127.0.0.1:{port}",
                 command_hint=f"Check listener on port {port} after HITL approval",
@@ -114,11 +126,14 @@ def collect_doctor_report(
                 auto_executed=False,
                 risk_level="MEDIUM",
             )
+            detail = "reachable" if reachable else (
+                f"127.0.0.1:{port} optional in K8s (ClusterIP:8008)" if optional else f"127.0.0.1:{port} unreachable"
+            )
             checks.append(DoctorCheckItem(
                 name=label,
                 category="ports",
-                status="pass" if reachable else "fail",
-                detail="reachable" if reachable else f"127.0.0.1:{port} unreachable",
+                status=status,
+                detail=detail,
                 metadata={"port": port, "reachable": reachable},
                 remediation_suggestion=rem,
             ))
