@@ -16,7 +16,10 @@ COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__ini
 COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
 COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py
 COPY services/mcp_server_service/tools_pc_bridge.py ./services/mcp_server_service/tools_pc_bridge.py
+COPY services/mcp_server_service/tools_openspec_drift.py ./services/mcp_server_service/tools_openspec_drift.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
+COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
+COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/online_trace_eval.py ./services/audit_service/online_trace_eval.py
 COPY services/notification_service ./services/notification_service

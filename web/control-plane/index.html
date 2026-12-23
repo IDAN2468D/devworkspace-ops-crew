@@ -8,6 +8,7 @@
   <title>לוח בקרה תפעולי • Ops Control Plane (AG-UI + A2UI)</title>
   <link rel="stylesheet" href="styles.css?v=phase16" />
   <script src="app.js?v=phase16" defer></script>
+  <script src="command_center.js?v=phase25" defer></script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -30,6 +31,53 @@
         <button id="refreshBtn" class="ghost-btn" type="button">רענן משטחים</button>
       </div>
     </header>
+
+    <section class="glass-card cc-panel" aria-label="מרכז פיקוד חי">
+      <div class="panel-head">
+        <h2>מרכז פיקוד חי • Live Command Center</h2>
+        <div class="header-actions">
+          <span id="ccMeta" class="mono-meta">loading</span>
+          <select id="ccRoleSelect" aria-label="תפקיד RBAC לפעולות HITL">
+            <option value="viewer" selected>viewer (Read-Only)</option>
+            <option value="developer">developer</option>
+            <option value="admin">admin</option>
+          </select>
+          <button id="ccRefreshBtn" class="ghost-btn" type="button">רענן מצב</button>
+        </div>
+      </div>
+      <div class="cc-grid">
+        <div class="timeline-wrap">
+          <div class="timeline-head">
+            <span>תור אישורים (HITL)</span>
+            <span id="ccHitlBadge" class="cc-badge cc-offline">טוען...</span>
+          </div>
+          <ul id="ccHitlList" class="event-timeline">
+            <li class="empty-note">בודק פעולות ממתינות...</li>
+          </ul>
+        </div>
+        <div class="timeline-wrap">
+          <div class="timeline-head">
+            <span>בריאות PC Bridge</span>
+            <span id="ccBridgeBadge" class="cc-badge cc-offline">טוען...</span>
+          </div>
+          <div id="ccBridgeBody" class="cc-body">
+            <p class="empty-note">בודק זמינות גשר...</p>
+          </div>
+        </div>
+      </div>
+      <div class="action-row">
+        <button id="ccMorningBtn" class="primary-btn" type="button">תדריך בוקר (Read-Only)</button>
+        <button id="ccDriveBtn" class="ghost-btn" type="button">תדריך נסיעה (Read-Only)</button>
+      </div>
+      <div id="ccBriefingOut" class="component-list"></div>
+      <div class="timeline-wrap">
+        <div class="timeline-head">
+          <span>שגרות חכמות (Macros)</span>
+          <span class="mono-meta">Read-Only Preview</span>
+        </div>
+        <ul id="ccMacrosList" class="event-timeline"></ul>
+      </div>
+    </section>
 
     <section class="glass-card stream-panel" aria-label="הפעלת זרם AG-UI">
       <div class="panel-head">

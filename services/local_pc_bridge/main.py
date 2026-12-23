@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from services.local_pc_bridge.clipboard_router import router as clipboard_router
 from services.local_pc_bridge.config import (
     PCBridgeSettings,
     get_pc_bridge_settings,
@@ -176,6 +177,7 @@ def create_app(
             _handle_exec_error(exc)
             raise
 
+    bridge_app.include_router(clipboard_router)
     return bridge_app
 
 

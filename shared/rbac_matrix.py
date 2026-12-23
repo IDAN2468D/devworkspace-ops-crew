@@ -77,11 +77,13 @@ _PHASE24_READ_ONLY_MCP_TOOLS = frozenset({
     "check_openspec_drift",
     "preview_context_macro",
     "generate_proactive_briefing",
+    "review_pr_spec_drift",
 })
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart",
     "webhook_dlq_replay",
     "pc_gui_action",
+    "clipboard_relay",
 })
 _VIEWER_ALLOWED_MCP_TOOLS = (
     frozenset({"search_workspace_hybrid", "db_readonly_query"})
@@ -157,6 +159,7 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "memory_forget_fact",
     "pc_capture_screen",
     "pc_gui_action",
+    "clipboard_relay",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

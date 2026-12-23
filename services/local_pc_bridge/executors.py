@@ -170,17 +170,17 @@ def get_system_stats() -> PCSystemStats:
         cpu = float(psutil.cpu_percent(interval=0.1))
         ram = float(psutil.virtual_memory().percent)
         procs: list[dict[str, Any]] = []
-        for proc in psutil.process_iter(["pid", "name", "cpu_percent", "memory_percent"]):
+        for proc in psutil.process_iter(["pid", "name", "memory_percent"]):
             info = proc.info
             procs.append(
                 {
                     "pid": info.get("pid"),
                     "name": info.get("name") or "unknown",
-                    "cpu_percent": round(float(info.get("cpu_percent") or 0.0), 2),
+                    "cpu_percent": 0.0,
                     "memory_percent": round(float(info.get("memory_percent") or 0.0), 2),
                 }
             )
-        procs.sort(key=lambda item: (item["cpu_percent"], item["memory_percent"]), reverse=True)
+        procs.sort(key=lambda item: item["memory_percent"], reverse=True)
         return PCSystemStats(
             cpu_percent=round(min(100.0, max(0.0, cpu)), 2),
             ram_percent=round(min(100.0, max(0.0, ram)), 2),

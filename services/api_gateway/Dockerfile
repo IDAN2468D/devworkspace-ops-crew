@@ -7,6 +7,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY shared ./shared
 COPY services/__init__.py ./services/__init__.py
 COPY services/api_gateway ./services/api_gateway
+COPY services/notification_service ./services/notification_service
+COPY services/mcp_server_service ./services/mcp_server_service
+COPY services/local_pc_bridge ./services/local_pc_bridge
+COPY services/ops_agent_service/__init__.py ./services/ops_agent_service/__init__.py
+COPY services/ops_agent_service/guardrails.py ./services/ops_agent_service/guardrails.py
 
 EXPOSE 8000
 CMD ["uvicorn", "services.api_gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
