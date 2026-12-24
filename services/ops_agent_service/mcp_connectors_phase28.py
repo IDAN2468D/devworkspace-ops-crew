@@ -48,10 +48,11 @@ def _err(status_code: int, error_code: str, detail: str) -> dict[str, Any]:
 def _safe_http(
     method: str, url: str, *, token: str = "", params: dict[str, Any] | None = None,
     body: dict[str, Any] | None = None, extra_headers: dict[str, str] | None = None,
+    timeout: float = _TIMEOUT_SECONDS,
 ) -> dict[str, Any] | None:
     headers = {**({"Authorization": f"Bearer {token}"} if token else {}), **(extra_headers or {})}
     try:
-        with httpx.Client(timeout=_TIMEOUT_SECONDS) as client:
+        with httpx.Client(timeout=timeout) as client:
             resp = client.request(method, url, params=params, json=body, headers=headers)
             resp.raise_for_status()
             data = resp.json()
@@ -98,7 +99,7 @@ def query_notebooklm(query: str, *, notebook_id: str = "", tenant_id: str = "def
         return _err(422, "INVALID_QUERY", "Query must be non-empty and <= 500 characters.")
     safe_q, q_masked = redact_phase28_pii(clean_q)
     url, token = os.getenv("MCP_NOTEBOOKLM_URL", "").strip(), os.getenv("MCP_NOTEBOOKLM_TOKEN", "").strip()
-    live = _safe_http("POST", url, token=token, body={"method": "notebooklm/query", "query": clean_q, "notebook_id": notebook_id}) if url else None
+    live = _safe_http("POST", url, token=token, body={"method": "notebooklm/query", "query": clean_q, "notebook_id": notebook_id}, timeout=45.0) if url else None
     if live is not None:
         raw_answer, raw_cits, mode = str(live.get("answer") or ""), live.get("citations") or [], "live_mcp"
     elif _offline_fallback():
