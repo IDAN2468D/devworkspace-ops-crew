@@ -80,11 +80,17 @@ def query_notebooklm_live(
 
     from notebooklm_mcp.api_client import NotebookLMClient
 
-    client = NotebookLMClient(
-        cookies=tokens.cookies,
-        csrf_token=tokens.csrf_token,
-        session_id=tokens.session_id,
-    )
+    try:
+        client = NotebookLMClient(
+            cookies=tokens.cookies,
+            csrf_token=tokens.csrf_token,
+            session_id=tokens.session_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="NOTEBOOKLM_AUTH_REQUIRED: cached session expired or incomplete; run 'notebooklm-mcp-auth'.",
+        ) from exc
     try:
         method = (body.method or "notebooklm/query").strip().lower()
         if method == "notebooklm/list":
