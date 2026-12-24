@@ -29,6 +29,7 @@ async def handle_nb_command(
     *,
     tenant_id: str = "default",
     user_role: str = "viewer",
+    user_id: int | str | None = None,
     send_fn: Any | None = None,
 ) -> dict[str, Any]:
     """Handle Telegram `/nb ask|list|add|audio|note` commands."""
@@ -41,7 +42,7 @@ async def handle_nb_command(
     if sub in ("list", "add", "audio", "note") or sub.startswith("delete"):
         return await handle_nb_v2_command(
             chat_id, sub, tokens[1] if len(tokens) > 1 else "",
-            tenant_id=tenant_id, user_role=user_role, send_fn=sender,
+            tenant_id=tenant_id, user_role=user_role, user_id=user_id, send_fn=sender,
         )
     if sub != "ask" or len(tokens) < 2 or not tokens[1].strip():
         await sender(chat_id, "⚠️ שימוש: `/nb ask <שאלה>`")

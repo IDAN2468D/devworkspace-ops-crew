@@ -7,6 +7,7 @@ from typing import Any
 
 from services.mcp_server_service.tools_notebooklm_v2 import notebooklm_workspace_actions
 from services.notification_service.services.dispatcher import resolve_hook
+from services.notification_service.services.pc_actions import resolve_pc_admin_role
 from services.notification_service.services.telegram_client import _telegram_send_safe
 
 _UNTRUSTED_TAG_RE = re.compile(r"</?untrusted_data[^>]*>\s*")
@@ -32,15 +33,22 @@ async def handle_nb_v2_command(
     *,
     tenant_id: str = "default",
     user_role: str = "viewer",
+    user_id: int | str | None = None,
     send_fn: Any | None = None,
 ) -> dict[str, Any]:
     """Handle `/nb list`, `/nb add`, `/nb audio`, and `/nb note` via MCP #69."""
     sender = send_fn or resolve_hook("_telegram_send_safe", _telegram_send_safe)
     sub_cmd = (sub or "").strip().lower()
     arg_text = (rest or "").strip()
+    raw_role = (user_role or "viewer").strip().lower()
+    effective_role = (
+        raw_role
+        if raw_role in ("operator", "developer", "admin")
+        else resolve_pc_admin_role(raw_role, chat_id=chat_id, user_id=user_id).value
+    )
 
     if sub_cmd == "list":
-        res = notebooklm_workspace_actions(action="list", tenant_id=tenant_id, role=user_role)
+        res = notebooklm_workspace_actions(action="list", tenant_id=tenant_id, role=effective_role)
         if not res.get("ok"):
             await sender(chat_id, f"⛔ שגיאת NotebookLM v2 (`{res.get('error_code', 'ERROR')}`).")
             return {"ok": False, "status_code": res.get("status_code", 400), "source": "telegram", "type": "nb_v2_error", "result": res}
@@ -60,7 +68,7 @@ async def handle_nb_v2_command(
         nb_id = parts[1] if len(parts) > 1 else "nb-1"
         res = notebooklm_workspace_actions(
             action="add_source", notebook_id=nb_id, source_url=parts[0],
-            tenant_id=tenant_id, role=user_role,
+            tenant_id=tenant_id, role=effective_role,
         )
         return await _reply_hitl_draft(sender, chat_id, "add_source", res)
 
@@ -70,7 +78,7 @@ async def handle_nb_v2_command(
             return {"ok": False, "status_code": 422, "source": "telegram", "type": "nb_v2_usage"}
         res = notebooklm_workspace_actions(
             action="audio", notebook_id=arg_text.split()[0],
-            tenant_id=tenant_id, role=user_role,
+            tenant_id=tenant_id, role=effective_role,
         )
         return await _reply_hitl_draft(sender, chat_id, "audio", res)
 
@@ -80,11 +88,11 @@ async def handle_nb_v2_command(
             return {"ok": False, "status_code": 422, "source": "telegram", "type": "nb_v2_usage"}
         res = notebooklm_workspace_actions(
             action="note", notebook_id="nb-1", note_text=arg_text,
-            tenant_id=tenant_id, role=user_role,
+            tenant_id=tenant_id, role=effective_role,
         )
         return await _reply_hitl_draft(sender, chat_id, "note", res)
 
-    res = notebooklm_workspace_actions(action=sub_cmd, tenant_id=tenant_id, role=user_role)
+    res = notebooklm_workspace_actions(action=sub_cmd, tenant_id=tenant_id, role=effective_role)
     await sender(chat_id, f"⚠️ פעולה לא מוכרת `{sub_cmd}` (`{res.get('error_code', 'INVALID_ACTION')}`).\n{NOTEBOOKLM_V2_HELP_LINE}")
     return {"ok": False, "status_code": res.get("status_code", 400), "source": "telegram", "type": "nb_v2_invalid_action", "result": res}
 
