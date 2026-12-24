@@ -22,6 +22,7 @@ from services.mcp_server_service.tools_registry_ext import (
     READ_ONLY_ROLES,
     _tool_spec,
 )
+from services.mcp_server_service.tools_registry_phase27 import PHASE27_TOOL_SPECS
 from services.mcp_server_service.tools_voice_tasks import (
     create_workspace_task,
     list_recent_tasks,
@@ -103,6 +104,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     ),
     **EXTENDED_TOOL_SPECS,
     **CATALOG_TOOL_SPECS,
+    **PHASE27_TOOL_SPECS,
 }
 
 

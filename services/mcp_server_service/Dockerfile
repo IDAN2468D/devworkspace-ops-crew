@@ -30,6 +30,7 @@ COPY services/voice_agent/schemas.py ./services/voice_agent/schemas.py
 COPY services/voice_agent/tools_handsfree.py ./services/voice_agent/tools_handsfree.py
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
+COPY services/israel_lifeops_service ./services/israel_lifeops_service
 COPY services/mcp_server_service ./services/mcp_server_service
 
 RUN mkdir -p /app/data
