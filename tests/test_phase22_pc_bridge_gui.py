@@ -1,4 +1,4 @@
-﻿"""Offline Zero-Trust tests for Phase 22 (local_pc_bridge Layer 2 GUI, MCP, HITL CRITICAL & /pc)."""
+"""Offline Zero-Trust tests for Phase 22 (local_pc_bridge Layer 2 GUI, MCP, HITL CRITICAL & /pc)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-﻿"""Unit & integration tests for NotebookLM v2 workspace actions (MCP #69, Phase 29)."""
+"""Unit & integration tests for NotebookLM v2 workspace actions (MCP #69, Phase 29)."""
 
 from __future__ import annotations
 

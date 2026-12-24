@@ -1,4 +1,4 @@
-﻿"""Unit tests for Proactive Morning & Drive Briefing 2.0 (/briefing + MCP tool #52)."""
+"""Unit tests for Proactive Morning & Drive Briefing 2.0 (/briefing + MCP tool #52)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-﻿"""Offline tests for Phase 18 Track 2 (MCP PC Bridge tools & HITL v2 governance)."""
+"""Offline tests for Phase 18 Track 2 (MCP PC Bridge tools & HITL v2 governance)."""
 
 from __future__ import annotations
 

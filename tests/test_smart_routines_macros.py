@@ -1,4 +1,4 @@
-﻿"""Unit tests for Smart Routines & Context Macros (/macro + MCP tool #51)."""
+"""Unit tests for Smart Routines & Context Macros (/macro + MCP tool #51)."""
 
 from __future__ import annotations
 

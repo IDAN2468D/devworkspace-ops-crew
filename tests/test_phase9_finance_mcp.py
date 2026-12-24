@@ -1,4 +1,4 @@
-﻿"""Phase 9.1 tests: Finance Read-Only MCP connectors (Tiingo & Coupler.io), cache, and 3 MCP Gateway tools."""
+"""Phase 9.1 tests: Finance Read-Only MCP connectors (Tiingo & Coupler.io), cache, and 3 MCP Gateway tools."""
 
 from __future__ import annotations
 

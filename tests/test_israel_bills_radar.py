@@ -1,4 +1,4 @@
-﻿"""Unit & integration tests for Phase 27: Israel LifeOps Smart Bills & Gov Radar (MCP #65)."""
+"""Unit & integration tests for Phase 27: Israel LifeOps Smart Bills & Gov Radar (MCP #65)."""
 
 from __future__ import annotations
 

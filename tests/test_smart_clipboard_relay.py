@@ -1,4 +1,4 @@
-﻿"""Unit tests for Feature #1: smart-clipboard-relay (Zero-Trust volatile TTL buffer)."""
+"""Unit tests for Feature #1: smart-clipboard-relay (Zero-Trust volatile TTL buffer)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-﻿"""Offline tests for Phase 20 (document_ingestion_service, RAG, Alembic 003, MCP, Agent #35 & Telegram)."""
+"""Offline tests for Phase 20 (document_ingestion_service, RAG, Alembic 003, MCP, Agent #35 & Telegram)."""
 
 from __future__ import annotations
 

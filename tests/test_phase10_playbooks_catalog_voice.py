@@ -1,4 +1,4 @@
-﻿"""Unit tests for Phase 10.3: Playbook Compiler & Runner, Service Catalog & MCP Tools, Voice Summarizer."""
+"""Unit tests for Phase 10.3: Playbook Compiler & Runner, Service Catalog & MCP Tools, Voice Summarizer."""
 
 from __future__ import annotations
 

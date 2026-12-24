@@ -1,4 +1,4 @@
-﻿"""Tests for OpenSpec drift gate MCP tool, RBAC, and SpecDriftAndDocsAgent bridge."""
+"""Tests for OpenSpec drift gate MCP tool, RBAC, and SpecDriftAndDocsAgent bridge."""
 
 from __future__ import annotations
 

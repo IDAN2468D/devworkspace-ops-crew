@@ -1,4 +1,4 @@
-﻿"""Tests for pr-drift-webhook-autofix (HMAC, SHA dedup, idempotent marker, RBAC, MCP #55)."""
+"""Tests for pr-drift-webhook-autofix (HMAC, SHA dedup, idempotent marker, RBAC, MCP #55)."""
 
 from __future__ import annotations
 

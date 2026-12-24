@@ -1,4 +1,4 @@
-﻿"""Phase 16 Track 1: Offline test suite for MCP 2026-07-28 protocol upgrade."""
+"""Phase 16 Track 1: Offline test suite for MCP 2026-07-28 protocol upgrade."""
 
 from pathlib import Path
 from typing import Any

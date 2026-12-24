@@ -1,4 +1,4 @@
-﻿"""Offline tests for Phase 19 (webhook_ingestion_service, MCP, HITL & proxy)."""
+"""Offline tests for Phase 19 (webhook_ingestion_service, MCP, HITL & proxy)."""
 
 from __future__ import annotations
 

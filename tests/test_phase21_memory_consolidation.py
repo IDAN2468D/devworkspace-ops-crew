@@ -1,4 +1,4 @@
-﻿"""Offline tests for Phase 21 (memory_consolidation_service, Alembic 003, MCP, HITL & /memory)."""
+"""Offline tests for Phase 21 (memory_consolidation_service, Alembic 003, MCP, HITL & /memory)."""
 
 from __future__ import annotations
 

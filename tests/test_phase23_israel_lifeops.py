@@ -1,4 +1,4 @@
-﻿"""Offline tests for Phase 23 (israel_lifeops_service, MCP, Agent #36, Scheduler & /il)."""
+"""Offline tests for Phase 23 (israel_lifeops_service, MCP, Agent #36, Scheduler & /il)."""
 
 from __future__ import annotations
 

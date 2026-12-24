@@ -1,4 +1,4 @@
-﻿"""Unit tests for Feature #3: autonomous-pr-spec-drift-reviewer (Read-Only)."""
+"""Unit tests for Feature #3: autonomous-pr-spec-drift-reviewer (Read-Only)."""
 
 from __future__ import annotations
 

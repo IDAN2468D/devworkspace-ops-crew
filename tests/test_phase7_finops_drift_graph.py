@@ -1,4 +1,4 @@
-﻿"""Phase 7 Step 7.3 test suite: Bi-Temporal Knowledge Graph, Governance Agents, 5 Operator Jobs & MCP Registry."""
+"""Phase 7 Step 7.3 test suite: Bi-Temporal Knowledge Graph, Governance Agents, 5 Operator Jobs & MCP Registry."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-﻿"""Unit & integration tests for Phase 28 External MCP Trio (#66-#68)."""
+"""Unit & integration tests for Phase 28 External MCP Trio (#66-#68)."""
 
 from __future__ import annotations
 
