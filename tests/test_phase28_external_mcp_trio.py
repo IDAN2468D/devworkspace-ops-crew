@@ -115,6 +115,26 @@ def test_calcom_slots_and_strict_hitl_booking(monkeypatch: pytest.MonkeyPatch) -
     assert denied["ok"] is False and denied["status_code"] == 403 and denied["error_code"] == "FORBIDDEN"
 
 
+def test_calcom_v2_slots_live_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.ops_agent_service import mcp_connectors_phase28 as conn
+
+    monkeypatch.setenv("OFFLINE_FALLBACK", "false")
+    monkeypatch.setenv("MCP_CALCOM_URL", "https://api.cal.com/v2")
+    monkeypatch.setenv("CALCOM_API_KEY", "cal_test_key_123456")
+
+    def fake_http(method: str, url: str, **_kwargs: object) -> dict:
+        if url.endswith("/event-types"):
+            return {"data": [{"id": 8411928, "slug": "30min", "lengthInMinutes": 30}]}
+        assert url.endswith("/slots") and method == "GET"
+        return {"data": {"2026-12-25": [{"start": "2026-12-25T07:00:00.000Z"}]}}
+
+    monkeypatch.setattr(conn, "_safe_http", fake_http)
+    res = calcom_scheduling_bridge(action="slots", date_from="2026-12-25", date_to="2026-12-27", role="operator")
+    assert res["ok"] is True and res["mode"] == "live_v2_api" and len(res["slots"]) == 1
+    assert res["slots"][0]["start"] == "2026-12-25T07:00:00.000Z"
+    assert res["slots"][0]["end"] == "2026-12-25T07:30:00Z"
+
+
 @pytest.mark.asyncio
 async def test_phase28_tenant_binding_and_telegram_commands(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OFFLINE_FALLBACK", "true")
