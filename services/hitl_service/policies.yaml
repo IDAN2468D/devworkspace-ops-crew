@@ -213,3 +213,16 @@ actions:
     risk_level: HIGH
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 29: NotebookLM v2 Workspace Actions (strict HITL gate, NEVER auto-approve)
+  notebooklm_add_source:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  notebooklm_generate_audio:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  notebooklm_save_note:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false

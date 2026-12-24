@@ -82,6 +82,8 @@ TOPIC_IL_RENEWAL_ALERT = "il.lifeops.renewal.alert"
 TOPIC_MCP_NOTEBOOKLM_QUERIED = "mcp.notebooklm.queried"
 TOPIC_MCP_EXA_SCOUTED = "mcp.exa.scouted"
 TOPIC_MCP_CALCOM_BOOKING_REQUESTED = "mcp.calcom.booking.requested"
+# Phase 29 NotebookLM v2 Workspace Actions (#69)
+TOPIC_MCP_NOTEBOOKLM_ACTION_REQUESTED = "mcp.notebooklm.action.requested"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -152,4 +154,5 @@ ALL_TOPICS = [
     TOPIC_MCP_NOTEBOOKLM_QUERIED,
     TOPIC_MCP_EXA_SCOUTED,
     TOPIC_MCP_CALCOM_BOOKING_REQUESTED,
+    TOPIC_MCP_NOTEBOOKLM_ACTION_REQUESTED,
 ]
