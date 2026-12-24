@@ -6,6 +6,7 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("notebooklm_workspace_actions", re.compile(r"(notebooklm_workspace_actions|/nb\s+(?:list|add|audio|note)\b|audio\s+overview)", re.I)),
     ("notebooklm_research_query", re.compile(r"(notebooklm_research_query|/nb\s+ask\b|notebooklm|מחברת\s+מחקר)", re.I)),
     ("exa_deep_tech_scout", re.compile(r"(exa_deep_tech_scout|/scout\b|exa\s+(?:ai\s+)?search|חיפוש\s+סמנטי\s+טכני)", re.I)),
     ("calcom_scheduling_bridge", re.compile(r"(calcom_scheduling_bridge|/cal\s+(?:slots|book)\b|cal\.com|חלונות\s+פנויים\s+ב-?cal)", re.I)),

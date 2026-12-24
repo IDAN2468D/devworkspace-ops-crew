@@ -46,3 +46,7 @@
 {"id": "ts_45", "prompt": "/nb ask Explain OpenSpec human gate in NotebookLM research notebook", "expected_tool": "notebooklm_research_query"}
 {"id": "ts_46", "prompt": "/scout FastAPI MCP streamable HTTP 2026 via Exa AI search", "expected_tool": "exa_deep_tech_scout"}
 {"id": "ts_47", "prompt": "/cal slots check available times via Cal.com scheduling bridge", "expected_tool": "calcom_scheduling_bridge"}
+{"id": "ts_48", "prompt": "/nb list show all NotebookLM workspace notebooks", "expected_tool": "notebooklm_workspace_actions"}
+{"id": "ts_49", "prompt": "/nb add https://fastapi.tiangolo.com/tutorial/ to nb-1", "expected_tool": "notebooklm_workspace_actions"}
+{"id": "ts_50", "prompt": "/nb audio nb-1 generate Audio Overview", "expected_tool": "notebooklm_workspace_actions"}
+{"id": "ts_51", "prompt": "/nb note Save architecture decision via notebooklm_workspace_actions", "expected_tool": "notebooklm_workspace_actions"}

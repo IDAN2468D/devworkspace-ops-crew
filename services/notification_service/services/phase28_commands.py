@@ -9,10 +9,15 @@ from services.mcp_server_service.tools_calcom import calcom_scheduling_bridge
 from services.mcp_server_service.tools_exa_scout import exa_deep_tech_scout
 from services.mcp_server_service.tools_notebooklm import notebooklm_research_query
 from services.notification_service.services.dispatcher import resolve_hook
+from services.notification_service.services.notebooklm_v2_commands import (
+    NOTEBOOKLM_V2_HELP_LINE,
+    handle_nb_v2_command,
+)
 from services.notification_service.services.telegram_client import _telegram_send_safe
 
 PHASE28_HELP_LINE = (
     "- `/nb ask <שאלה>` — שאילתת Read-Only מול NotebookLM MCP (#66)\n"
+    f"{NOTEBOOKLM_V2_HELP_LINE}\n"
     "- `/scout <נושא>` — חיפוש טכני סמנטי Read-Only דרך Exa MCP (#67)\n"
     "- `/cal [slots|book ...]` — זמינות פגישות / טיוטת קביעה בשער HITL דרך Cal.com MCP (#68)"
 )
@@ -24,12 +29,22 @@ async def handle_nb_command(
     *,
     tenant_id: str = "default",
     user_role: str = "viewer",
+    user_id: int | str | None = None,
     send_fn: Any | None = None,
 ) -> dict[str, Any]:
-    """Handle Telegram `/nb ask <query>` Read-Only NotebookLM command."""
+    """Handle Telegram `/nb ask|list|add|audio|note` commands."""
     sender = send_fn or resolve_hook("_telegram_send_safe", _telegram_send_safe)
     tokens = (raw_args or "").strip().split(None, 1)
-    if not tokens or tokens[0].lower() != "ask" or len(tokens) < 2 or not tokens[1].strip():
+    if not tokens:
+        await sender(chat_id, f"⚠️ שימוש:\n- `/nb ask <שאלה>`\n{NOTEBOOKLM_V2_HELP_LINE}")
+        return {"ok": False, "status_code": 422, "source": "telegram", "type": "nb_usage"}
+    sub = tokens[0].lower()
+    if sub in ("list", "add", "audio", "note") or sub.startswith("delete"):
+        return await handle_nb_v2_command(
+            chat_id, sub, tokens[1] if len(tokens) > 1 else "",
+            tenant_id=tenant_id, user_role=user_role, user_id=user_id, send_fn=sender,
+        )
+    if sub != "ask" or len(tokens) < 2 or not tokens[1].strip():
         await sender(chat_id, "⚠️ שימוש: `/nb ask <שאלה>`")
         return {"ok": False, "status_code": 422, "source": "telegram", "type": "nb_usage"}
 

@@ -119,7 +119,7 @@ async def _dispatch_slash_command(
         "/doctor": lambda: doctor_commands.handle_doctor_command(chat_id, args, send_fn=send_safe),
         "/il": lambda: il_commands.handle_il_command(chat_id, args, send_fn=send_safe),
         "/bills": lambda: bills_commands.handle_bills_command(chat_id, args, send_fn=send_safe),
-        "/nb": lambda: phase28_commands.handle_nb_command(chat_id, args, user_role=user_role, send_fn=send_safe),
+        "/nb": lambda: phase28_commands.handle_nb_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe),
         "/scout": lambda: phase28_commands.handle_scout_command(chat_id, args, user_role=user_role, send_fn=send_safe),
         "/cal": lambda: phase28_commands.handle_cal_command(chat_id, args, user_role=user_role, send_fn=send_safe),
         "/jobs": lambda: telegram_commands._handle_jobs_command(chat_id),
