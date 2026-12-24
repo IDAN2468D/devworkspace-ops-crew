@@ -79,6 +79,10 @@ def query_notebooklm_live(
 
     from notebooklm_mcp.api_client import NotebookLMClient
 
+    base_url = os.getenv("NOTEBOOKLM_BASE_URL", "https://notebook.google.com").rstrip("/")
+    NotebookLMClient.BASE_URL = base_url
+    NotebookLMClient.BATCHEXECUTE_URL = f"{base_url}/_/LabsTailwindUi/data/batchexecute"
+
     try:
         client = NotebookLMClient(
             cookies=tokens.cookies,
