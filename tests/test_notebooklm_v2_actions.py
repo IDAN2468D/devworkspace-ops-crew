@@ -156,3 +156,40 @@ async def test_phase29_tenant_isolation_and_telegram_nb_commands(monkeypatch: py
 
     r_del = await phase28_commands.handle_nb_command("1", "delete_notebook nb-1", user_role="admin", send_fn=fake_send)
     assert r_del["ok"] is False and r_del["status_code"] == 400
+
+
+def test_local_bridge_list_method_and_rejects_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+
+    from scripts import notebooklm_bridge
+
+    monkeypatch.setenv("MCP_NOTEBOOKLM_TOKEN", "test_bridge_tok")
+    monkeypatch.setattr(
+        notebooklm_bridge, "_load_tokens",
+        lambda: SimpleNamespace(cookies={}, csrf_token="c", session_id="s"),
+    )
+
+    class FakeClient:
+        def __init__(self, **_kw: object) -> None: ...
+        def list_notebooks(self) -> list[object]:
+            return [SimpleNamespace(id="nb-live-1", title="Live Architecture", source_count=4)]
+        def close(self) -> None: ...
+
+    import sys
+    import types
+
+    fake_pkg = types.ModuleType("notebooklm_mcp")
+    fake_api = types.ModuleType("notebooklm_mcp.api_client")
+    fake_api.NotebookLMClient = FakeClient  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "notebooklm_mcp", fake_pkg)
+    monkeypatch.setitem(sys.modules, "notebooklm_mcp.api_client", fake_api)
+    tc = TestClient(notebooklm_bridge.app)
+    hdr = {"Authorization": "Bearer test_bridge_tok"}
+    r = tc.post("/query", json={"method": "notebooklm/list"}, headers=hdr)
+    assert r.status_code == 200 and r.json()["notebooks"][0]["notebook_id"] == "nb-live-1"
+    r_bad = tc.post("/query", json={"method": "notebooklm/delete_notebook"}, headers=hdr)
+    assert r_bad.status_code == 400
+    r_empty_q = tc.post("/query", json={"method": "notebooklm/query", "query": "  "}, headers=hdr)
+    assert r_empty_q.status_code == 422

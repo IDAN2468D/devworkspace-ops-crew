@@ -15,8 +15,9 @@ app = FastAPI(title="NotebookLM Local Bridge", version="1.0.0")
 
 class QueryBody(BaseModel):
     method: str = "notebooklm/query"
-    query: str = Field(..., min_length=1, max_length=500)
+    query: str = Field(default="", max_length=500)
     notebook_id: str = ""
+    tenant_id: str = "default"
 
 
 def _load_env_token() -> str:
@@ -85,6 +86,24 @@ def query_notebooklm_live(
         session_id=tokens.session_id,
     )
     try:
+        method = (body.method or "notebooklm/query").strip().lower()
+        if method == "notebooklm/list":
+            notebooks = client.list_notebooks() or []
+            return {
+                "ok": True,
+                "notebooks": [
+                    {
+                        "notebook_id": str(nb.id),
+                        "title": str(getattr(nb, "title", nb.id)),
+                        "source_count": int(getattr(nb, "source_count", 0) or 0),
+                    }
+                    for nb in notebooks[:50]
+                ],
+            }
+        if method != "notebooklm/query":
+            raise HTTPException(status_code=400, detail=f"Unsupported bridge method '{method}'")
+        if not body.query.strip():
+            raise HTTPException(status_code=422, detail="query is required for notebooklm/query")
         notebook_id = body.notebook_id.strip()
         notebook_title = notebook_id or "default"
         if not notebook_id:
@@ -108,6 +127,16 @@ def query_notebooklm_live(
         if not citations and answer:
             citations = [{"source_title": notebook_title, "excerpt": answer[:400], "notebook_id": notebook_id}]
         return {"ok": True, "notebook_id": notebook_id, "answer": answer, "citations": citations}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status in (401, 403):
+            raise HTTPException(
+                status_code=503,
+                detail="NOTEBOOKLM_AUTH_REQUIRED: cached session expired; run 'notebooklm-mcp-auth'.",
+            ) from exc
+        raise HTTPException(status_code=502, detail=f"NotebookLM bridge error: {type(exc).__name__}") from exc
     finally:
         client.close()
 
