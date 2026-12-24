@@ -28,13 +28,13 @@ from services.api_gateway.ag_ui_router import (
 from shared.auth_utils import DEFAULT_TENANT_ID
 from shared.events import KafkaEventBus
 from shared.events_topics import TOPIC_AGUI_A2A_HANDOFF, TOPIC_AGUI_A2A_RESUMED
+from shared.schemas_phase7 import A2ATaskState
 from shared.schemas_phase30_handoff import (
     A2AHandoffEvent,
     A2AHandoffStreamRequest,
     AGUIResumeInterruptRequest,
     AGUIResumeInterruptResponse,
 )
-from shared.schemas_phase7 import A2ATaskState
 
 _HANDOFF_LOG: deque[A2AHandoffEvent] = deque(maxlen=250)
 
