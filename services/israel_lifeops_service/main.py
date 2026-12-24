@@ -101,7 +101,7 @@ def create_app(
 
     def _authorize_bills(request: Request, requested_tenant: str) -> str:
         target = (requested_tenant or "default").strip()
-        if not svc_cfg.auth_required:
+        if not (svc_cfg.auth_required or svc_cfg.il_bills_auth_required):
             return target
         auth_header = request.headers.get("authorization", "")
         if not auth_header.lower().startswith("bearer "):

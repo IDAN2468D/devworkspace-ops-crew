@@ -23,7 +23,10 @@ _TEST_SECRET = "test-secret-phase27-32bytes-key!"
 
 
 def _make_client(*, auth_required: bool = False) -> tuple[TestClient, KafkaEventBus, BillsRadarStore]:
-    cfg = IsraelLifeOpsSettings(kafka_enabled=False, auth_required=auth_required, jwt_secret_key=_TEST_SECRET)
+    cfg = IsraelLifeOpsSettings(
+        kafka_enabled=False, auth_required=auth_required,
+        il_bills_auth_required=auth_required, jwt_secret_key=_TEST_SECRET,
+    )
     bus = KafkaEventBus(service_name="israel-lifeops-test", enabled=False)
     store = BillsRadarStore()
     return TestClient(create_app(cfg=cfg, bus=bus, bills_store=store)), bus, store
