@@ -80,8 +80,14 @@ def query_notebooklm_live(
 
     from notebooklm_mcp.api_client import NotebookLMClient
 
+    base_url = os.getenv("NOTEBOOKLM_BASE_URL", "https://notebook.google.com").strip().rstrip("/")
+
+    class _NotebookDomainClient(NotebookLMClient):
+        BASE_URL = base_url
+        BATCHEXECUTE_URL = f"{base_url}/_/LabsTailwindUi/data/batchexecute"
+
     try:
-        client = NotebookLMClient(
+        client = _NotebookDomainClient(
             cookies=tokens.cookies,
             csrf_token=tokens.csrf_token,
             session_id=tokens.session_id,
@@ -89,7 +95,7 @@ def query_notebooklm_live(
     except ValueError as exc:
         raise HTTPException(
             status_code=503,
-            detail="NOTEBOOKLM_AUTH_REQUIRED: cached session expired or incomplete; run 'notebooklm-mcp-auth'.",
+            detail="NOTEBOOKLM_AUTH_REQUIRED: cached session expired or incomplete; run 'notebooklm_auth_local.py'.",
         ) from exc
     try:
         method = (body.method or "notebooklm/query").strip().lower()
