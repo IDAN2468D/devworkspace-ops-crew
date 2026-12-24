@@ -140,6 +140,8 @@ async def test_phase29_tenant_isolation_and_telegram_nb_commands(monkeypatch: py
     monkeypatch.setattr(telegram_client.settings, "telegram_chat_id", "")
     r_list = await phase28_commands.handle_nb_command("1", "list", user_role="viewer", send_fn=fake_send)
     assert r_list["ok"] is True and r_list["type"] == "nb_list" and "nb-1" in sent[-1]
+    assert "<untrusted_data" not in sent[-1]
+    assert "<untrusted_data" in r_list["result"]["notebooks"][0]["title"]
 
     r_add = await phase28_commands.handle_nb_command(
         "1", "add https://fastapi.tiangolo.com/ nb-1", user_role="operator", send_fn=fake_send

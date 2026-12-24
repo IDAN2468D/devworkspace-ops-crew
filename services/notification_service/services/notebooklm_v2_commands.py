@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from services.mcp_server_service.tools_notebooklm_v2 import notebooklm_workspace_actions
 from services.notification_service.services.dispatcher import resolve_hook
 from services.notification_service.services.telegram_client import _telegram_send_safe
+
+_UNTRUSTED_TAG_RE = re.compile(r"</?untrusted_data[^>]*>\s*")
 
 NOTEBOOKLM_V2_HELP_LINE = (
     "- `/nb list` — רשימת מחברות Read-Only מול NotebookLM v2 (#69)\n"
@@ -44,7 +47,8 @@ async def handle_nb_v2_command(
         nbs = res.get("notebooks") or []
         lines = [f"📚 **NotebookLM v2 (`{res.get('mode')}`, Read-Only)** — מחברות: `{len(nbs)}`"]
         for nb in nbs[:10]:
-            lines.append(f"• `{nb.get('notebook_id')}` — {nb.get('title')} (`{nb.get('source_count', 0)}` מקורות)")
+            clean_title = _UNTRUSTED_TAG_RE.sub("", str(nb.get("title") or "")).strip()
+            lines.append(f"• `{nb.get('notebook_id')}` — {clean_title} (`{nb.get('source_count', 0)}` מקורות)")
         await sender(chat_id, "\n".join(lines))
         return {"ok": True, "source": "telegram", "type": "nb_list", "result": res}
 
