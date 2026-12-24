@@ -24,6 +24,7 @@ from services.mcp_server_service.tools_registry_ext import (
 )
 from services.mcp_server_service.tools_registry_phase27 import PHASE27_TOOL_SPECS
 from services.mcp_server_service.tools_registry_phase28 import PHASE28_TOOL_SPECS
+from services.mcp_server_service.tools_registry_phase29 import PHASE29_TOOL_SPECS
 from services.mcp_server_service.tools_voice_tasks import (
     create_workspace_task,
     list_recent_tasks,
@@ -107,6 +108,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **CATALOG_TOOL_SPECS,
     **PHASE27_TOOL_SPECS,
     **PHASE28_TOOL_SPECS,
+    **PHASE29_TOOL_SPECS,
 }
 
 
@@ -134,5 +136,9 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
     if tool_name == "hitl_manage_action":
         op = str((arguments or {}).get("operation") or "").strip().lower()
         if op == "undo" and normalized_role != "admin":
+            return False
+    if tool_name == "notebooklm_workspace_actions":
+        act = str((arguments or {}).get("action") or "list").strip().lower()
+        if act in ("add_source", "audio", "note") and normalized_role not in ("operator", "developer", "admin"):
             return False
     return True
