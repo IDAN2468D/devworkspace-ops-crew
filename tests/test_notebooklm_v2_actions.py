@@ -159,6 +159,18 @@ async def test_phase29_tenant_isolation_and_telegram_nb_commands(monkeypatch: py
     r_del = await phase28_commands.handle_nb_command("1", "delete_notebook nb-1", user_role="admin", send_fn=fake_send)
     assert r_del["ok"] is False and r_del["status_code"] == 400
 
+    from services.notification_service.services import dispatcher as notif_dispatcher
+
+    monkeypatch.setattr(notif_dispatcher.settings, "telegram_allowed_user_ids", "999888")
+    r_owner = await phase28_commands.handle_nb_command(
+        "1", "note Owner HITL note", user_role="viewer", user_id=999888, send_fn=fake_send
+    )
+    assert r_owner["ok"] is True and r_owner["result"]["hitl_required"] is True and r_owner["result"]["executed"] is False
+    r_other = await phase28_commands.handle_nb_command(
+        "1", "note Stranger attempt", user_role="viewer", user_id=111222, send_fn=fake_send
+    )
+    assert r_other["ok"] is False and r_other["status_code"] == 403
+
 
 def test_local_bridge_list_method_and_rejects_write(monkeypatch: pytest.MonkeyPatch) -> None:
     from types import SimpleNamespace
