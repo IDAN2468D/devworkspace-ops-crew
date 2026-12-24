@@ -78,6 +78,10 @@ TOPIC_DEV_DOCTOR_REPORTED = "dev.doctor.reported"
 # Phase 27 Israel LifeOps Smart Bills & Gov Radar
 TOPIC_IL_BILL_ANOMALY_DETECTED = "il.lifeops.bill.anomaly"
 TOPIC_IL_RENEWAL_ALERT = "il.lifeops.renewal.alert"
+# Phase 28 External MCP Trio (#66-#68)
+TOPIC_MCP_NOTEBOOKLM_QUERIED = "mcp.notebooklm.queried"
+TOPIC_MCP_EXA_SCOUTED = "mcp.exa.scouted"
+TOPIC_MCP_CALCOM_BOOKING_REQUESTED = "mcp.calcom.booking.requested"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -145,4 +149,7 @@ ALL_TOPICS = [
     TOPIC_DEV_DOCTOR_REPORTED,
     TOPIC_IL_BILL_ANOMALY_DETECTED,
     TOPIC_IL_RENEWAL_ALERT,
+    TOPIC_MCP_NOTEBOOKLM_QUERIED,
+    TOPIC_MCP_EXA_SCOUTED,
+    TOPIC_MCP_CALCOM_BOOKING_REQUESTED,
 ]

@@ -208,3 +208,8 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 28: Cal.com Smart Scheduling Bridge (strict HITL gate, NEVER auto-approve)
+  calcom_book_meeting:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false

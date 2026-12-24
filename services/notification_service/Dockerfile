@@ -12,11 +12,15 @@ COPY services/ops_agent_service/__init__.py ./services/ops_agent_service/__init_
 COPY services/ops_agent_service/guardrails.py ./services/ops_agent_service/guardrails.py
 COPY services/ops_agent_service/skill_scanner.py ./services/ops_agent_service/skill_scanner.py
 COPY services/ops_agent_service/shadow_router.py ./services/ops_agent_service/shadow_router.py
+COPY services/ops_agent_service/mcp_connectors_phase28.py ./services/ops_agent_service/mcp_connectors_phase28.py
 COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
 COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
 COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py
 COPY services/mcp_server_service/tools_pc_bridge.py ./services/mcp_server_service/tools_pc_bridge.py
 COPY services/mcp_server_service/tools_openspec_drift.py ./services/mcp_server_service/tools_openspec_drift.py
+COPY services/mcp_server_service/tools_notebooklm.py ./services/mcp_server_service/tools_notebooklm.py
+COPY services/mcp_server_service/tools_exa_scout.py ./services/mcp_server_service/tools_exa_scout.py
+COPY services/mcp_server_service/tools_calcom.py ./services/mcp_server_service/tools_calcom.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service

@@ -13,6 +13,7 @@ COPY services/ops_agent_service/context_manager.py ./services/ops_agent_service/
 COPY services/ops_agent_service/guardrails.py ./services/ops_agent_service/guardrails.py
 COPY services/ops_agent_service/config.py ./services/ops_agent_service/config.py
 COPY services/ops_agent_service/mcp_connectors_finance.py ./services/ops_agent_service/mcp_connectors_finance.py
+COPY services/ops_agent_service/mcp_connectors_phase28.py ./services/ops_agent_service/mcp_connectors_phase28.py
 COPY services/ops_agent_service/kg_store.py ./services/ops_agent_service/kg_store.py
 COPY services/ops_agent_service/knowledge_graph.py ./services/ops_agent_service/knowledge_graph.py
 COPY services/ops_agent_service/playbook_compiler.py ./services/ops_agent_service/playbook_compiler.py

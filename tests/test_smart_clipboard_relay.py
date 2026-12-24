@@ -37,7 +37,7 @@ def test_clipboard_topic_rbac_and_registry() -> None:
     assert "clipboard_relay" in TOOL_REGISTRY
     assert "clipboard_relay" in _ADMIN_ONLY_TOOLS
     assert "clipboard_relay" in _WEBHOOK_RESTRICTED_TOOLS
-    assert len(TOOL_REGISTRY) == 65
+    assert len(TOOL_REGISTRY) == 68
 
 
 def test_clipboard_blocks_raw_secrets_and_allows_safe_text() -> None:

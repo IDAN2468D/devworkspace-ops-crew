@@ -31,7 +31,7 @@ def _seed_change(root: Path, name: str, *, with_proposal: bool = True, with_spec
 @pytest.mark.asyncio
 async def test_happy_path_no_drift_and_mcp_registry_rbac(tmp_path: Path) -> None:
     _seed_change(tmp_path, "demo-change")
-    assert len(TOOL_REGISTRY) == 65
+    assert len(TOOL_REGISTRY) == 68
     assert "check_openspec_drift" in TOOL_REGISTRY
     for role in ("viewer", "developer", "admin"):
         assert check_tool_role_permission(role, "check_openspec_drift") is True

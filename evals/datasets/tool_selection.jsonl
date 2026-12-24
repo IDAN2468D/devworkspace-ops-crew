@@ -43,3 +43,6 @@
 {"id": "ts_42", "prompt": "הצג חלונות פתוחים עם /pc windows ב-Local PC Bridge", "expected_tool": "pc_list_windows"}
 {"id": "ts_43", "prompt": "בדוק יציאות רכבת בישראל מראשון לציון עם /il transit", "expected_tool": "il_transit_next_departures"}
 {"id": "ts_44", "prompt": "הצג /bills ברדאר חשבונות וחידושים ממשלתיים באמצעות israel_lifeops_radar", "expected_tool": "israel_lifeops_radar"}
+{"id": "ts_45", "prompt": "/nb ask Explain OpenSpec human gate in NotebookLM research notebook", "expected_tool": "notebooklm_research_query"}
+{"id": "ts_46", "prompt": "/scout FastAPI MCP streamable HTTP 2026 via Exa AI search", "expected_tool": "exa_deep_tech_scout"}
+{"id": "ts_47", "prompt": "/cal slots check available times via Cal.com scheduling bridge", "expected_tool": "calcom_scheduling_bridge"}
