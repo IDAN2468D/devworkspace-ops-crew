@@ -151,7 +151,7 @@ def test_service_endpoints_tenant_isolation_chroma_and_events() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_42_tools_rbac_hitl_medium_and_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 64
+    assert len(TOOL_REGISTRY) == 65
     for ro in ("memory_search_consolidated", "memory_list_facts"):
         assert check_tool_role_permission("viewer", ro) and check_mcp_tool_permission("viewer", ro)
     assert not check_tool_role_permission("viewer", "memory_forget_fact") and check_tool_role_permission("developer", "memory_forget_fact")

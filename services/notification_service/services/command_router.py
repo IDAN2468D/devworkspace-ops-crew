@@ -7,6 +7,7 @@ from typing import Any
 
 from services.notification_service import multimodal
 from services.notification_service.services import (
+    bills_commands,
     briefing_v2_commands,
     budget_commands,
     clipboard_commands,
@@ -97,7 +98,7 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
     simple_cmds = {
@@ -116,6 +117,7 @@ async def _dispatch_slash_command(
         "/budget": lambda: budget_commands.handle_budget_command(chat_id, args, send_fn=send_safe),
         "/doctor": lambda: doctor_commands.handle_doctor_command(chat_id, args, send_fn=send_safe),
         "/il": lambda: il_commands.handle_il_command(chat_id, args, send_fn=send_safe),
+        "/bills": lambda: bills_commands.handle_bills_command(chat_id, args, send_fn=send_safe),
         "/jobs": lambda: telegram_commands._handle_jobs_command(chat_id),
         "/trigger": lambda: telegram_commands._handle_trigger_command(chat_id, args),
         "/pending": lambda: telegram_commands._handle_pending_command(chat_id),

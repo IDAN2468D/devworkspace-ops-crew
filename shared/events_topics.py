@@ -75,6 +75,9 @@ TOPIC_VOICE_HANDSFREE_EXECUTED = "voice.handsfree.executed"
 TOPIC_PC_FOCUS_SESSION = "pc.focus.session"
 TOPIC_RECEIPT_BUDGET_SYNCED = "receipt.budget.synced"
 TOPIC_DEV_DOCTOR_REPORTED = "dev.doctor.reported"
+# Phase 27 Israel LifeOps Smart Bills & Gov Radar
+TOPIC_IL_BILL_ANOMALY_DETECTED = "il.lifeops.bill.anomaly"
+TOPIC_IL_RENEWAL_ALERT = "il.lifeops.renewal.alert"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -140,4 +143,6 @@ ALL_TOPICS = [
     TOPIC_PC_FOCUS_SESSION,
     TOPIC_RECEIPT_BUDGET_SYNCED,
     TOPIC_DEV_DOCTOR_REPORTED,
+    TOPIC_IL_BILL_ANOMALY_DETECTED,
+    TOPIC_IL_RENEWAL_ALERT,
 ]

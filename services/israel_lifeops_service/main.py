@@ -1,12 +1,18 @@
-"""FastAPI entrypoint for israel_lifeops_service (Phase 23, :8013)."""
+"""FastAPI entrypoint for israel_lifeops_service (Phase 23 + Phase 27 Bills Radar, :8013)."""
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
+from services.israel_lifeops_service.bills_radar import (
+    DEFAULT_BILLS_STORE,
+    BillNotFoundError,
+    BillsRadarStore,
+)
 from services.israel_lifeops_service.config import (
     IsraelLifeOpsSettings,
     get_israel_lifeops_settings,
@@ -15,9 +21,12 @@ from services.israel_lifeops_service.dining_ontopo import find_restaurant_tables
 from services.israel_lifeops_service.packages_il import track_package
 from services.israel_lifeops_service.prices_il import compare_grocery_prices
 from services.israel_lifeops_service.transit_gtfs import get_next_departures
+from shared.auth_utils import decode_jwt_token
 from shared.errors import register_error_handlers
 from shared.events import KafkaEventBus
 from shared.observability import register_observability
+from shared.rbac import Role, parse_role
+from shared.schemas_israel_bills import ILBillIngestRequest, ILDisputeDraftRequest
 from shared.schemas_phase23 import (
     ILDiningSearchRequest,
     ILGroceryCompareRequest,
@@ -30,14 +39,16 @@ from shared.tracing import init_tracing
 def create_app(
     cfg: IsraelLifeOpsSettings | None = None,
     bus: KafkaEventBus | None = None,
+    bills_store: BillsRadarStore | None = None,
 ) -> FastAPI:
-    """Create a configured Read-Only israel_lifeops_service FastAPI application."""
+    """Create a configured israel_lifeops_service FastAPI application."""
     svc_cfg = cfg or get_israel_lifeops_settings()
     svc_bus = bus or KafkaEventBus(
         service_name=svc_cfg.service_name,
         bootstrap_servers=svc_cfg.kafka_bootstrap_servers,
         enabled=svc_cfg.kafka_enabled,
     )
+    store = bills_store or DEFAULT_BILLS_STORE
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -49,14 +60,15 @@ def create_app(
 
     svc_app = FastAPI(
         title="DevWorkspace Israel Life-Ops Service",
-        version="1.0.0",
-        description="Read-Only Israeli transit, package tracking, Ontopo dining links, and grocery prices (:8013).",
+        version="1.1.0",
+        description="Israeli transit, packages, Ontopo, groceries & Smart Bills/Gov Radar (:8013).",
         lifespan=lifespan,
     )
     register_observability(svc_app, svc_cfg.service_name)
     register_error_handlers(svc_app, svc_cfg.service_name)
     init_tracing(svc_app, svc_cfg.service_name)
     svc_app.state.settings, svc_app.state.event_bus = svc_cfg, svc_bus
+    svc_app.state.bills_store = store
 
     @svc_app.get("/health")
     def health() -> dict[str, Any]:
@@ -86,6 +98,50 @@ def create_app(
     @svc_app.post("/api/v1/il/prices")
     def il_prices(req: ILGroceryCompareRequest) -> dict[str, Any]:
         return compare_grocery_prices(req, svc_cfg)
+
+    def _authorize_bills(request: Request, requested_tenant: str) -> str:
+        target = (requested_tenant or "default").strip()
+        if not (svc_cfg.auth_required or svc_cfg.il_bills_auth_required):
+            return target
+        auth_header = request.headers.get("authorization", "")
+        if not auth_header.lower().startswith("bearer "):
+            raise HTTPException(status_code=401, detail="Bearer JWT required for bills endpoints")
+        claims = decode_jwt_token(auth_header[7:].strip(), svc_cfg.jwt_secret_key, svc_cfg.jwt_algorithm)
+        role = parse_role(claims.get("role"), default=Role.VIEWER)
+        if role is Role.VIEWER:
+            raise HTTPException(status_code=403, detail="Role 'viewer' is forbidden from bills endpoints")
+        token_tenant = str(claims.get("tenant_id") or "").strip()
+        if not token_tenant or target != token_tenant:
+            raise HTTPException(status_code=403, detail="Cross-tenant access denied for bills endpoints")
+        return token_tenant
+
+    @svc_app.post("/api/v1/il/bills/ingest")
+    async def il_bills_ingest(req: ILBillIngestRequest, request: Request) -> Any:
+        tenant = _authorize_bills(request, req.tenant_id)
+        try:
+            result = store.ingest(req.model_copy(update={"tenant_id": tenant}))
+        except ValueError as exc:
+            return JSONResponse(status_code=422, content={"ok": False, "error_code": "INVALID_BILL", "detail": str(exc)})
+        events = result.pop("events", [])
+        for topic, payload in events:
+            await svc_bus.publish(topic, topic, payload, key=tenant)
+        return result
+
+    @svc_app.get("/api/v1/il/bills/radar")
+    async def il_bills_radar(request: Request, tenant_id: str = "default") -> dict[str, Any]:
+        tenant = _authorize_bills(request, tenant_id)
+        summary, events = store.radar(tenant_id=tenant)
+        for topic, payload in events:
+            await svc_bus.publish(topic, topic, payload, key=tenant)
+        return summary.model_dump(mode="json")
+
+    @svc_app.post("/api/v1/il/bills/draft-dispute")
+    def il_bills_draft_dispute(req: ILDisputeDraftRequest, request: Request) -> Any:
+        tenant = _authorize_bills(request, req.tenant_id)
+        try:
+            return store.draft_dispute(req.model_copy(update={"tenant_id": tenant})).model_dump(mode="json")
+        except BillNotFoundError as exc:
+            return JSONResponse(status_code=404, content={"ok": False, "error_code": "BILL_NOT_FOUND", "detail": str(exc)})
 
     return svc_app
 

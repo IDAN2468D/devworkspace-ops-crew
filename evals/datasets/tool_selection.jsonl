@@ -42,3 +42,4 @@
 {"id": "ts_41", "prompt": "חפש בזיכרון המגובש העדפת שפה עם memory_search_consolidated", "expected_tool": "memory_search_consolidated"}
 {"id": "ts_42", "prompt": "הצג חלונות פתוחים עם /pc windows ב-Local PC Bridge", "expected_tool": "pc_list_windows"}
 {"id": "ts_43", "prompt": "בדוק יציאות רכבת בישראל מראשון לציון עם /il transit", "expected_tool": "il_transit_next_departures"}
+{"id": "ts_44", "prompt": "הצג /bills ברדאר חשבונות וחידושים ממשלתיים באמצעות israel_lifeops_radar", "expected_tool": "israel_lifeops_radar"}
