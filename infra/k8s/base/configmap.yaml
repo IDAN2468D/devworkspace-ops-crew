@@ -174,3 +174,8 @@ data:
   IL_PACKAGES_API_URL: ""
   IL_ONTOPO_API_URL: ""
   IL_PRICES_API_URL: ""
+  # Phase 28: External MCP Trio (#66-#68 — tokens/keys belong strictly in Secret)
+  OFFLINE_FALLBACK: "true"
+  MCP_NOTEBOOKLM_URL: ""
+  MCP_EXA_URL: ""
+  MCP_CALCOM_URL: "https://mcp.cal.com"

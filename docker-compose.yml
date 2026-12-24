@@ -278,6 +278,10 @@ services:
       DOCUMENT_INGESTION_SERVICE_URL: http://document-ingestion-service:8011
       ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
       ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
+      OFFLINE_FALLBACK: ${OFFLINE_FALLBACK:-true}
+      MCP_NOTEBOOKLM_URL: ${MCP_NOTEBOOKLM_URL:-}
+      MCP_EXA_URL: ${MCP_EXA_URL:-}
+      MCP_CALCOM_URL: ${MCP_CALCOM_URL:-https://mcp.cal.com}
     ports:
       - "8004:8004"
     volumes:
@@ -406,6 +410,10 @@ services:
       PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
       ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
       ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
+      OFFLINE_FALLBACK: ${OFFLINE_FALLBACK:-true}
+      MCP_NOTEBOOKLM_URL: ${MCP_NOTEBOOKLM_URL:-}
+      MCP_EXA_URL: ${MCP_EXA_URL:-}
+      MCP_CALCOM_URL: ${MCP_CALCOM_URL:-https://mcp.cal.com}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -470,6 +478,10 @@ services:
       PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
       ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
       ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
+      OFFLINE_FALLBACK: ${OFFLINE_FALLBACK:-true}
+      MCP_NOTEBOOKLM_URL: ${MCP_NOTEBOOKLM_URL:-}
+      MCP_EXA_URL: ${MCP_EXA_URL:-}
+      MCP_CALCOM_URL: ${MCP_CALCOM_URL:-https://mcp.cal.com}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

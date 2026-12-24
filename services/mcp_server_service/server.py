@@ -54,10 +54,11 @@ async def _invoke_tool(name: str, arguments: dict[str, Any], *, caller: str = "e
     fn, call_kwargs = entry["fn"], dict(arguments)
     params = inspect.signature(fn).parameters
     if "tenant_id" in params:
-        if name == "israel_lifeops_radar" and settings.auth_required and "tenant_id" in call_kwargs:
+        _strict_tenant_tools = ("israel_lifeops_radar", "notebooklm_research_query", "exa_deep_tech_scout", "calcom_scheduling_bridge")
+        if name in _strict_tenant_tools and settings.auth_required and "tenant_id" in call_kwargs:
             if str(call_kwargs["tenant_id"]).strip() != tenant_id:
-                raise HTTPException(status_code=403, detail="Cross-tenant access denied for MCP tool 'israel_lifeops_radar'")
-        if "tenant_id" not in call_kwargs or (name == "israel_lifeops_radar" and settings.auth_required):
+                raise HTTPException(status_code=403, detail=f"Cross-tenant access denied for MCP tool '{name}'")
+        if "tenant_id" not in call_kwargs or (name in _strict_tenant_tools and settings.auth_required):
             call_kwargs["tenant_id"] = tenant_id
     if "caller_role" in params and "caller_role" not in call_kwargs:
         call_kwargs["caller_role"] = role
