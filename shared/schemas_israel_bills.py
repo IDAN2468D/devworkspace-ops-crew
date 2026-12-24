@@ -17,7 +17,7 @@ class ILBillIngestRequest(BaseModel):
     bill_sha256: str = Field(..., min_length=8, max_length=128)
     category: str = Field(..., min_length=2, max_length=40)
     provider: str = Field(..., min_length=1, max_length=120)
-    amount_ils: float = Field(default=0.0, ge=0.0)
+    amount_ils: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
     due_date: str | None = Field(default=None, max_length=32)
     billing_period: str = Field(default="", max_length=32)
     notes: str = Field(default="", max_length=2000)
@@ -31,7 +31,7 @@ class ILBillRecord(BaseModel):
     bill_sha256: str
     category: BillCategory
     provider: str
-    amount_ils: float = Field(default=0.0, ge=0.0)
+    amount_ils: float = Field(default=0.0, ge=0.0, allow_inf_nan=False)
     due_date: str | None = None
     billing_period: str = ""
     tenant_id: str = "default"
@@ -50,7 +50,7 @@ class ILRenewalItem(BaseModel):
     due_date: str
     days_remaining: int
     urgency: RenewalUrgency
-    amount_ils: float = 0.0
+    amount_ils: float = Field(default=0.0, allow_inf_nan=False)
     tenant_id: str = "default"
 
 
@@ -60,9 +60,9 @@ class ILBillAnomalyReport(BaseModel):
     bill_id: str
     category: BillCategory
     provider: str
-    amount_ils: float
-    baseline_avg_ils: float
-    delta_percent: float
+    amount_ils: float = Field(..., allow_inf_nan=False)
+    baseline_avg_ils: float = Field(..., allow_inf_nan=False)
+    delta_percent: float = Field(..., allow_inf_nan=False)
     anomaly_detected: bool
     tenant_id: str = "default"
 
@@ -76,7 +76,7 @@ class ILRadarSummaryResponse(BaseModel):
     renewals: list[ILRenewalItem] = Field(default_factory=list)
     urgent_alerts: list[ILRenewalItem] = Field(default_factory=list)
     urgent_count: int = 0
-    total_monthly_bills_ils: float = 0.0
+    total_monthly_bills_ils: float = Field(default=0.0, allow_inf_nan=False)
     bill_count: int = 0
     pii_redacted: bool = True
 
@@ -101,8 +101,8 @@ class ILDisputeDraftResponse(BaseModel):
     draft_body: str
     untrusted_context: str = ""
     anomaly_detected: bool = False
-    baseline_avg_ils: float = 0.0
-    delta_percent: float = 0.0
+    baseline_avg_ils: float = Field(default=0.0, allow_inf_nan=False)
+    delta_percent: float = Field(default=0.0, allow_inf_nan=False)
     hitl_required: bool = True
     sent: bool = False
     pii_redacted: bool = True

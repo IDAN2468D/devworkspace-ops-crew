@@ -12,6 +12,7 @@ from services.israel_lifeops_service.bills_radar import (
     BillNotFoundError,
     BillsRadarStore,
 )
+from shared.auth_utils import create_jwt_token
 from shared.rbac import check_tool_rbac
 from shared.schemas_israel_bills import ILBillIngestRequest, ILDisputeDraftRequest
 
@@ -25,16 +26,36 @@ def _service_url() -> tuple[str | None, float]:
     return (url if (enabled and url) else None), timeout
 
 
-def _http_call(method: str, path: str, *, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]] | None:
-    base_url, timeout = _service_url()
-    if not base_url:
-        return None
+def _auth_headers(tenant_id: str, norm_role: str) -> dict[str, str]:
+    secret = os.getenv("JWT_SECRET_KEY", "").strip()
+    if not secret:
+        return {}
+    jwt_role = "developer" if norm_role == "operator" else norm_role
+    token = create_jwt_token(
+        "mcp-server-service", secret,
+        algorithm=os.getenv("JWT_ALGORITHM", "HS256"), expire_minutes=5,
+        role=jwt_role, tenant_id=tenant_id,
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _http_call(
+    base_url: str, timeout: float, method: str, path: str, *,
+    tenant_id: str, norm_role: str, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     try:
         with httpx.Client(timeout=timeout) as client:
-            resp = client.request(method, f"{base_url}{path}", params=params, json=body)
-            return resp.status_code, resp.json()
-    except Exception:
-        return None
+            resp = client.request(
+                method, f"{base_url}{path}", params=params, json=body,
+                headers=_auth_headers(tenant_id, norm_role),
+            )
+            data = resp.json()
+            return {**data, "status_code": resp.status_code} if resp.status_code >= 400 else data
+    except Exception as exc:
+        return {
+            "ok": False, "status_code": 503,
+            "error_code": "UPSTREAM_UNAVAILABLE", "detail": f"israel_lifeops_service error: {exc}",
+        }
 
 
 def israel_lifeops_radar(
@@ -62,18 +83,21 @@ def israel_lifeops_radar(
     )
     if not allowed or norm_role not in _ALLOWED_ROLES:
         return {
-            "ok": False,
-            "status_code": 403,
-            "error_code": "FORBIDDEN",
+            "ok": False, "status_code": 403, "error_code": "FORBIDDEN",
             "detail": rbac_reason if not allowed else f"role_forbidden:{norm_role}:israel_lifeops_radar",
         }
 
     act = (action or "radar").strip().lower()
+    base_url, timeout = _service_url()
+    use_http = store is None and base_url is not None
     active_store = store or DEFAULT_BILLS_STORE
 
     if act == "radar":
-        if store is None and (res := _http_call("GET", "/api/v1/il/bills/radar", params={"tenant_id": tenant_id})) is not None:
-            return {**res[1], "status_code": res[0]} if res[0] >= 400 else res[1]
+        if use_http and base_url:
+            return _http_call(
+                base_url, timeout, "GET", "/api/v1/il/bills/radar",
+                tenant_id=tenant_id, norm_role=norm_role, params={"tenant_id": tenant_id},
+            )
         summary, _ = active_store.radar(tenant_id=tenant_id)
         return summary.model_dump(mode="json")
 
@@ -88,8 +112,11 @@ def israel_lifeops_radar(
             )
         except ValueError as exc:
             return {"ok": False, "status_code": 422, "error_code": "INVALID_BILL", "detail": str(exc)}
-        if store is None and (res := _http_call("POST", "/api/v1/il/bills/ingest", body=req.model_dump(mode="json"))) is not None:
-            return {**res[1], "status_code": res[0]} if res[0] >= 400 else res[1]
+        if use_http and base_url:
+            return _http_call(
+                base_url, timeout, "POST", "/api/v1/il/bills/ingest",
+                tenant_id=tenant_id, norm_role=norm_role, body=req.model_dump(mode="json"),
+            )
         try:
             out = active_store.ingest(req)
         except ValueError as exc:
@@ -101,8 +128,11 @@ def israel_lifeops_radar(
         if not bill_id.strip():
             return {"ok": False, "status_code": 422, "error_code": "MISSING_BILL_ID"}
         req_d = ILDisputeDraftRequest(bill_id=bill_id, tenant_id=tenant_id, reason=reason)
-        if store is None and (res := _http_call("POST", "/api/v1/il/bills/draft-dispute", body=req_d.model_dump(mode="json"))) is not None:
-            return {**res[1], "status_code": res[0]} if res[0] >= 400 else res[1]
+        if use_http and base_url:
+            return _http_call(
+                base_url, timeout, "POST", "/api/v1/il/bills/draft-dispute",
+                tenant_id=tenant_id, norm_role=norm_role, body=req_d.model_dump(mode="json"),
+            )
         try:
             return active_store.draft_dispute(req_d).model_dump(mode="json")
         except BillNotFoundError as exc:

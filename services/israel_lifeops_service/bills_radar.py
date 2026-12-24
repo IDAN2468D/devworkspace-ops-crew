@@ -43,12 +43,14 @@ class BillNotFoundError(LookupError):
 
 
 def _eval_anomaly(prior_amounts: list[float], amount_ils: float) -> tuple[float, float, bool]:
-    recent = [amt for amt in prior_amounts if amt > 0][-3:]
-    if not recent or amount_ils <= 0:
+    recent = prior_amounts[-3:]
+    if not recent:
         return 0.0, 0.0, False
-    baseline = round(sum(recent) / len(recent), 2)
-    delta = round(((amount_ils - baseline) / baseline) * 100.0, 2)
-    return baseline, delta, delta > ANOMALY_THRESHOLD_PCT
+    raw_baseline = sum(recent) / len(recent)
+    if raw_baseline <= 0:
+        return 0.0, 0.0, False
+    raw_delta = ((amount_ils - raw_baseline) / raw_baseline) * 100.0
+    return round(raw_baseline, 2), round(raw_delta, 2), raw_delta > ANOMALY_THRESHOLD_PCT
 
 
 def _to_renewal(bill: ILBillRecord, today: date | None) -> ILRenewalItem:
@@ -67,15 +69,16 @@ class BillsRadarStore:
         self._bills: dict[tuple[str, str], ILBillRecord] = {}
         self._sha_index: dict[tuple[str, str], str] = {}
         self._history: dict[tuple[str, str], list[float]] = {}
-        self._anomalies: dict[tuple[str, str], ILBillAnomalyReport] = {}
+        self._evals: dict[tuple[str, str], ILBillAnomalyReport] = {}
 
     def ingest(self, req: ILBillIngestRequest, *, today: date | None = None) -> dict[str, Any]:
         """Ingest a bill idempotently, evaluate >25% anomaly & urgency, and prepare PII-safe events."""
         tenant, sha = req.tenant_id.strip(), req.bill_sha256.strip()
         category = normalize_category(req.category, req.provider)
         clean_provider, mask_p = redact_israel_pii(req.provider.strip())
+        clean_period, mask_bp = redact_israel_pii(req.billing_period.strip())
         clean_notes, mask_n = redact_israel_pii((req.notes or "")[:MAX_UNTRUSTED_LEN])
-        masked = sorted(set(mask_p + mask_n))
+        masked = sorted(set(mask_p + mask_bp + mask_n))
         wrapped_notes = wrap_untrusted_data(clean_notes, "il_bills") if clean_notes else ""
         due_clean = req.due_date.strip()[:10] if req.due_date and req.due_date.strip() else None
         if due_clean:
@@ -84,13 +87,13 @@ class BillsRadarStore:
         with self._lock:
             if (tenant, sha) in self._sha_index:
                 bill = self._bills[(tenant, self._sha_index[(tenant, sha)])]
-                anom = self._anomalies.get((tenant, bill.bill_id))
+                ev = self._evals.get((tenant, bill.bill_id))
                 return {
                     "ok": True, "deduplicated": True, "bill_id": bill.bill_id,
                     "bill": bill.model_dump(mode="json"),
-                    "anomaly_detected": bool(anom and anom.anomaly_detected),
-                    "baseline_avg_ils": anom.baseline_avg_ils if anom else 0.0,
-                    "delta_percent": anom.delta_percent if anom else 0.0,
+                    "anomaly_detected": bool(ev and ev.anomaly_detected),
+                    "baseline_avg_ils": ev.baseline_avg_ils if ev else 0.0,
+                    "delta_percent": ev.delta_percent if ev else 0.0,
                     "pii_redacted": True, "events": events,
                 }
             bill_id, amount = f"bill-{uuid4().hex[:12]}", round(req.amount_ils, 2)
@@ -98,18 +101,17 @@ class BillsRadarStore:
             record = ILBillRecord(
                 bill_id=bill_id, bill_sha256=sha, category=category,
                 provider=clean_provider[:120] or "unknown", amount_ils=amount,
-                due_date=due_clean, billing_period=req.billing_period.strip(), tenant_id=tenant,
+                due_date=due_clean, billing_period=clean_period[:32], tenant_id=tenant,
                 untrusted_notes=wrapped_notes, pii_redacted=bool(masked), masked_entities=masked,
             )
             self._bills[(tenant, bill_id)], self._sha_index[(tenant, sha)] = record, bill_id
-            if amount > 0:
-                self._history.setdefault((tenant, category), []).append(amount)
+            self._history.setdefault((tenant, category), []).append(amount)
             report = ILBillAnomalyReport(
                 bill_id=bill_id, category=category, provider=record.provider, amount_ils=amount,
                 baseline_avg_ils=baseline, delta_percent=delta, anomaly_detected=is_anom, tenant_id=tenant,
             )
+            self._evals[(tenant, bill_id)] = report
             if is_anom:
-                self._anomalies[(tenant, bill_id)] = report
                 events.append((TOPIC_IL_BILL_ANOMALY_DETECTED, report.model_dump(mode="json")))
         renewal_dump: dict[str, Any] | None = None
         if due_clean:
@@ -130,7 +132,7 @@ class BillsRadarStore:
         tenant = (tenant_id or "default").strip()
         with self._lock:
             bills = [b for (t, _), b in self._bills.items() if t == tenant]
-            anomalies = [a for (t, _), a in self._anomalies.items() if t == tenant]
+            anomalies = [a for (t, _), a in self._evals.items() if t == tenant and a.anomaly_detected]
         renewals = sorted((_to_renewal(b, today) for b in bills if b.due_date), key=lambda r: r.days_remaining)
         urgent = [r for r in renewals if r.urgency in ("urgent_7d", "overdue")]
         events = [(TOPIC_IL_RENEWAL_ALERT, r.model_dump(mode="json")) for r in urgent]
@@ -145,7 +147,7 @@ class BillsRadarStore:
         """Build a polite Hebrew dispute draft (HITL-required, never auto-sent, PII stripped)."""
         tenant, bill_id = req.tenant_id.strip(), req.bill_id.strip()
         with self._lock:
-            bill, anom = self._bills.get((tenant, bill_id)), self._anomalies.get((tenant, bill_id))
+            bill, ev = self._bills.get((tenant, bill_id)), self._evals.get((tenant, bill_id))
         if bill is None:
             raise BillNotFoundError(f"Bill '{bill_id}' was not found for tenant '{tenant}'.")
         clean_reason, mask_r = redact_israel_pii((req.reason or "")[:MAX_UNTRUSTED_LEN])
@@ -153,8 +155,8 @@ class BillsRadarStore:
         cat_he = CATEGORY_LABELS_HE.get(bill.category, bill.category)
         anom_line = (
             f"זוהה חיוב על סך {bill.amount_ils:.2f} ₪ לעומת ממוצע תלת-חודשי של "
-            f"{anom.baseline_avg_ils:.2f} ₪ (עלייה של {anom.delta_percent:.1f}%)."
-            if anom and anom.anomaly_detected
+            f"{ev.baseline_avg_ils:.2f} ₪ (עלייה של {ev.delta_percent:.1f}%)."
+            if ev and ev.anomaly_detected
             else f"מבוקשת בדיקה ופירוט עבור חיוב בסך {bill.amount_ils:.2f} ₪."
         )
         body = (
@@ -166,9 +168,9 @@ class BillsRadarStore:
         return ILDisputeDraftResponse(
             ok=True, bill_id=bill.bill_id, tenant_id=tenant, category=bill.category, provider=bill.provider,
             subject_he=f"פנייה לבדיקת חיוב חריג — {cat_he} ({bill.provider})", draft_body=body,
-            untrusted_context=safe_ctx, anomaly_detected=bool(anom and anom.anomaly_detected),
-            baseline_avg_ils=anom.baseline_avg_ils if anom else 0.0,
-            delta_percent=anom.delta_percent if anom else 0.0,
+            untrusted_context=safe_ctx, anomaly_detected=bool(ev and ev.anomaly_detected),
+            baseline_avg_ils=ev.baseline_avg_ils if ev else 0.0,
+            delta_percent=ev.delta_percent if ev else 0.0,
             hitl_required=True, sent=False, pii_redacted=True,
             masked_entities=sorted(set(bill.masked_entities + mask_r)),
         )
@@ -178,7 +180,7 @@ class BillsRadarStore:
             self._bills.clear()
             self._sha_index.clear()
             self._history.clear()
-            self._anomalies.clear()
+            self._evals.clear()
 
 
 DEFAULT_BILLS_STORE = BillsRadarStore()

@@ -118,7 +118,7 @@ async def _register_telegram_bot_commands() -> None:
 def _is_authorized_telegram_chat(chat_id: str) -> bool:
     configured = settings.telegram_chat_id.strip()
     if not configured:
-        return True
+        return False
     return chat_id.strip() == configured
 
 

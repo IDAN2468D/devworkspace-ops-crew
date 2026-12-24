@@ -794,6 +794,7 @@ def test_telegram_auto_execute_sends_pending_card_and_email_summary(
     monkeypatch.setattr(notif_main, "_telegram_send_safe", fake_send_safe)
     monkeypatch.setattr(email_channel, "google_api_request", fake_google_api_request)
     monkeypatch.setattr(notif_main.settings, "telegram_auto_execute", True)
+    monkeypatch.setattr(notif_main.settings, "telegram_chat_id", "12345")
     monkeypatch.setattr(notif_main.settings, "telegram_email_notifications_enabled", True)
     monkeypatch.setattr(notif_main.settings, "telegram_notification_email", "")
     monkeypatch.setattr(notif_main.settings, "use_real_mcp", True)

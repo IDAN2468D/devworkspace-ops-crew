@@ -33,6 +33,9 @@ class IsraelLifeOpsSettings(BaseSettings):
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
+    auth_required: bool = True
+    jwt_secret_key: str = "dev-insecure-change-in-production"
+    jwt_algorithm: str = "HS256"
 
 
 def wrap_untrusted_data(content: str, source: str) -> str:

@@ -33,10 +33,11 @@ _PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("BEARER_TOKEN", re.compile(r"Bearer\s+[A-Za-z0-9\-._~+/]+=*", re.I)),
     ("PAN", re.compile(r"\b(?:\d[ -]*?){13,19}\b")),
     ("BANK_ACCOUNT", re.compile(r"\bIL\d{2}[0-9A-Za-z]{19}\b", re.I)),
-    ("BANK_ACCOUNT", re.compile(r"(?:חשבון(?:\s+בנק)?|מספר\s+חשבון|account|acct|bank)\s*[:#-]?\s*[\d/\-]{5,20}", re.I)),
+    ("BANK_ACCOUNT", re.compile(r"(?:חשבון(?:\s+בנק)?|מספר\s+חשבון|account|acct|bank)\s*[:#-]?\s*\d[\d\s/\-]{3,24}\d", re.I)),
     ("IL_ID", re.compile(r"(?:ת\.?ז\.?|תעודת\s+זהות|\bID)\s*[:#-]?\s*\d{8,9}\b", re.I)),
     ("IL_ID", re.compile(r"(?<!\d)\d{9}(?!\d)")),
     ("LICENSE_PLATE", re.compile(r"\b\d{2,3}-\d{2,3}-\d{2,3}\b")),
+    ("LICENSE_PLATE", re.compile(r"(?:מספר\s+רכב|לוחית(?:\s+רישוי)?|מס['׳]?\s+רישוי|license\s+plate|plate)\s*[:#-]?\s*\d{7,8}\b", re.I)),
     ("IL_PHONE", re.compile(r"\b05\d[-]?\d{7}\b")),
     ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
 )
