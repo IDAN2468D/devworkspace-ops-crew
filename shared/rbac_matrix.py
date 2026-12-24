@@ -89,9 +89,8 @@ _PHASE28_READ_ONLY_MCP_TOOLS = frozenset({
     "notebooklm_research_query",
     "exa_deep_tech_scout",
 })
-_PHASE29_NOTEBOOKLM_V2_TOOLS = frozenset({
-    "notebooklm_workspace_actions",
-})
+_PHASE29_NOTEBOOKLM_V2_TOOLS = frozenset({"notebooklm_workspace_actions"})
+_PHASE30_TOOLS = frozenset({"agui_a2a_handoff_bridge", "agent_loop_dow_guard"})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
     "file_drop_relay", "pc_vision_debug",
@@ -111,6 +110,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE26_READ_ONLY_MCP_TOOLS
     | _PHASE28_READ_ONLY_MCP_TOOLS
     | _PHASE29_NOTEBOOKLM_V2_TOOLS
+    | _PHASE30_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -183,6 +183,8 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "israel_lifeops_radar",
     "calcom_scheduling_bridge",
     "notebooklm_workspace_actions",
+    "agui_a2a_handoff_bridge",
+    "agent_loop_dow_guard",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

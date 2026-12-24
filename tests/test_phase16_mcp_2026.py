@@ -1,4 +1,4 @@
-"""Phase 16 Track 1: Offline test suite for MCP 2026-07-28 protocol upgrade."""
+﻿"""Phase 16 Track 1: Offline test suite for MCP 2026-07-28 protocol upgrade."""
 
 from pathlib import Path
 from typing import Any
@@ -42,7 +42,7 @@ def test_stateless_2026_and_server_discover(mcp_client: TestClient) -> None:
     assert disc.headers["Mcp-Method"] == "server/discover"
     res = disc.json()["result"]
     assert res["protocolVersion"] == "2026-07-28" and res["stateless"] is True
-    assert res["capabilities"]["tools"]["count"] == 69
+    assert res["capabilities"]["tools"]["count"] == 71
     assert "io.modelcontextprotocol/tasks" in res["extensions"]
     assert "io.modelcontextprotocol/apps" in res["extensions"]
 

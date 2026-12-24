@@ -1,4 +1,4 @@
-"""Tests for pr-drift-webhook-autofix (HMAC, SHA dedup, idempotent marker, RBAC, MCP #55)."""
+﻿"""Tests for pr-drift-webhook-autofix (HMAC, SHA dedup, idempotent marker, RBAC, MCP #55)."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def test_registry_and_topic_wired():
     assert "pr_drift_autofix_suggest" in TOOL_REGISTRY
     assert "pr_drift_autofix_suggest" in _WEBHOOK_RESTRICTED_TOOLS
     assert TOPIC_PR_DRIFT_WEBHOOK_EVALUATED in ALL_TOPICS
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
 
 
 def test_github_webhook_invalid_hmac_returns_401(monkeypatch: pytest.MonkeyPatch):

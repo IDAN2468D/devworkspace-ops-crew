@@ -1,4 +1,4 @@
-"""Phase 9.1 tests: Finance Read-Only MCP connectors (Tiingo & Coupler.io), cache, and 3 MCP Gateway tools."""
+﻿"""Phase 9.1 tests: Finance Read-Only MCP connectors (Tiingo & Coupler.io), cache, and 3 MCP Gateway tools."""
 
 from __future__ import annotations
 
@@ -140,7 +140,7 @@ async def test_finance_bundle_wiring_and_offline_fallback(monkeypatch: pytest.Mo
 
 @pytest.mark.asyncio
 async def test_mcp_gateway_finance_tools_and_rbac_registry() -> None:
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
     names = {item["name"] for item in list_tool_definitions()}
     for tool_name in ("get_market_snapshot", "get_fx_rate_ils", "analyze_cashflow_variance"):
         assert tool_name in names

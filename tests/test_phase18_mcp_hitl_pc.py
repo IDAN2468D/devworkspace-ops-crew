@@ -1,4 +1,4 @@
-"""Offline tests for Phase 18 Track 2 (MCP PC Bridge tools & HITL v2 governance)."""
+﻿"""Offline tests for Phase 18 Track 2 (MCP PC Bridge tools & HITL v2 governance)."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ PC_TOOLS = (
 
 
 def test_mcp_registry_contains_34_tools_and_pc_rbac() -> None:
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
     for tool_name in PC_TOOLS:
         assert tool_name in TOOL_REGISTRY
 

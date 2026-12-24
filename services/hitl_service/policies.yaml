@@ -226,3 +226,12 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 30: AG-UI <-> A2A Live Handoff & Agent Loop / DoW Guard (NEVER auto-approve)
+  a2a_interrupt_resume:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  agent_quarantine_release:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false

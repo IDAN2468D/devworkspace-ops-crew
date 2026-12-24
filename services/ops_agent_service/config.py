@@ -118,6 +118,13 @@ class OpsAgentSettings(BaseSettings):
     phone_bridge_token: str = ""
     phone_allowed_apps: str = ""
 
+    # Phase 30B: Agent Loop & Denial-of-Wallet (DoW) Circuit Breaker
+    loop_guard_max_turns: int = 12
+    loop_guard_max_identical_calls: int = 3
+    loop_guard_max_run_usd: float = 0.50
+    loop_guard_cron_max_usd: float = 0.25
+    loop_guard_cache_miss_streak: int = 4
+
 
 @lru_cache
 def get_ops_settings() -> OpsAgentSettings:

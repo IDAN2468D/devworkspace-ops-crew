@@ -1,4 +1,4 @@
-from typing import Any
+﻿from typing import Any
 
 import httpx
 import pytest
@@ -52,7 +52,7 @@ class _RecordingAsyncClient:
 
 
 def test_unified_tool_registry_exports_all_11_tools_and_rbac_matrix() -> None:
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
     names = {item["name"] for item in list_tool_definitions()}
     assert {
         "search_workspace_hybrid",

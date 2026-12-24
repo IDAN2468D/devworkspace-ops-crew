@@ -1,4 +1,4 @@
-"""Unit & integration tests for NotebookLM v2 workspace actions (MCP #69, Phase 29)."""
+﻿"""Unit & integration tests for NotebookLM v2 workspace actions (MCP #69, Phase 29)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from shared.rbac import check_tool_rbac
 
 
 def test_registry_topic_rbac_and_hitl_policies_phase29() -> None:
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
     assert "notebooklm_workspace_actions" in TOOL_REGISTRY
     assert TOPIC_MCP_NOTEBOOKLM_ACTION_REQUESTED in ALL_TOPICS
 

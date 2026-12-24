@@ -1,4 +1,4 @@
-"""Unit tests for Smart Routines & Context Macros (/macro + MCP tool #51)."""
+﻿"""Unit tests for Smart Routines & Context Macros (/macro + MCP tool #51)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def test_default_catalog_and_strict_reject_shell_step() -> None:
     assert {"work", "focus", "drive", "dev_review", "chill"}.issubset(DEFAULT_MACROS.keys())
     assert TOPIC_MACRO_EXECUTED in ALL_TOPICS
     assert "preview_context_macro" in TOOL_REGISTRY
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
 
     bad_json = json.dumps({
         "evil": {

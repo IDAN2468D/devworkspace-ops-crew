@@ -1,4 +1,4 @@
-"""Offline Zero-Trust tests for Phase 22 (local_pc_bridge Layer 2 GUI, MCP, HITL CRITICAL & /pc)."""
+﻿"""Offline Zero-Trust tests for Phase 22 (local_pc_bridge Layer 2 GUI, MCP, HITL CRITICAL & /pc)."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ def test_bridge_http_gui_hmac_and_kill_switch_503() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_45_tools_rbac_hitl_critical_ledger_and_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
     assert check_tool_role_permission("viewer", "pc_list_windows") and check_mcp_tool_permission("viewer", "pc_list_windows")
     assert not check_tool_role_permission("viewer", "pc_capture_screen") and check_tool_role_permission("developer", "pc_capture_screen")
     assert not check_tool_role_permission("developer", "pc_gui_action") and check_tool_role_permission("admin", "pc_gui_action")

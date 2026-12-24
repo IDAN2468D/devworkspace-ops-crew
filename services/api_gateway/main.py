@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI
 
 from services.api_gateway.a2a_router import create_a2a_router
+from services.api_gateway.ag_ui_a2a_bridge import create_ag_ui_a2a_bridge_router
 from services.api_gateway.ag_ui_router import router as ag_ui_router
 from services.api_gateway.ag_ui_timetravel import create_ag_ui_timetravel_router
 from services.api_gateway.command_center_router import create_command_center_router
@@ -114,6 +115,7 @@ async def aggregated_health() -> dict[str, Any]:
 app.include_router(create_webhooks_router(settings=settings, event_bus=event_bus))
 app.include_router(create_a2a_router(settings=settings, event_bus=event_bus))
 app.include_router(ag_ui_router)
+app.include_router(create_ag_ui_a2a_bridge_router(settings=settings, event_bus=event_bus))
 app.include_router(create_ag_ui_timetravel_router(settings))
 app.include_router(create_command_center_router(settings))
 app.include_router(create_command_center_sse_router(settings))

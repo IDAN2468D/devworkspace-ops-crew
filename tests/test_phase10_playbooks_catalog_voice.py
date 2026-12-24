@@ -1,4 +1,4 @@
-"""Unit tests for Phase 10.3: Playbook Compiler & Runner, Service Catalog & MCP Tools, Voice Summarizer."""
+﻿"""Unit tests for Phase 10.3: Playbook Compiler & Runner, Service Catalog & MCP Tools, Voice Summarizer."""
 
 from __future__ import annotations
 
@@ -331,7 +331,7 @@ class TestPhase10Wave2CWiring:
         assert check_permission("viewer", "POST", "/api/v1/playbooks/compile") is False
         assert check_permission("developer", "POST", "/api/v1/playbooks/compile") is True
 
-        assert len(TOOL_REGISTRY) == 69
+        assert len(TOOL_REGISTRY) == 71
         assert check_tool_role_permission("viewer", "get_service_scorecard") is True
         assert check_tool_role_permission("viewer", "get_blast_radius") is True
         assert check_tool_role_permission("viewer", "compile_playbook") is False
