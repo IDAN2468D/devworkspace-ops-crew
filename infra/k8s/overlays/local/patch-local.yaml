@@ -165,4 +165,5 @@ data:
   MEMORY_OFFLINE_FALLBACK: "false"
   MEMORY_CHROMA_ENABLED: "true"
   IL_LIFEOPS_OFFLINE_FALLBACK: "false"
-  IL_GTFS_API_URL: "https://curlbus.app"
+  IL_HTTP_TIMEOUT_SECONDS: "12.0"
+  IL_GTFS_API_URL: "https://open-bus-stride-api.hasadna.org.il"

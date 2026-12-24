@@ -119,3 +119,50 @@ async def test_agent36_scheduler_and_telegram_il(monkeypatch: pytest.MonkeyPatch
     assert (await il_cmd.handle_il_command("1", "pkg", send_fn=_send))["error"] == "missing_tracking_number"
     assert (await il_cmd.handle_il_command("1", "bogus", send_fn=_send))["error"] == "invalid_subcommand"
     assert len(sent) == 6
+
+
+def test_openbus_stride_stop_codes_and_schedule_fallback(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    assert transit._resolve_stop_code("Rishon LeZion", "rishon_lezion") == "33512"
+    assert transit._resolve_stop_code("Tel Aviv", "rishon_lezion") == "20001"
+    assert transit._resolve_stop_code("Jerusalem", "rishon_lezion") == "2739"
+    assert transit._resolve_stop_code("Haifa", "rishon_lezion") == "42658"
+
+    calls: list[dict[str, Any]] = []
+
+    class _Resp:
+        def __init__(self, code: int, data: Any) -> None:
+            self.status_code, self._data = code, data
+
+        def json(self) -> Any:
+            return self._data
+
+    def _fake_get(url: str, params: dict[str, Any] | None = None, **_kw: Any) -> _Resp:
+        calls.append({"url": url, "params": params or {}})
+        if len(calls) == 1:
+            return _Resp(200, [])  # today empty -> falls back to shift=1d
+        return _Resp(200, [{
+            "gtfs_stop__name": "ת. מרכזית ראשל''צ/רציפים",
+            "gtfs_route__route_short_name": "367",
+            "gtfs_route__route_long_name": "ראשל''צ<->באר שבע",
+            "gtfs_route__agency_name": "מטרופולין",
+            "gtfs_route__route_type": "3",
+            "departure_time": (params or {}).get("arrival_time_from", ""),
+        }])
+
+    monkeypatch.setattr(transit.httpx, "get", _fake_get)
+    live_cfg = il_cfg.IsraelLifeOpsSettings(
+        _env_file=None, il_lifeops_offline_fallback=False,
+        il_gtfs_api_url="https://open-bus-stride-api.hasadna.org.il", kafka_enabled=False,
+    )
+    res = transit.get_next_departures(s23.ILTransitRequest(origin="Rishon LeZion", limit=2), live_cfg)
+    assert res["mode"] == "openbus_stride_schedule" and res["count"] == 1
+    assert res["departures"][0]["line"] == "367" and "33512" in res["departures"][0]["origin"]
+    assert res["departures"][0]["destination"] == "באר שבע"
+
+    monkeypatch.setattr(transit.httpx, "get", lambda *_a, **_kw: _Resp(403, {}))
+    with caplog.at_level("WARNING"):
+        fb = transit.get_next_departures(
+            s23.ILTransitRequest(origin="Rishon LeZion", limit=2),
+            il_cfg.IsraelLifeOpsSettings(_env_file=None, il_lifeops_offline_fallback=False, il_gtfs_api_url="https://curlbus.app", kafka_enabled=False),
+        )
+    assert fb["mode"] == "offline_fallback" and "HTTP 403" in caplog.text
