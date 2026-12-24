@@ -1,7 +1,9 @@
 # Starts the DevWorkspace Zero-Trust Local PC Ops Bridge strictly on 127.0.0.1:8787
 param(
     [switch]$Background,
-    [switch]$Stop
+    [switch]$Stop,
+    [switch]$Restart,
+    [switch]$Direct
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,17 +11,28 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 Set-Location $RepoRoot
 
-if ($Stop) {
-    $conns = Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue
+function Stop-ExistingBridge {
+    param([int]$Port = 8787)
+    $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
     if ($conns) {
         $conns | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object {
             Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue
         }
-        Write-Host "Stopped Local PC Ops Bridge on port 8787." -ForegroundColor Yellow
+        Write-Host "Stopped Local PC Ops Bridge on port $Port." -ForegroundColor Yellow
     } else {
-        Write-Host "Local PC Ops Bridge is not listening on port 8787." -ForegroundColor Gray
+        Write-Host "Local PC Ops Bridge is not listening on port $Port." -ForegroundColor Gray
     }
+}
+
+if ($Stop) {
+    Stop-ExistingBridge -Port 8787
     exit 0
+}
+
+if ($Restart) {
+    Stop-ExistingBridge -Port 8787
+    Start-Sleep -Milliseconds 400
+    $Background = $true
 }
 
 $EnvFile = Join-Path $RepoRoot ".env"
@@ -55,6 +68,23 @@ if ($Background) {
     if ($existing) {
         Write-Host "Local PC Ops Bridge is already running on http://127.0.0.1`:$BridgePort." -ForegroundColor Green
         exit 0
+    }
+    if (-not $Direct) {
+        $scheduled = Get-ScheduledTask -TaskName "DevWorkspaceLocalPCBridge" -ErrorAction SilentlyContinue
+        if ($scheduled) {
+            Start-ScheduledTask -TaskName "DevWorkspaceLocalPCBridge"
+            for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Milliseconds 500
+                try {
+                    $h = Invoke-RestMethod -Uri "http://127.0.0.1:$BridgePort/health" -TimeoutSec 2
+                    if ($h.status -eq "ok") {
+                        Write-Host "Local PC Ops Bridge started permanently via Scheduled Task on http://127.0.0.1`:$BridgePort." -ForegroundColor Green
+                        exit 0
+                    }
+                } catch {}
+            }
+            throw "Scheduled Task 'DevWorkspaceLocalPCBridge' did not become ready in time."
+        }
     }
     $LogDir = Join-Path $RepoRoot "data"
     New-Item -ItemType Directory -Force -Path $LogDir | Out-Null

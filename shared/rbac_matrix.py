@@ -79,6 +79,9 @@ _PHASE24_READ_ONLY_MCP_TOOLS = frozenset({
 _PHASE25_READ_ONLY_MCP_TOOLS = frozenset({
     "command_center_snapshot", "pc_health_watchdog",
 })
+_PHASE26_READ_ONLY_MCP_TOOLS = frozenset({
+    "pc_focus_session", "receipt_budget_sync", "dev_env_doctor", "memory_conflict_review",
+})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
     "file_drop_relay", "pc_vision_debug",
@@ -95,6 +98,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE23_READ_ONLY_MCP_TOOLS
     | _PHASE24_READ_ONLY_MCP_TOOLS
     | _PHASE25_READ_ONLY_MCP_TOOLS
+    | _PHASE26_READ_ONLY_MCP_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -162,6 +166,8 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "pr_drift_autofix_suggest",
     "file_drop_relay",
     "pc_vision_debug",
+    "voice_dispatch_macro",
+    "pc_focus_session",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

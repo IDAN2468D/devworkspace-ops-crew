@@ -15,6 +15,7 @@ from services.local_pc_bridge.config import (
     get_pc_bridge_settings,
     validate_bind_host,
 )
+from services.local_pc_bridge.dev_doctor_router import router as dev_doctor_router
 from services.local_pc_bridge.executors import (
     get_system_stats,
     launch_app,
@@ -24,6 +25,7 @@ from services.local_pc_bridge.executors import (
     run_ps_alias,
 )
 from services.local_pc_bridge.file_relay_router import router as file_relay_router
+from services.local_pc_bridge.focus_guard_router import router as focus_guard_router
 from services.local_pc_bridge.gui_executors import capture_screen, execute_gui_action, list_windows
 from services.local_pc_bridge.health_watchdog_router import router as health_watchdog_router
 from services.local_pc_bridge.security_guard import KillSwitchState, verify_bridge_hmac
@@ -167,6 +169,8 @@ def create_app(
     bridge_app.include_router(clipboard_router)
     bridge_app.include_router(file_relay_router)
     bridge_app.include_router(health_watchdog_router)
+    bridge_app.include_router(focus_guard_router)
+    bridge_app.include_router(dev_doctor_router)
     return bridge_app
 
 

@@ -18,6 +18,8 @@ COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/m
 COPY services/mcp_server_service/tools_pc_bridge.py ./services/mcp_server_service/tools_pc_bridge.py
 COPY services/mcp_server_service/tools_openspec_drift.py ./services/mcp_server_service/tools_openspec_drift.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
+COPY services/document_ingestion_service ./services/document_ingestion_service
+COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py

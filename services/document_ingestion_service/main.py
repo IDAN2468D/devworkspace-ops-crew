@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request, status
 
+from services.document_ingestion_service.budget_sync import DEFAULT_BUDGET_STORE
 from services.document_ingestion_service.config import (
     ALLOWED_EXTENSIONS,
     DocumentIngestionSettings,
@@ -136,6 +137,16 @@ def create_app(
         scoped = req.model_copy(update={"tenant_id": tenant_id})
         docs = svc_store.query(scoped)
         return {"tenant_id": tenant_id, "count": len(docs), "documents": [d.model_dump(mode="json") for d in docs]}
+
+    @svc_app.get("/documents/budget/summary")
+    def budget_summary(
+        request: Request,
+        month: str | None = Query(default=None),
+        x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+        tenant_id: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        resolved = _resolve_tenant(request, tenant_id or x_tenant_id or "default", svc_cfg)
+        return DEFAULT_BUDGET_STORE.summary(month=month, tenant_id=resolved).model_dump(mode="json")
 
     return svc_app
 

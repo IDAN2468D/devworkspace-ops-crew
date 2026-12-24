@@ -10,6 +10,7 @@
   <script src="app.js?v=phase16" defer></script>
   <script src="command_center.js?v=phase25" defer></script>
   <script src="command_center_live.js?v=phase25" defer></script>
+  <script src="memory_conflicts.js?v=phase26" defer></script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -175,6 +176,20 @@
           <pre id="ttDiffPre" class="tt-diff-pre">טרם בוצע Fork replay.</pre>
         </div>
       </div>
+    </section>
+
+    <section class="glass-card mc-panel" aria-label="תיבת הכרעת סתירות זיכרון">
+      <div class="panel-head">
+        <h2>תיבת סתירות זיכרון • Memory Conflict Inbox</h2>
+        <div class="header-actions">
+          <span id="mcStatusMeta" class="mono-meta">idle</span>
+          <input id="mcTenantInput" type="text" value="default" aria-label="מזהה Tenant" />
+          <button id="mcRefreshBtn" class="ghost-btn" type="button">רענן סתירות</button>
+        </div>
+      </div>
+      <ul id="mcConflictList" class="event-timeline">
+        <li class="empty-note">אין סתירות זיכרון פתוחות כרגע.</li>
+      </ul>
     </section>
 
     <section aria-label="משטחי A2UI דקלרטיביים">

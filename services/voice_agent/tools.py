@@ -11,6 +11,7 @@ from pydantic import Field, ValidationError
 from services.voice_agent.mcp_bridge import MCPTaskBridge
 from services.voice_agent.schemas import TaskPriority, VoiceTaskDraft
 from services.voice_agent.tools_google import build_google_read_tools
+from services.voice_agent.tools_handsfree import build_handsfree_livekit_tools
 
 logger = logging.getLogger(__name__)
 
@@ -44,39 +45,18 @@ async def create_workspace_task(
 
     if not confirmed:
         return {
-            "ok": False,
-            "status": "confirmation_required",
-            "requires_confirmation": True,
+            "ok": False, "status": "confirmation_required", "requires_confirmation": True,
             "draft": draft.model_dump(),
-            "message": (
-                f"נדרש אישור קולי מפורש לפני יצירת המשימה '{draft.title}' "
-                f"(פרויקט: {draft.project}, עדיפות: {draft.priority}). "
-                "אנא חזור על סיכום של משפט אחד ובקש מהמשתמש לאשר."
-            ),
+            "message": f"נדרש אישור קולי מפורש לפני יצירת המשימה '{draft.title}' (פרויקט: {draft.project}, עדיפות: {draft.priority}). אנא חזור על סיכום של משפט אחד ובקש מהמשתמש לאשר.",
         }
-
     active_bridge = bridge or MCPTaskBridge()
-    response = await active_bridge.create_workspace_task(
-        draft,
-        telegram_chat_id=telegram_chat_id,
-    )
+    response = await active_bridge.create_workspace_task(draft, telegram_chat_id=telegram_chat_id)
     if not response.get("ok"):
         return response
-
     result = response.get("result") or {}
     task_id = result.get("task_id", "") if isinstance(result, dict) else ""
-    return {
-        "ok": True,
-        "status": "created",
-        "task_id": task_id,
-        "draft": draft.model_dump(),
-        "result": result,
-        "message": (
-            f"המשימה '{draft.title}' נוצרה בהצלחה עם מזהה {task_id}."
-            if task_id
-            else f"המשימה '{draft.title}' נוצרה בהצלחה."
-        ),
-    }
+    msg = f"המשימה '{draft.title}' נוצרה בהצלחה עם מזהה {task_id}." if task_id else f"המשימה '{draft.title}' נוצרה בהצלחה."
+    return {"ok": True, "status": "created", "task_id": task_id, "draft": draft.model_dump(), "result": result, "message": msg}
 
 
 async def list_recent_tasks(
@@ -196,5 +176,6 @@ def build_livekit_tools(
         create_workspace_task_tool,
         list_recent_tasks_tool,
         *build_google_read_tools(decorator),
+        *build_handsfree_livekit_tools(decorator),
         run_personal_or_ops_request_tool,
     ]

@@ -1,4 +1,4 @@
-"""Phase 25 MCP tool specs (Ops Automation Suite; tools #55-#59, 54 -> 59)."""
+"""Phase 25-26 MCP tool specs (Ops Automation & Intelligence Suite; tools #55-#64, 54 -> 64)."""
 
 from typing import Any
 
@@ -6,6 +6,7 @@ from services.mcp_server_service.tools_command_center import command_center_snap
 from services.mcp_server_service.tools_file_relay import file_drop_relay
 from services.mcp_server_service.tools_pc_watchdog import pc_health_watchdog
 from services.mcp_server_service.tools_pr_autofix import pr_drift_autofix_suggest
+from services.mcp_server_service.tools_registry_phase26 import PHASE26_TOOL_SPECS
 from services.mcp_server_service.tools_vision_debug import pc_vision_debug
 
 _RO_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
@@ -91,4 +92,5 @@ PHASE25_TOOL_SPECS: dict[str, dict[str, Any]] = {
         },
         "required_roles": _RO_ROLES,
     },
+    **PHASE26_TOOL_SPECS,
 }

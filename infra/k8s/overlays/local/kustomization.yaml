@@ -73,3 +73,10 @@ patches:
       - op: add
         path: /spec/template/spec/initContainers/0/imagePullPolicy
         value: IfNotPresent
+  - target:
+      kind: Service
+      name: control-plane
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/port
+        value: 8091
