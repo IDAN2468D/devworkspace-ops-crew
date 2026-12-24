@@ -22,7 +22,7 @@ from shared.rbac import check_tool_rbac
 
 
 def test_registry_topics_and_hitl_policy_phase28() -> None:
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
     for name in ("notebooklm_research_query", "exa_deep_tech_scout", "calcom_scheduling_bridge"):
         assert name in TOOL_REGISTRY
     for topic in (TOPIC_MCP_NOTEBOOKLM_QUERIED, TOPIC_MCP_EXA_SCOUTED, TOPIC_MCP_CALCOM_BOOKING_REQUESTED):

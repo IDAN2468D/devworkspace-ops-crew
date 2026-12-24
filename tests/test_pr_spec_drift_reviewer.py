@@ -14,7 +14,7 @@ from shared.rbac_matrix import _PHASE24_READ_ONLY_MCP_TOOLS
 def test_pr_reviewer_registered_as_read_only_mcp_tool() -> None:
     assert "review_pr_spec_drift" in TOOL_REGISTRY
     assert "review_pr_spec_drift" in _PHASE24_READ_ONLY_MCP_TOOLS
-    assert len(TOOL_REGISTRY) == 69
+    assert len(TOOL_REGISTRY) == 71
 
 
 def test_evaluate_pr_drift_approves_clean_files() -> None:

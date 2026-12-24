@@ -84,6 +84,11 @@ TOPIC_MCP_EXA_SCOUTED = "mcp.exa.scouted"
 TOPIC_MCP_CALCOM_BOOKING_REQUESTED = "mcp.calcom.booking.requested"
 # Phase 29 NotebookLM v2 Workspace Actions (#69)
 TOPIC_MCP_NOTEBOOKLM_ACTION_REQUESTED = "mcp.notebooklm.action.requested"
+# Phase 30 AG-UI <-> A2A Live Handoff (#70) & Agent Loop / DoW Guard (#71)
+TOPIC_AGUI_A2A_HANDOFF = "agui.a2a.handoff.emitted"
+TOPIC_AGUI_A2A_RESUMED = "agui.a2a.interrupt.resumed"
+TOPIC_AGENT_LOOP_QUARANTINED = "agent.loop.quarantined"
+TOPIC_AGENT_DOW_ALERT = "agent.dow.alert"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -155,4 +160,8 @@ ALL_TOPICS = [
     TOPIC_MCP_EXA_SCOUTED,
     TOPIC_MCP_CALCOM_BOOKING_REQUESTED,
     TOPIC_MCP_NOTEBOOKLM_ACTION_REQUESTED,
+    TOPIC_AGUI_A2A_HANDOFF,
+    TOPIC_AGUI_A2A_RESUMED,
+    TOPIC_AGENT_LOOP_QUARANTINED,
+    TOPIC_AGENT_DOW_ALERT,
 ]
