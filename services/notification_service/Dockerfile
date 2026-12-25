@@ -16,6 +16,8 @@ COPY services/ops_agent_service/skill_scanner.py ./services/ops_agent_service/sk
 COPY services/ops_agent_service/shadow_router.py ./services/ops_agent_service/shadow_router.py
 COPY services/ops_agent_service/mcp_connectors_phase28.py ./services/ops_agent_service/mcp_connectors_phase28.py
 COPY services/ops_agent_service/notebooklm_v2_connector.py ./services/ops_agent_service/notebooklm_v2_connector.py
+COPY services/ops_agent_service/contract_analyzer.py ./services/ops_agent_service/contract_analyzer.py
+COPY services/ops_agent_service/career_coach.py ./services/ops_agent_service/career_coach.py
 COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
 COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
 COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py

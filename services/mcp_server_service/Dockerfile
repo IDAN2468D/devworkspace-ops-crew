@@ -21,6 +21,8 @@ COPY services/ops_agent_service/playbook_compiler.py ./services/ops_agent_servic
 COPY services/ops_agent_service/service_catalog.py ./services/ops_agent_service/service_catalog.py
 COPY services/ops_agent_service/agents_vision_debug.py ./services/ops_agent_service/agents_vision_debug.py
 COPY services/ops_agent_service/loop_guard.py ./services/ops_agent_service/loop_guard.py
+COPY services/ops_agent_service/contract_analyzer.py ./services/ops_agent_service/contract_analyzer.py
+COPY services/ops_agent_service/career_coach.py ./services/ops_agent_service/career_coach.py
 COPY services/api_gateway ./services/api_gateway
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py

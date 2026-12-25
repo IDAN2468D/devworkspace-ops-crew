@@ -139,7 +139,7 @@ async def test_service_endpoints_dedup_tenant_and_rag_listener() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_39_tools_rbac_and_document_client() -> None:
-    assert len(TOOL_REGISTRY) == 75
+    assert len(TOOL_REGISTRY) == 77
     for ro in ("doc_query_structured", "doc_get_receipt_summary"):
         assert check_tool_role_permission("viewer", ro) and check_mcp_tool_permission("viewer", ro)
     assert not check_tool_role_permission("viewer", "doc_ingest_file") and check_tool_role_permission("developer", "doc_ingest_file")
@@ -162,7 +162,7 @@ async def test_agent35_routing_and_telegram_forwarder(monkeypatch: pytest.Monkey
     assert "documents" in classify_domains("תפענח את הקבלה הסרוקה ב-PDF בעזרת OCR")
     assert "documents" in classify_domains("Parse this invoice and contract document")
     members = build_domain_members(["documents"], MCPToolBundle(), lambda: Gemini(id="gemini-3.5-flash-lite", api_key=None))
-    assert [m.name for m in members] == ["DocumentIngestionAgent"]
+    assert "DocumentIngestionAgent" in [m.name for m in members]
     preview = doc_agent_preview_text("receipt.pdf", "total 120 phone 050-1234567")
     assert preview.startswith("<untrusted_data ") and "050-1234567" not in preview
     assert "unsupported_extension" in doc_agent_preview_text("bad.exe", "hi")

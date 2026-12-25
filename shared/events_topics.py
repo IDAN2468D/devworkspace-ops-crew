@@ -96,6 +96,9 @@ TOPIC_SAAS_SECRET_ROTATED = "saas.secret.rotated"
 TOPIC_IL_DEALS_PRICE_DROP = "il.deals.price_drop"
 # Phase 33 Israel Deals Hunter v2 (#75)
 TOPIC_IL_DEALS_HOT_DIGEST = "il.deals.hot.digest"
+# Phase 34A & 34B Contract Redline (#76) & Career Coach (#77)
+TOPIC_CONTRACT_AUDIT_COMPLETED = "contract.audit.completed"
+TOPIC_CAREER_DRILL_COMPLETED = "career.drill.completed"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -175,4 +178,6 @@ ALL_TOPICS = [
     TOPIC_SAAS_SECRET_ROTATED,
     TOPIC_IL_DEALS_PRICE_DROP,
     TOPIC_IL_DEALS_HOT_DIGEST,
+    TOPIC_CONTRACT_AUDIT_COMPLETED,
+    TOPIC_CAREER_DRILL_COMPLETED,
 ]
