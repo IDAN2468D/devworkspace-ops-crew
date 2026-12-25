@@ -142,3 +142,14 @@ async def test_router_passes_hitl_url_and_owner_role_resolution(monkeypatch: pyt
     captured.clear()
     await command_router._process_telegram_message({"chat": {"id": 999001}, "from": {"id": 999001, "role": "viewer"}, "text": "/vault rotate t_acme github"})
     assert captured["user_role"] == "viewer" and captured["hitl_service_url"] == "http://hitl-service:8002"
+
+
+@pytest.mark.asyncio
+async def test_tenant_command_reports_internal_exception_instead_of_silence():
+    sent, send = _capture_sender()
+
+    def boom():
+        raise RuntimeError("db unavailable")
+
+    res = await handle_tenant_command("c1", "create fail-ws Fail", user_role="admin", send_fn=send, session_factory=boom)
+    assert res["ok"] is False and res["status_code"] == 500 and "RuntimeError" in sent[-1][1]
