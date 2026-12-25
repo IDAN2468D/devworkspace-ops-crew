@@ -34,6 +34,7 @@ COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
+COPY services/israel_lifeops_service/deals_live_scraper.py /app/services/israel_lifeops_service/deals_live_scraper.py
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py

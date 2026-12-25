@@ -52,14 +52,39 @@ def verified_offers(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [o for o in (data.get("offers") or []) if isinstance(o, dict) and safe_deal_url(o.get("url"))]
 
 
+def _mode_badge(data: dict[str, Any]) -> str:
+    mode = str(data.get("mode") or "")
+    if mode == "live_scrape":
+        return "🟢 **מחירים חיים בזמן אמת**"
+    if mode == "live_api":
+        return "🟢 **מחירים חיים**"
+    if data.get("offline_fallback") or mode == "offline_fallback":
+        return "🧪 מצב הדגמה (אופליין) — המחירים להמחשה; הקישורים מובילים לחיפוש חי בחנויות"
+    return ""
+
+
+def _verified_external_links(data: dict[str, Any]) -> list[tuple[str, str]]:
+    links: list[tuple[str, str]] = []
+    for item in data.get("external_check_links") or []:
+        if not isinstance(item, dict):
+            continue
+        url = safe_deal_url(item.get("url"))
+        if url:
+            links.append((_clean_label(item.get("store") or item.get("domain") or "חנות"), url))
+    return links
+
+
 def build_deals_inline_keyboard(data: dict[str, Any], max_buttons: int = 3) -> dict[str, Any] | None:
-    """Build full-width Telegram inline URL buttons for the top verified deals."""
+    """Build full-width inline URL buttons for top verified deals plus external check row."""
     rows: list[list[dict[str, str]]] = []
     for idx, offer in enumerate(verified_offers(data)[:max_buttons]):
         url = safe_deal_url(offer.get("url"))
         store = _clean_label(offer.get("store") or offer.get("domain") or "חנות")
         price = float(offer.get("total_ils") or 0.0)
         rows.append([{"text": f"{RANK_BADGES[idx]} {store} · ₪{price:,.0f}", "url": url}])
+    ext_links = _verified_external_links(data)
+    if ext_links:
+        rows.append([{"text": f"🔎 {store}", "url": url} for store, url in ext_links[:3]])
     return {"inline_keyboard": rows} if rows else None
 
 
@@ -67,17 +92,24 @@ def format_deals_search_he(data: dict[str, Any]) -> str:
     """Format a DealsSearchResponse dict into a polished RTL-friendly Hebrew card in ILS."""
     query = strip_deal_tags(data.get("query") or "")
     offers = verified_offers(data)
+    badge_line = _mode_badge(data)
+    ext_links = _verified_external_links(data)
+    ext_line = f"🔎 **בדוק מחיר חי באתר:** {'  •  '.join(f'[{s}]({u})' for s, u in ext_links)}" if ext_links else ""
     if not offers:
-        hint = "\n🧪 מצב הדגמה (אופליין)" if data.get("offline_fallback") else ""
-        return f"🛍️ **השוואת מחירים — {query}**\n{DIVIDER}\nלא נמצאו הצעות מאומתות כרגע.{hint}"
+        empty = [f"🛍️ **השוואת מחירים — {query}**", DIVIDER, "לא נמצאו הצעות מאומתות כרגע."]
+        if badge_line:
+            empty.append(badge_line)
+        if ext_line:
+            empty.append(ext_line)
+        return "\n".join(empty)
     totals = [float(o.get("total_ils") or 0.0) for o in offers]
     lo, hi = min(totals), max(totals)
     savings = float(data.get("potential_savings_ils") or max(0.0, hi - lo))
     range_txt = f"₪{lo:,.0f} – ₪{hi:,.0f}" if hi > lo else f"₪{lo:,.0f}"
     stats = f"🏷️ טווח: {range_txt}" + (f"  |  💰 חיסכון עד ₪{savings:,.0f}" if savings > 0 else "")
     lines = [f"🛍️ **השוואת מחירים — {query}**", stats]
-    if data.get("offline_fallback"):
-        lines.append("🧪 מצב הדגמה (אופליין) — המחירים להמחשה; הקישורים מובילים לחיפוש חי בחנויות")
+    if badge_line:
+        lines.append(badge_line)
     lines.append(DIVIDER)
     limit = min(len(offers), 7)
     for idx, offer in enumerate(offers[:limit]):
@@ -95,7 +127,10 @@ def format_deals_search_he(data: dict[str, Any]) -> str:
         if idx < limit - 1:
             lines.append("")
     lines.extend(f"⚠️ {strip_deal_tags(w)}" for w in (data.get("warnings") or [])[:2])
-    lines.extend([DIVIDER, f"💡 למעקב ירידת מחיר: `/deals watch {query} <₪>`"])
+    lines.append(DIVIDER)
+    if ext_line:
+        lines.append(ext_line)
+    lines.append(f"💡 למעקב ירידת מחיר: `/deals watch {query} <₪>`")
     return "\n".join(lines)
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit
@@ -12,10 +13,14 @@ ALLOWED_DEAL_DOMAINS: tuple[str, ...] = (
     "ksp.co.il", "ivory.co.il", "bug.co.il", "lastprice.co.il",
     "zap.co.il", "amazon.com", "aliexpress.com",
 )
+EXTERNAL_CHECK_DOMAINS: tuple[str, ...] = ("ksp.co.il", "amazon.com", "aliexpress.com")
 VAT_THRESHOLD_USD: float = 75.0
 IL_VAT_RATE: float = 0.17
 DealCurrency = Literal["ILS", "USD", "EUR"]
+DealsSearchMode = Literal["offline_fallback", "live_api", "live_scrape"]
 UNTRUSTED_DEALS_SOURCE = "il_deals"
+UNTRUSTED_DEALS_LIVE_SOURCE = "il_deals_live"
+_SAFE_SOURCE_RE = re.compile(r"[^a-z0-9_]+")
 
 
 def is_allowed_deal_url(url: str) -> bool:
@@ -33,10 +38,11 @@ def is_allowed_deal_url(url: str) -> bool:
     return any(host == dom or host.endswith(f".{dom}") for dom in ALLOWED_DEAL_DOMAINS)
 
 
-def wrap_untrusted_deal_text(text: str) -> str:
+def wrap_untrusted_deal_text(text: str, source: str = UNTRUSTED_DEALS_SOURCE) -> str:
     """Wrap external store text inside an escaped <untrusted_data> envelope."""
+    safe_src = _SAFE_SOURCE_RE.sub("", (source or "").lower()) or UNTRUSTED_DEALS_SOURCE
     safe = (text or "").replace("<", "&lt;").replace(">", "&gt;").strip()
-    return f'<untrusted_data source="{UNTRUSTED_DEALS_SOURCE}">{safe}</untrusted_data>'
+    return f'<untrusted_data source="{safe_src}">{safe}</untrusted_data>'
 
 
 class DealOffer(BaseModel):
@@ -80,6 +86,8 @@ class DealsSearchResponse(BaseModel):
     read_only: Literal[True] = True
     auto_purchase: Literal[False] = False
     offline_fallback: bool = False
+    mode: DealsSearchMode = "offline_fallback"
+    external_check_links: list[dict[str, str]] = Field(default_factory=list)
     fx_rates_used: dict[str, float] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
 

@@ -45,7 +45,15 @@ def _sanitize_search_payload(payload: dict[str, Any]) -> dict[str, Any]:
         if not item.get("untrusted_snippet"):
             item["untrusted_snippet"] = wrap_untrusted_deal_text(str(item.get("title") or ""))
         safe_offers.append(item)
-    return {**payload, "ok": True, "offers": safe_offers, "read_only": True, "auto_purchase": False}
+    raw_links = payload.get("external_check_links")
+    safe_links = [
+        lnk for lnk in (raw_links if isinstance(raw_links, list) else [])
+        if isinstance(lnk, dict) and is_allowed_deal_url(str(lnk.get("url") or ""))
+    ]
+    return {
+        **payload, "ok": True, "offers": safe_offers, "external_check_links": safe_links,
+        "read_only": True, "auto_purchase": False,
+    }
 
 
 def _sanitize_watch_payload(payload: dict[str, Any]) -> dict[str, Any]:

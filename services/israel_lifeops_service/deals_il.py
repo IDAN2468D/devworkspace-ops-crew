@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import re
 from typing import Any
-from urllib.parse import quote, quote_plus, urlsplit
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -14,6 +13,14 @@ from services.israel_lifeops_service.config import (
     MAX_HTTP_TIMEOUT_SECONDS,
     IsraelLifeOpsSettings,
     get_israel_lifeops_settings,
+)
+from services.israel_lifeops_service.deals_live_scraper import (
+    ACCESSORY_TERMS as _ACCESSORY_TERMS,
+)
+from services.israel_lifeops_service.deals_live_scraper import (
+    build_external_check_links,
+    build_store_search_url,
+    scrape_live_deals,
 )
 from shared.schemas_deals_il import (
     ALLOWED_DEAL_DOMAINS,
@@ -32,10 +39,6 @@ _STORE_META: dict[str, tuple[str, bool]] = {
     "lastprice.co.il": ("LastPrice", False), "zap.co.il": ("Zap", False),
     "amazon.com": ("Amazon", True), "aliexpress.com": ("AliExpress", True),
 }
-_ACCESSORY_TERMS: tuple[str, ...] = (
-    "case", "cable", "protector", "cover", "screen guard", "strap", "adapter", "sleeve",
-    "silicone", "pouch", "charger", "מגן", "כיסוי", "כבל", "רצועה", "מתאם", "מדבקה", "זכוכית", "נרתיק",
-)
 _CATALOG: dict[str, list[tuple[str, str, float, str, float]]] = {
     "airpods pro 2": [
         ("zap.co.il", "Apple AirPods Pro 2 USB-C", 939.0, "ILS", 0.0),
@@ -136,7 +139,7 @@ def filter_and_normalize_offers(
 
 
 def _build_fallback_offers(req: DealsSearchRequest, fx: dict[str, float]) -> list[dict[str, Any]]:
-    q, slug, q_low = req.query.strip(), quote_plus(req.query.strip()), req.query.strip().lower()
+    q, q_low = req.query.strip(), req.query.strip().lower()
     entries = next((rows for key, rows in _CATALOG.items() if key in q_low), None)
     if entries is None:
         base = round(140.0 + (int(hashlib.sha256(q_low.encode("utf-8")).hexdigest()[:6], 16) % 1100), 0)
@@ -149,40 +152,36 @@ def _build_fallback_offers(req: DealsSearchRequest, fx: dict[str, float]) -> lis
             ("amazon.com", f"{q} (Amazon US)", round((base * 0.78) / fx["USD"], 2), "USD", 19.0),
             ("aliexpress.com", f"{q} (Global EU)", round((base * 0.74) / fx["EUR"], 2), "EUR", 0.0),
         ]
-    dash = quote(re.sub(r"[\s/]+", "-", q).strip("-") or "deals", safe="-")
-    urls = {
-        "ksp.co.il": f"https://ksp.co.il/web/cat/?search={slug}",
-        "ivory.co.il": f"https://www.ivory.co.il/catalog.php?act=cat&q={slug}",
-        "bug.co.il": f"https://www.bug.co.il/search?q={slug}",
-        "lastprice.co.il": f"https://www.lastprice.co.il/category.asp?q={slug}",
-        "zap.co.il": f"https://www.zap.co.il/search.aspx?keyword={slug}",
-        "amazon.com": f"https://www.amazon.com/s?k={slug}",
-        "aliexpress.com": f"https://www.aliexpress.com/w/wholesale-{dash}.html",
-    }
     return [{
         "store": _STORE_META[d][0], "domain": d, "title": t, "currency": c, "shipping_original": sh,
-        "url": urls[d], "price_original": p,
+        "url": build_store_search_url(d, q), "price_original": p,
         "is_global": _STORE_META[d][1], "in_stock": True, "snippet": f"{t} ({p:.2f} {c})",
     } for d, t, p, c, sh in entries]
 
 
 async def search_deals(req: DealsSearchRequest, cfg: IsraelLifeOpsSettings | None = None) -> DealsSearchResponse:
-    """Compare deals across allowlisted stores (Read-Only, zero auto-purchase, deterministic fallback)."""
-    settings, fx, used_fallback, raw_offers = cfg or get_israel_lifeops_settings(), _fx_rates(cfg), True, []
+    """Compare deals across allowlisted stores (Read-Only, zero auto-purchase, live scrape or fallback)."""
+    settings, fx, used_fallback, mode, raw_offers = cfg or get_israel_lifeops_settings(), _fx_rates(cfg), True, "offline_fallback", []
+    timeout = min(max(0.5, float(settings.il_http_timeout_seconds)), MAX_HTTP_TIMEOUT_SECONDS)
     if not settings.il_lifeops_offline_fallback and settings.il_deals_api_url:
-        timeout = min(max(0.5, float(settings.il_http_timeout_seconds)), MAX_HTTP_TIMEOUT_SECONDS)
         headers = {"Authorization": f"Bearer {settings.il_deals_api_key}"} if settings.il_deals_api_key else {}
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(
-                    f"{settings.il_deals_api_url.rstrip('/')}/search",
-                    json=req.model_dump(mode="json"), headers=headers,
-                )
+                resp = await client.post(f"{settings.il_deals_api_url.rstrip('/')}/search", json=req.model_dump(mode="json"), headers=headers)
             if resp.status_code == 200 and isinstance(body := resp.json(), dict):
                 raw_offers = body.get("offers", []) if isinstance(body.get("offers"), list) else []
-                used_fallback = False
+                used_fallback, mode = False, "live_api"
         except Exception as exc:
-            logger.warning("Live deals lookup failed (%s); using offline_fallback", exc)
+            logger.warning("Live deals API failed (%s); falling back", exc)
+    if used_fallback and settings.il_deals_live_scrape_enabled:
+        live = await scrape_live_deals(req, timeout=min(timeout, 4.5))
+        if live:
+            savings = round(max(0.0, live[-1].total_ils - live[0].total_ils), 2) if len(live) >= 2 else 0.0
+            return DealsSearchResponse(
+                query=req.query, offers=live, currency="ILS", potential_savings_ils=savings,
+                read_only=True, auto_purchase=False, offline_fallback=False, fx_rates_used=fx,
+                mode="live_scrape", external_check_links=build_external_check_links(req.query),
+            )
     if used_fallback:
         raw_offers = _build_fallback_offers(req, fx)
     offers, warnings = filter_and_normalize_offers(raw_offers, req, fx_rates=fx)
@@ -190,5 +189,5 @@ async def search_deals(req: DealsSearchRequest, cfg: IsraelLifeOpsSettings | Non
     return DealsSearchResponse(
         query=req.query, offers=offers, currency="ILS", potential_savings_ils=savings,
         read_only=True, auto_purchase=False, offline_fallback=used_fallback,
-        fx_rates_used=fx, warnings=warnings,
+        fx_rates_used=fx, warnings=warnings, mode=mode,  # type: ignore[arg-type]
     )
