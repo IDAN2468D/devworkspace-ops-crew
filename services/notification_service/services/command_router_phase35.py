@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from services.notification_service.services import (
+    autopilot_commands,
     billing_commands,
     car_commands,
     meet_commands,
@@ -12,13 +13,14 @@ from services.notification_service.services import (
     trip_commands,
 )
 
-PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet"})
+PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot"})
 PHASE35_HELP_LINES: str = "\n".join([
     subs_commands.SUBS_HELP_LINE,
     trip_commands.TRIP_HELP_LINE,
     billing_commands.BILLING_HELP_LINE,
     car_commands.CAR_HELP_LINE,
     meet_commands.MEET_HELP_LINE,
+    autopilot_commands.AUTOPILOT_HELP_LINE,
 ])
 
 
@@ -29,10 +31,16 @@ async def handle_phase35_command(
     send_safe: Any,
     *,
     user_role: str = "viewer",
+    user_id: int | str | None = None,
     requested_by: str = "telegram_user",
     tenant_id: str = "default",
 ) -> dict[str, Any]:
-    """Route a Phase 35 slash command to its dedicated Telegram handler."""
+    """Route a Phase 35/36 slash command to its dedicated Telegram handler."""
+    if cmd == "/autopilot":
+        return await autopilot_commands.handle_autopilot_command(
+            chat_id, args, user_role=user_role, user_id=user_id,
+            requested_by=requested_by, tenant_id=tenant_id, send_fn=send_safe,
+        )
     if cmd == "/subs":
         return await subs_commands.handle_subs_command(
             chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe,

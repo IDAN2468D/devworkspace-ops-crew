@@ -20,6 +20,7 @@ COPY services/ops_agent_service/contract_analyzer.py ./services/ops_agent_servic
 COPY services/ops_agent_service/career_coach.py ./services/ops_agent_service/career_coach.py
 COPY services/ops_agent_service/subscription_hunter.py ./services/ops_agent_service/subscription_hunter.py
 COPY services/ops_agent_service/meeting_autopilot.py ./services/ops_agent_service/meeting_autopilot.py
+COPY services/ops_agent_service/pc_autopilot_planner.py ./services/ops_agent_service/pc_autopilot_planner.py
 COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
 COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
 COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py
@@ -35,6 +36,7 @@ COPY services/mcp_server_service/tools_travel_tlv.py ./services/mcp_server_servi
 COPY services/mcp_server_service/tools_billing.py ./services/mcp_server_service/tools_billing.py
 COPY services/mcp_server_service/tools_vehicle_ops.py ./services/mcp_server_service/tools_vehicle_ops.py
 COPY services/mcp_server_service/tools_meeting_autopilot.py ./services/mcp_server_service/tools_meeting_autopilot.py
+COPY services/mcp_server_service/tools_pc_autopilot.py ./services/mcp_server_service/tools_pc_autopilot.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py

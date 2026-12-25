@@ -83,7 +83,7 @@ def test_insurance_hike_detection_and_untrusted_isolation() -> None:
 def test_mcp_tool_81_hitl_and_rbac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IL_VEHICLE_DB_PATH", str(tmp_path / "mcp_veh.db"))
     monkeypatch.setenv("ISRAEL_LIFEOPS_ENABLED", "false")
-    assert len(TOOL_REGISTRY) == 82
+    assert len(TOOL_REGISTRY) == 83
     assert "vehicle_ev_ops" in TOOL_REGISTRY
     assert TOPIC_VEHICLE_RENEWAL_ALERT in ALL_TOPICS
     assert check_mcp_tool_permission("viewer", "vehicle_ev_ops") is False

@@ -50,30 +50,12 @@ from services.hitl_service.handlers_phase7 import (
 from services.hitl_service.handlers_phase7 import (
     execute_sre_deployment_rollback as _execute_sre_deployment_rollback,
 )
-from services.hitl_service.handlers_phase8 import (
-    PHASE8_HANDLERS,
-    build_phase8_dry_run_preview,
-)
-from services.hitl_service.handlers_phase9 import (
-    PHASE9_HANDLERS,
-    build_phase9_dry_run_preview,
-)
-from services.hitl_service.handlers_phase18 import (
-    PHASE18_HANDLERS,
-    build_phase18_dry_run_preview,
-)
-from services.hitl_service.handlers_phase19 import (
-    PHASE19_HANDLERS,
-    build_phase19_dry_run_preview,
-)
-from services.hitl_service.handlers_phase21 import (
-    PHASE21_HANDLERS,
-    build_phase21_dry_run_preview,
-)
-from services.hitl_service.handlers_phase22 import (
-    PHASE22_HANDLERS,
-    build_phase22_dry_run_preview,
-)
+from services.hitl_service.handlers_phase8 import PHASE8_HANDLERS, build_phase8_dry_run_preview
+from services.hitl_service.handlers_phase9 import PHASE9_HANDLERS, build_phase9_dry_run_preview
+from services.hitl_service.handlers_phase18 import PHASE18_HANDLERS, build_phase18_dry_run_preview
+from services.hitl_service.handlers_phase19 import PHASE19_HANDLERS, build_phase19_dry_run_preview
+from services.hitl_service.handlers_phase21 import PHASE21_HANDLERS, build_phase21_dry_run_preview
+from services.hitl_service.handlers_phase22 import PHASE22_HANDLERS, build_phase22_dry_run_preview
 from services.hitl_service.handlers_phase31 import (
     PHASE31_HANDLERS,
     build_phase31_dry_run_preview,
@@ -92,6 +74,11 @@ from services.hitl_service.handlers_phase35 import (
     execute_meeting_followup_bundle,
     execute_saas_plan_override,
     execute_subscription_cancel_draft,
+)
+from services.hitl_service.handlers_phase36 import (
+    PHASE36_HANDLERS,
+    build_phase36_dry_run_preview,
+    execute_pc_autopilot_execute_plan,
 )
 
 settings = get_hitl_settings()
@@ -117,6 +104,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase34_dry_run_preview(action_type, payload)
     if action_type in PHASE35_HANDLERS:
         return build_phase35_dry_run_preview(action_type, payload)
+    if action_type in PHASE36_HANDLERS:
+        return build_phase36_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -138,6 +127,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "saas_secret_rotate": execute_saas_secret_rotate,
     **PHASE34_HANDLERS,
     **PHASE35_HANDLERS,
+    **PHASE36_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -153,6 +143,7 @@ __all__ = [
     "PHASE31_HANDLERS",
     "PHASE34_HANDLERS",
     "PHASE35_HANDLERS",
+    "PHASE36_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -178,10 +169,12 @@ __all__ = [
     "build_phase31_dry_run_preview",
     "build_phase34_dry_run_preview",
     "build_phase35_dry_run_preview",
+    "build_phase36_dry_run_preview",
     "execute_car_insurance_quote_draft",
     "execute_career_outreach_draft",
     "execute_contract_counter_draft",
     "execute_meeting_followup_bundle",
+    "execute_pc_autopilot_execute_plan",
     "execute_saas_plan_override",
     "execute_saas_secret_rotate",
     "execute_subscription_cancel_draft",

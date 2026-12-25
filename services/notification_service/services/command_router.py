@@ -141,7 +141,7 @@ async def _dispatch_slash_command(
     if cmd in simple_cmds:
         return await simple_cmds[cmd]()
     if cmd in command_router_phase35.PHASE35_COMMANDS:
-        return await command_router_phase35.handle_phase35_command(cmd, chat_id, args, send_safe, user_role=user_role, requested_by=requested_by, tenant_id=tenant_id)
+        return await command_router_phase35.handle_phase35_command(cmd, chat_id, args, send_safe, user_role=user_role, user_id=user_id, requested_by=requested_by, tenant_id=tenant_id)
     if cmd in phase16_commands.PHASE16_COMMANDS:
         return await phase16_commands.handle_phase16_command(cmd, chat_id, args, send_safe, control_plane_url=settings.control_plane_url)
     if cmd in ("/task", "/run"):

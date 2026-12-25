@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from services.local_pc_bridge.autopilot_router import router as autopilot_router
 from services.local_pc_bridge.clipboard_router import router as clipboard_router
 from services.local_pc_bridge.config import (
     PCBridgeSettings,
@@ -171,6 +172,7 @@ def create_app(
     bridge_app.include_router(health_watchdog_router)
     bridge_app.include_router(focus_guard_router)
     bridge_app.include_router(dev_doctor_router)
+    bridge_app.include_router(autopilot_router)
     return bridge_app
 
 

@@ -35,6 +35,11 @@ from services.mcp_server_service.tools_registry_phase35 import (
     PHASE35_TOOL_SPECS,
     check_phase35_tool_role,
 )
+from services.mcp_server_service.tools_registry_phase36 import (
+    PHASE36_STRICT_TENANT_TOOLS,  # noqa: F401
+    PHASE36_TOOL_SPECS,
+    check_phase36_tool_role,
+)
 from services.mcp_server_service.tools_voice_tasks import (
     create_workspace_task,
     list_recent_tasks,
@@ -125,6 +130,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **DEALS_V2_TOOL_SPECS,
     **PHASE34_TOOL_SPECS,
     **PHASE35_TOOL_SPECS,
+    **PHASE36_TOOL_SPECS,
 }
 
 
@@ -185,4 +191,4 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
         act = str((arguments or {}).get("action") or "match_job").strip().lower()
         if act in ("track_application", "propose_outreach_draft") and normalized_role not in ("developer", "admin"):
             return False
-    return check_phase35_tool_role(normalized_role, tool_name, arguments)
+    return check_phase35_tool_role(normalized_role, tool_name, arguments) and check_phase36_tool_role(normalized_role, tool_name, arguments)

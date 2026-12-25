@@ -73,7 +73,7 @@ def test_packing_list_rome_winter() -> None:
 def test_mcp_tool_79_viewer_allowed_and_actions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IL_TRAVEL_DB_PATH", str(tmp_path / "mcp_travel.db"))
     monkeypatch.setenv("ISRAEL_LIFEOPS_ENABLED", "false")
-    assert len(TOOL_REGISTRY) == 82
+    assert len(TOOL_REGISTRY) == 83
     assert "tlv_travel_deal_radar" in TOOL_REGISTRY
     assert TOPIC_TRAVEL_TLV_PRICE_DROP in ALL_TOPICS
     assert check_mcp_tool_permission("viewer", "tlv_travel_deal_radar") is True

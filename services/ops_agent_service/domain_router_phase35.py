@@ -11,6 +11,10 @@ from services.ops_agent_service.agents_meeting_autopilot import (
     MEETING_DOMAIN_KEYWORDS,
     build_meeting_domain_agents,
 )
+from services.ops_agent_service.agents_pc_autopilot import (
+    PC_AUTOPILOT_DOMAIN_KEYWORDS,
+    build_pc_autopilot_domain_agents,
+)
 from services.ops_agent_service.agents_subscriptions import (
     SUBS_DOMAIN_KEYWORDS,
     build_subscriptions_domain_agents,
@@ -29,16 +33,18 @@ PHASE35_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
     "lifestyle": TRAVEL_TLV_DOMAIN_KEYWORDS,
     "israel_lifeops": (*TRAVEL_TLV_DOMAIN_KEYWORDS, *VEHICLE_OPS_DOMAIN_KEYWORDS),
     "core": MEETING_DOMAIN_KEYWORDS,
+    "pc_ops": PC_AUTOPILOT_DOMAIN_KEYWORDS,
 }
 
 
 def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -> list[Agent]:
-    """Return Phase 35 specialist agents (#40-#43) matching the selected domain."""
+    """Return Phase 35-36 specialist agents (#40-#44) matching the selected domain."""
     return [
         *build_subscriptions_domain_agents(domain, make_model),
         *build_travel_tlv_domain_agents(domain, make_model),
         *build_vehicle_ops_domain_agents(domain, make_model),
         *build_meeting_domain_agents(domain, make_model),
+        *build_pc_autopilot_domain_agents(domain, make_model),
     ]
 
 

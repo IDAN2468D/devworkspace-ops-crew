@@ -1,4 +1,4 @@
-"""Phase 35A-35E canonical Kafka topic constants."""
+"""Phase 35A-35E & Phase 36 canonical Kafka topic constants."""
 
 TOPIC_SUBS_VAMPIRE_DETECTED = "subs.vampire.detected"
 TOPIC_TRAVEL_TLV_PRICE_DROP = "travel.tlv.price_drop"
@@ -6,6 +6,8 @@ TOPIC_SAAS_QUOTA_BREACHED = "saas.quota.breached"
 TOPIC_SAAS_PLAN_UPDATED = "saas.plan.updated"
 TOPIC_VEHICLE_RENEWAL_ALERT = "vehicle.renewal.alert"
 TOPIC_MEETING_ACTIONS_EXTRACTED = "meeting.actions.extracted"
+TOPIC_PC_AUTOPILOT_PLANNED = "pc.autopilot.planned"
+TOPIC_PC_AUTOPILOT_EXECUTED = "pc.autopilot.executed"
 
 PHASE35_TOPICS: tuple[str, ...] = (
     TOPIC_SUBS_VAMPIRE_DETECTED,
@@ -14,11 +16,15 @@ PHASE35_TOPICS: tuple[str, ...] = (
     TOPIC_SAAS_PLAN_UPDATED,
     TOPIC_VEHICLE_RENEWAL_ALERT,
     TOPIC_MEETING_ACTIONS_EXTRACTED,
+    TOPIC_PC_AUTOPILOT_PLANNED,
+    TOPIC_PC_AUTOPILOT_EXECUTED,
 )
 
 __all__ = [
     "PHASE35_TOPICS",
     "TOPIC_MEETING_ACTIONS_EXTRACTED",
+    "TOPIC_PC_AUTOPILOT_EXECUTED",
+    "TOPIC_PC_AUTOPILOT_PLANNED",
     "TOPIC_SAAS_PLAN_UPDATED",
     "TOPIC_SAAS_QUOTA_BREACHED",
     "TOPIC_SUBS_VAMPIRE_DETECTED",

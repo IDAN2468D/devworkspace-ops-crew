@@ -47,7 +47,7 @@ def test_domain_router_routes_he_en_pc_ops_without_false_positives() -> None:
         return Gemini(id="gemini-3.5-flash-lite", api_key=None)
 
     members = build_domain_members(["pc_ops"], bundle, _make_model)
-    assert [m.name for m in members] == ["LocalPCOpsAgent"]
+    assert [m.name for m in members] == ["LocalPCOpsAgent", "PCComputerUseAutopilotAgent"]
 
     team = build_ops_supervisor(bundle, prompt="תבדוק שטח דיסק במחשב המקומי")
     assert any(m.name == "LocalPCOpsAgent" for m in team.members)
