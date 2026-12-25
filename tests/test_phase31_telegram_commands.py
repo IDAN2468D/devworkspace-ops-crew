@@ -88,12 +88,59 @@ async def test_vault_list_zero_plaintext_and_rotate_hitl_card(tenant_db):
         "c1", "rotate t_acme_tg github", user_role="developer", requested_by="idan",
         send_fn=send, session_factory=tenant_db,
     )
-    assert rot["ok"] is True and rot["requires_hitl"] is True
+    assert rot["ok"] is True and rot["mode"] == "dry_run" and rot["requires_hitl"] is True
     assert rot["approval_action"] == "saas_secret_rotate" and rot["risk_level"] == "HIGH"
     assert rot["allow_auto_approve"] is False
     kb = sent[-1][2]
     assert kb and kb["inline_keyboard"][0][0]["callback_data"].startswith("approve:")
     assert kb["inline_keyboard"][0][1]["callback_data"].startswith("reject:")
+
+
+@pytest.mark.asyncio
+async def test_vault_rotate_hitl_enqueued_uses_default_tenant_and_no_duplicate_card(tenant_db, monkeypatch: pytest.MonkeyPatch):
+    import services.notification_service.services.tenant_commands as tc
+
+    sent, send = _capture_sender()
+    captured: dict[str, Any] = {}
+
+    class _FakeResp:
+        def raise_for_status(self) -> None:
+            pass
+
+        def json(self) -> dict[str, Any]:
+            return {"action_id": "act_hitl_123"}
+
+    class _FakeClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> _FakeClient:
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            pass
+
+        async def post(self, url: str, json: dict[str, Any], headers: dict[str, str]) -> _FakeResp:
+            captured["url"] = url
+            captured["json"] = json
+            captured["headers"] = headers
+            return _FakeResp()
+
+    monkeypatch.setattr(tc.httpx, "AsyncClient", _FakeClient)
+
+    rot = await handle_vault_command(
+        "c1", "rotate t_acme_ops github", user_role="developer", requested_by="idan",
+        send_fn=send, session_factory=tenant_db, hitl_service_url="http://hitl-service:8002",
+    )
+    assert captured["url"] == "http://hitl-service:8002/api/v1/hitl/enqueue"
+    assert captured["headers"] == {"X-Tenant-ID": "default"}
+    assert captured["json"]["tenant_id"] == "default"
+    assert captured["json"]["payload"] == {
+        "tenant_id": "t_acme_ops", "provider": "github", "operation": "rotate", "requested_by": "idan",
+    }
+    assert rot["ok"] is True and rot["mode"] == "hitl_enqueued" and rot["action_id"] == "act_hitl_123"
+    assert rot["requires_hitl"] is True and rot["reply_markup"] is None
+    assert len(sent) == 1 and sent[0][2] is None and "act_hitl_123" in sent[0][1] and "t_acme_ops" in sent[0][1]
 
 
 @pytest.mark.asyncio

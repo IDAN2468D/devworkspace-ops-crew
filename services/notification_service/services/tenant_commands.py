@@ -35,7 +35,7 @@ async def _enqueue_vault_rotate_hitl(
     body = {
         "agent_name": "TelegramVaultCommand", "action_type": _HITL_POLICY,
         "summary": f"Rotate BYOK secret '{provider}' (tenant={tenant_id})",
-        "auto_approve": False, "risk_level": "HIGH", "tenant_id": tenant_id,
+        "auto_approve": False, "risk_level": "HIGH", "tenant_id": "default",
         "payload": {"tenant_id": tenant_id, "provider": provider, "operation": "rotate", "requested_by": requested_by},
     }
     if not hitl_service_url:
@@ -43,7 +43,7 @@ async def _enqueue_vault_rotate_hitl(
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
-                f"{hitl_service_url.rstrip('/')}/api/v1/hitl/enqueue", json=body, headers={"X-Tenant-ID": tenant_id}
+                f"{hitl_service_url.rstrip('/')}/api/v1/hitl/enqueue", json=body, headers={"X-Tenant-ID": "default"}
             )
             resp.raise_for_status()
             return str(resp.json().get("action_id") or approval_id), "hitl_enqueued"
@@ -145,8 +145,15 @@ async def handle_vault_command(
         action_id, mode = await _enqueue_vault_rotate_hitl(
             res["tenant_id"], res["provider"], res["approval_id"], requested_by=requested_by, hitl_service_url=hitl_service_url
         )
-        kb = {"inline_keyboard": [[{"text": "Approve", "callback_data": f"approve:{action_id}"}, {"text": "Reject", "callback_data": f"reject:{action_id}"}]]}
-        await sender(chat_id, f"🛡️ **בקשת רוטציית סוד `{res['provider']}` (`{res['tenant_id']}`) ממתינה לאישור HITL**\n• מדיניות: `{_HITL_POLICY}` | סיכון: `HIGH` | auto_approve: `false` | ID: `{action_id}`", reply_markup=kb)
+        if mode == "hitl_enqueued":
+            await sender(
+                chat_id,
+                f"🛡️ בקשת רוטציית סוד `{res['provider']}` (`{res['tenant_id']}`) הועברה לתור ה-HITL (`{_HITL_POLICY}`, ID: `{action_id}`). כרטיס האישור יגיע מיד.",
+            )
+            kb: dict[str, Any] | None = None
+        else:
+            kb = {"inline_keyboard": [[{"text": "Approve", "callback_data": f"approve:{action_id}"}, {"text": "Reject", "callback_data": f"reject:{action_id}"}]]}
+            await sender(chat_id, f"🛡️ **בקשת רוטציית סוד `{res['provider']}` (`{res['tenant_id']}`) ממתינה לאישור HITL**\n• מדיניות: `{_HITL_POLICY}` | סיכון: `HIGH` | auto_approve: `false` | ID: `{action_id}`", reply_markup=kb)
         return {
             "ok": True, "source": "telegram", "type": "vault_rotate", "mode": mode, "action_id": action_id,
             "approval_action": _HITL_POLICY, "risk_level": "HIGH", "allow_auto_approve": False,

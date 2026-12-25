@@ -74,6 +74,11 @@ from services.hitl_service.handlers_phase22 import (
     PHASE22_HANDLERS,
     build_phase22_dry_run_preview,
 )
+from services.hitl_service.handlers_phase31 import (
+    PHASE31_HANDLERS,
+    build_phase31_dry_run_preview,
+    execute_saas_secret_rotate,
+)
 
 settings = get_hitl_settings()
 
@@ -92,6 +97,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase21_dry_run_preview(action_type, payload)
     if action_type in PHASE22_HANDLERS:
         return build_phase22_dry_run_preview(action_type, payload)
+    if action_type in PHASE31_HANDLERS:
+        return build_phase31_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -110,6 +117,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE19_HANDLERS,
     **PHASE21_HANDLERS,
     **PHASE22_HANDLERS,
+    "saas_secret_rotate": execute_saas_secret_rotate,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -122,6 +130,7 @@ __all__ = [
     "PHASE19_HANDLERS",
     "PHASE21_HANDLERS",
     "PHASE22_HANDLERS",
+    "PHASE31_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -144,6 +153,8 @@ __all__ = [
     "build_phase19_dry_run_preview",
     "build_phase21_dry_run_preview",
     "build_phase22_dry_run_preview",
+    "build_phase31_dry_run_preview",
+    "execute_saas_secret_rotate",
     "httpx",
     "settings",
 ]
