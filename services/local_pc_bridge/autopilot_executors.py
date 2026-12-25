@@ -3,18 +3,15 @@
 from __future__ import annotations
 
 import base64
+import ctypes
 import os
 import sys
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from services.local_pc_bridge import gui_executors as _gui
 from services.local_pc_bridge.config import PCBridgeSettings, get_pc_bridge_settings
-from services.local_pc_bridge.gui_executors import (
-    MAX_SCREENSHOT_BYTES,
-    _get_active_window_title,
-    _grab_live_screen_jpeg,
-)
 from services.local_pc_bridge.gui_guard import (
     bound_resolution,
     check_hard_deny_window,
@@ -67,7 +64,7 @@ def get_foreground_window_title() -> str:
             return str(_win32gui.GetWindowText(hwnd) or "").strip() if hwnd else ""
         except Exception:
             return ""
-    return _get_active_window_title()
+    return _gui._get_active_window_title()
 
 
 _ORIG_GET_FOREGROUND = get_foreground_window_title
@@ -100,20 +97,35 @@ def _check_window(title: str, allowed: Sequence[str], label: str) -> tuple[bool,
 def _capture_step_screenshot(max_w: int, max_h: int, *, live_mode: bool, verify: bool, screenshot_fn: Callable[[int, int], Any] | None = None) -> tuple[str | None, bool]:
     if not verify:
         return None, False
-    b64 = ((r[0] if isinstance(r, tuple) else r) if isinstance((r := screenshot_fn(max_w, max_h)), (tuple, str)) else None) if screenshot_fn is not None else (_grab_live_screen_jpeg(max_w, max_h, max_bytes=MAX_SCREENSHOT_BYTES)[0] if live_mode else None)
+    b64 = ((r[0] if isinstance(r, tuple) else r) if isinstance((r := screenshot_fn(max_w, max_h)), (tuple, str)) else None) if screenshot_fn is not None else (_gui._grab_live_screen_jpeg(max_w, max_h, max_bytes=_gui.MAX_SCREENSHOT_BYTES)[0] if live_mode else None)
     if not b64:
         return None, False
     try:
-        return (None, True) if len(base64.b64decode(b64, validate=False)) > MAX_SCREENSHOT_BYTES else (b64, False)
+        return (None, True) if len(base64.b64decode(b64, validate=False)) > _gui.MAX_SCREENSHOT_BYTES else (b64, False)
     except Exception:
         return None, True
 
 
+def _safe_click_xy(x: int, y: int) -> tuple[int, int]:
+    if sys.platform == "win32" and (hwnd := ctypes.windll.user32.GetForegroundWindow()):  # type: ignore[attr-defined]
+        r = (ctypes.c_long * 4)()
+        if ctypes.windll.user32.GetWindowRect(hwnd, r) and not (r[0] + 20 <= x <= r[2] - 20 and r[1] + 60 <= y <= r[3] - 20):  # type: ignore[attr-defined]
+            return (r[0] + r[2]) // 2, (r[1] + r[3]) // 2
+    return x, y
+
+
 def _emit_live_input(action: str, detail: dict[str, Any]) -> None:
+    if action == "focus_window":
+        win = str(detail.get("target_window") or detail.get("window") or "")
+        if not _gui.focus_window_win32(win):
+            raise PermissionError(f"Target window '{win}' not found or could not be focused.")
+        time.sleep(0.15)
+        return
     if _pyautogui is None:
         raise RuntimeError("pyautogui is not installed; live autopilot execution unavailable.")
     if action in ("click", "double_click"):
-        (_pyautogui.doubleClick if action == "double_click" else _pyautogui.click)(x=detail["x"], y=detail["y"])
+        cx, cy = _safe_click_xy(int(detail["x"]), int(detail["y"]))
+        (_pyautogui.doubleClick if action == "double_click" else _pyautogui.click)(x=cx, y=cy)
     elif action == "type_text":
         _pyautogui.write(str(detail.get("text") or ""), interval=0.01)
     elif action == "hotkey":
@@ -156,19 +168,26 @@ def run_autopilot_plan(
             raise RuntimeError("Local PC Bridge locked by Kill Switch.")
         raw_active = active_window_fn() if active_window_fn is not None else (get_foreground_window_title() if live or get_foreground_window_title is not _ORIG_GET_FOREGROUND else "")
         active_title, target_win = (raw_active or "").strip(), (step.target_window or req.target_window or "").strip()
-        for label, title in (("active_window", active_title), ("target_window", target_win)):
-            if title:
-                ok, reason = _check_window(title, allowed, label)
-                if not ok:
-                    raise _abort(req, results, idx, reason, live, redact_screen_pii(title)[0])
+        if step.action == "focus_window" and target_win:
+            if active_title and (denied := check_hard_deny_window(active_title)) is not None:
+                raise _abort(req, results, idx, f"active_window:hard_deny:{denied}", live, redact_screen_pii(active_title)[0])
+            ok, reason = _check_window(target_win, allowed, "target_window")
+            if not ok:
+                raise _abort(req, results, idx, reason, live, redact_screen_pii(target_win)[0])
+        else:
+            for label, title in (("active_window", active_title), ("target_window", target_win)):
+                if title:
+                    ok, reason = _check_window(title, allowed, label)
+                    if not ok:
+                        raise _abort(req, results, idx, reason, live, redact_screen_pii(title)[0])
         if live and not active_title and not target_win:
             raise _abort(req, results, idx, "active_window:empty_window_title", live, "")
         cx, cy = clamp_coordinates(step.x, step.y, max_w, max_h)
         safe_text, entities = redact_screen_pii(step.text or "")
-        safe_target, win_entities = redact_screen_pii(active_title or target_win)
+        safe_target, win_entities = redact_screen_pii(target_win if step.action == "focus_window" and target_win else (active_title or target_win))
         detail: dict[str, Any] = {"step_index": idx, "action": step.action, "window": safe_target, "x": cx, "y": cy, "hotkey": hotkey, "scroll_amount": step.scroll_amount, "wait_ms": step.wait_ms, "text_preview": safe_text, "pii_masked": sorted(set(entities + win_entities)), "status": "executed" if live else "dry_run"}
         if live:
-            emitter(step.action, {**detail, "text": step.text or ""})
+            emitter(step.action, {**detail, "text": step.text or "", "target_window": target_win})
         shot_b64, capped = _capture_step_screenshot(max_w, max_h, live_mode=live, verify=req.verify_screenshot, screenshot_fn=screenshot_fn)
         last_shot = shot_b64 or last_shot
         if capped:

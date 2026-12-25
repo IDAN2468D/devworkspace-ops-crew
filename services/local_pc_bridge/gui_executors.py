@@ -15,6 +15,7 @@ from services.local_pc_bridge.gui_guard import (
     check_hard_deny_window,
     redact_screen_pii,
     validate_gui_window,
+    window_title_variants,
 )
 from shared.schemas_phase22 import (
     PCGuiActionRequest,
@@ -47,6 +48,30 @@ def _get_active_window_title() -> str:
         return buf.value.strip()
     except Exception:
         return ""
+
+
+def focus_window_win32(target: str) -> bool:
+    """Restore and focus the first visible non-denied Windows window matching target."""
+    if sys.platform != "win32" or not target.strip():
+        return False
+    u32, variants, found = ctypes.windll.user32, window_title_variants(target), []  # type: ignore[attr-defined]
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def _cb(hwnd: int, _lp: int) -> bool:
+        if u32.IsWindowVisible(hwnd) and (n := u32.GetWindowTextLengthW(hwnd)) > 0:
+            buf = ctypes.create_unicode_buffer(n + 1)
+            u32.GetWindowTextW(hwnd, buf, n + 1)
+            if any(v in buf.value.lower() for v in variants) and check_hard_deny_window(buf.value) is None:
+                found.append(hwnd)
+                return False
+        return True
+    u32.EnumWindows(_cb, 0)
+    if not found:
+        return False
+    u32.keybd_event(0x12, 0, 0, 0)
+    u32.ShowWindow(found[0], 9)
+    u32.SetForegroundWindow(found[0])
+    u32.keybd_event(0x12, 0, 2, 0)
+    return True
 
 
 def _grab_live_screen_jpeg(max_w: int, max_h: int, *, max_bytes: int = MAX_SCREENSHOT_BYTES) -> tuple[str, int, int, int]:

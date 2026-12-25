@@ -43,6 +43,18 @@ def check_hard_deny_window(window_title: str, process_name: str = "") -> str | N
     return None
 
 
+_WINDOW_ALIASES: dict[str, tuple[str, ...]] = {
+    "notepad": ("notepad", "פנקס רשימות"),
+    "calculator": ("calculator", "מחשבון"),
+}
+
+
+def window_title_variants(token: str) -> tuple[str, ...]:
+    """Return lowercase EN/HE window title variants for a given allowlist/target token."""
+    low = (token or "").strip().lower()
+    return _WINDOW_ALIASES.get(low, (low,)) if low else ()
+
+
 def validate_gui_window(
     window_title: str,
     allowed_windows: Sequence[str],
@@ -60,7 +72,7 @@ def validate_gui_window(
     if not cleaned_allow:
         return False, "gui_allowlist_empty"
     title_low, proc_low = title.lower(), (process_name or "").strip().lower()
-    if any(tok in title_low or (proc_low and tok in proc_low) for tok in cleaned_allow):
+    if any(v in title_low or (proc_low and v in proc_low) for tok in cleaned_allow for v in window_title_variants(tok)):
         return True, "ok"
     return False, "not_in_gui_allowlist"
 

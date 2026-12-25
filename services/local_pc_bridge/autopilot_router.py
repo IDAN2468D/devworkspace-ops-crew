@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException, Request
@@ -12,6 +13,7 @@ from services.local_pc_bridge.autopilot_executors import AutopilotAbortedError, 
 from services.local_pc_bridge.config import get_pc_bridge_settings
 from shared.schemas_phase36_autopilot import AutopilotRunRequest, AutopilotRunResult
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pc/autopilot", tags=["pc-autopilot"])
 
 
@@ -40,6 +42,7 @@ def pc_autopilot_run_plan(
     try:
         return run_autopilot_plan(req, cfg, kill_switch=ks)
     except AutopilotAbortedError as exc:
+        logger.warning("Autopilot aborted (403): %s", exc)
         res = exc.result
         return JSONResponse(
             status_code=403,
@@ -52,8 +55,10 @@ def pc_autopilot_run_plan(
             },
         )
     except PermissionError as exc:
+        logger.warning("Autopilot permission denied (403): %s", exc)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
+        logger.warning("Autopilot runtime error (503): %s", exc)
         raise HTTPException(status_code=503, detail=str(exc)) from exc

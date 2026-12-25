@@ -62,7 +62,7 @@ if (-not $env:PC_BRIDGE_SECRET) {
 
 $UvCmd = Get-Command uv -ErrorAction SilentlyContinue
 $UvExe = if ($UvCmd) { $UvCmd.Source } elseif (Test-Path "$env:USERPROFILE\.local\bin\uv.exe") { "$env:USERPROFILE\.local\bin\uv.exe" } else { "uv" }
-$UvicornArgs = "`"$UvExe`" run --with-requirements requirements.txt uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port $BridgePort"
+$UvicornArgs = "`"$UvExe`" run --with-requirements requirements.txt --with pyautogui uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port $BridgePort"
 if ($Background) {
     $existing = Get-NetTCPConnection -LocalPort ([int]$BridgePort) -State Listen -ErrorAction SilentlyContinue
     if ($existing) {
@@ -105,4 +105,4 @@ if ($Background) {
 }
 
 Write-Host "Starting Local PC Ops Bridge on http://$BridgeHost`:$BridgePort ..." -ForegroundColor Cyan
-uv run --with-requirements requirements.txt uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port $BridgePort
+uv run --with-requirements requirements.txt --with pyautogui uvicorn services.local_pc_bridge.main:app --host 127.0.0.1 --port $BridgePort
