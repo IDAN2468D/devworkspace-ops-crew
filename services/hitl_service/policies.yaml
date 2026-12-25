@@ -249,3 +249,20 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 35A-35E: LifeOps, SaaS Billing, Vehicle EV & Meeting Autopilot (NEVER auto-approve)
+  subscription_cancel_draft:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  saas_plan_override:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  car_insurance_quote_draft:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  meeting_followup_bundle:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false

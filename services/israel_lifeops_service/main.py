@@ -25,6 +25,7 @@ from services.israel_lifeops_service.deals_watchlist import (
 )
 from services.israel_lifeops_service.dining_ontopo import find_restaurant_tables
 from services.israel_lifeops_service.packages_il import track_package
+from services.israel_lifeops_service.phase35_router import create_phase35_router
 from services.israel_lifeops_service.prices_il import compare_grocery_prices
 from services.israel_lifeops_service.transit_gtfs import get_next_departures
 from shared.auth_utils import decode_jwt_token
@@ -180,6 +181,7 @@ def create_app(
         return {"ok": True, "watch_id": watch_id, "tenant_id": tenant, "removed": True}
 
     svc_app.include_router(create_deals_v2_router(svc_cfg))
+    svc_app.include_router(create_phase35_router(svc_cfg, svc_bus))
     return svc_app
 
 

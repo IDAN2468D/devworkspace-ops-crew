@@ -1,5 +1,15 @@
 """Canonical Kafka topic names across DevWorkspace Ops Crew microservices."""
 
+from shared.events_topics_phase35 import (  # noqa: F401
+    PHASE35_TOPICS,
+    TOPIC_MEETING_ACTIONS_EXTRACTED,
+    TOPIC_SAAS_PLAN_UPDATED,
+    TOPIC_SAAS_QUOTA_BREACHED,
+    TOPIC_SUBS_VAMPIRE_DETECTED,
+    TOPIC_TRAVEL_TLV_PRICE_DROP,
+    TOPIC_VEHICLE_RENEWAL_ALERT,
+)
+
 TOPIC_OPS_RUN_COMPLETED = "ops.run.completed"
 TOPIC_HITL_ACTION_REQUESTED = "hitl.action.requested"
 TOPIC_HITL_ACTION_DECIDED = "hitl.action.decided"
@@ -180,4 +190,5 @@ ALL_TOPICS = [
     TOPIC_IL_DEALS_HOT_DIGEST,
     TOPIC_CONTRACT_AUDIT_COMPLETED,
     TOPIC_CAREER_DRILL_COMPLETED,
+    *PHASE35_TOPICS,
 ]

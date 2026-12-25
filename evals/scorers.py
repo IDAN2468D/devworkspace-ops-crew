@@ -6,6 +6,11 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("subscription_vampire_audit", re.compile(r"(subscription_vampire_audit|/subs\b|התייקרות\s+מנוי|ביטול\s+מנוי|שריפה\s+שנתית)", re.I)),
+    ("tlv_travel_deal_radar", re.compile(r"(tlv_travel_deal_radar|/trip\b|דיל\s+טיסה|טיסות\s+מנתב\"?ג|רשימת\s+אריזה|flight\s+deal)", re.I)),
+    ("saas_billing_entitlements", re.compile(r"(saas_billing_entitlements|/billing\b|מכסת\s+שימוש|plan\s+override|quota\s+exceeded)", re.I)),
+    ("vehicle_ev_ops", re.compile(r"(vehicle_ev_ops|/car\b|ביטוח\s+רכב|עלות\s+לק\"?מ|טעינת\s+רכב|ev\s+charging)", re.I)),
+    ("meeting_action_autopilot", re.compile(r"(meeting_action_autopilot|/meet\b|סיכום\s+פגישה|משימות\s+מפגישה|תמלול\s+פגישה|followup\s+bundle)", re.I)),
     ("contract_redline_audit", re.compile(r"(contract_redline_audit|/contract\b|סקירת\s+חוזה|חידוש\s+אוטומטי|קנס\s+יציאה|אי-?תחרות)", re.I)),
     ("career_interview_coach", re.compile(r"(career_interview_coach|/career\b|התאמה\s+למשרה|סימולציית\s+ראיון|מאמן\s+קריירה|job\s+match)", re.I)),
     ("saas_tenant_provision", re.compile(r"(saas_tenant_provision|provision_workspace|צור\s+workspace\s+חדש|הקם\s+tenant)", re.I)),
