@@ -183,3 +183,25 @@ def test_mcp_tools_72_73_policies_and_gateway_guard(auth_env):
     assert gw_client.get("/api/v1/tenants/t_gamma_ops").status_code == 401
     viewer_tok = create_jwt_token("v1", gw_main.settings.jwt_secret_key, algorithm=gw_main.settings.jwt_algorithm, role="viewer", tenant_id="t_gamma_ops")
     assert gw_client.post("/api/v1/tenants", json={"name": "Nope", "slug": "nope-ws"}, headers={"Authorization": f"Bearer {viewer_tok}"}).status_code == 403
+
+
+def test_hitl_saas_secret_rotate_handler_registered_and_zero_plaintext(caplog: pytest.LogCaptureFixture):
+    from services.hitl_service.handlers import (
+        ACTION_HANDLERS,
+        WRITE_HANDLERS,
+        build_dry_run_preview,
+    )
+
+    assert "saas_secret_rotate" in WRITE_HANDLERS and "saas_secret_rotate" in ACTION_HANDLERS
+    raw_secret = "ghp_SUPERSECRET9876543210"
+    payload = {"tenant_id": "t_acme_ops", "provider": "github", "operation": "rotate", "new_secret_value": raw_secret}
+
+    preview = build_dry_run_preview("saas_secret_rotate", payload)
+    assert preview["kind"] == "phase31_saas_vault" and raw_secret not in str(preview)
+
+    with caplog.at_level("INFO"):
+        res = WRITE_HANDLERS["saas_secret_rotate"](payload)
+    assert res["status"] == "executed" and res["action_type"] == "saas_secret_rotate"
+    assert res["tenant_id"] == "t_acme_ops" and res["provider"] == "github" and res["operation"] == "rotate"
+    assert res["hitl_approved"] is True and datetime.fromisoformat(res["approved_at"]).tzinfo is not None
+    assert "t_acme_ops" in res["summary"] and raw_secret not in str(res) and raw_secret not in caplog.text
