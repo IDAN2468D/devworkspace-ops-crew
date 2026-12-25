@@ -23,6 +23,12 @@ COPY services/mcp_server_service/tools_notebooklm.py ./services/mcp_server_servi
 COPY services/mcp_server_service/tools_notebooklm_v2.py ./services/mcp_server_service/tools_notebooklm_v2.py
 COPY services/mcp_server_service/tools_exa_scout.py ./services/mcp_server_service/tools_exa_scout.py
 COPY services/mcp_server_service/tools_calcom.py ./services/mcp_server_service/tools_calcom.py
+COPY services/mcp_server_service/tools_saas_tenant.py ./services/mcp_server_service/tools_saas_tenant.py
+COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
+COPY services/auth_service/config.py ./services/auth_service/config.py
+COPY services/auth_service/db.py ./services/auth_service/db.py
+COPY services/auth_service/tenant_models.py ./services/auth_service/tenant_models.py
+COPY services/auth_service/vault_crypto.py ./services/auth_service/vault_crypto.py
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service

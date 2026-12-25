@@ -20,6 +20,8 @@ COPY services/ops_agent_service/knowledge_graph.py ./services/ops_agent_service/
 COPY services/ops_agent_service/playbook_compiler.py ./services/ops_agent_service/playbook_compiler.py
 COPY services/ops_agent_service/service_catalog.py ./services/ops_agent_service/service_catalog.py
 COPY services/ops_agent_service/agents_vision_debug.py ./services/ops_agent_service/agents_vision_debug.py
+COPY services/ops_agent_service/loop_guard.py ./services/ops_agent_service/loop_guard.py
+COPY services/api_gateway ./services/api_gateway
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
@@ -33,6 +35,11 @@ COPY services/voice_agent/tools_handsfree.py ./services/voice_agent/tools_handsf
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
+COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
+COPY services/auth_service/config.py ./services/auth_service/config.py
+COPY services/auth_service/db.py ./services/auth_service/db.py
+COPY services/auth_service/tenant_models.py ./services/auth_service/tenant_models.py
+COPY services/auth_service/vault_crypto.py ./services/auth_service/vault_crypto.py
 COPY services/mcp_server_service ./services/mcp_server_service
 
 RUN mkdir -p /app/data
