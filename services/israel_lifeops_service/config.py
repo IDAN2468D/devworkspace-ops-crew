@@ -30,6 +30,11 @@ class IsraelLifeOpsSettings(BaseSettings):
     il_ontopo_api_key: str = ""
     il_prices_api_url: str = ""
     il_prices_api_key: str = ""
+    il_deals_api_url: str = ""
+    il_deals_api_key: str = ""
+    il_deals_db_path: str = "data/israel_deals_watchlist.db"
+    il_fx_usd_to_ils: float = Field(default=3.70, gt=0.0)
+    il_fx_eur_to_ils: float = Field(default=4.00, gt=0.0)
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"

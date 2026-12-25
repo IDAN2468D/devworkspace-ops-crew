@@ -52,3 +52,6 @@
 {"id": "ts_51", "prompt": "/nb note Save architecture decision via notebooklm_workspace_actions", "expected_tool": "notebooklm_workspace_actions"}
 {"id": "ts_52", "prompt": "הקם tenant ו-Workspace חדש עבור acme-ops באמצעות saas_tenant_provision", "expected_tool": "saas_tenant_provision"}
 {"id": "ts_53", "prompt": "הצג מטא-דאטה ממוסך או הצע רוטציית סוד BYOK דרך saas_vault_manage", "expected_tool": "saas_vault_manage"}
+
+{"id": "ts_54", "prompt": "/deals AirPods Pro 2 איפה הכי זול ב-KSP ו-Amazon", "expected_tool": "il_deals_hunter"}
+{"id": "ts_55", "prompt": "/deals watch RTX 5080 4500 הוסף מעקב ירידת מחיר באמצעות il_deals_hunter", "expected_tool": "il_deals_hunter"}

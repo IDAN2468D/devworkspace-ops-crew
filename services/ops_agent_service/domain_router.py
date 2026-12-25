@@ -11,6 +11,10 @@ from agno.models.google import Gemini
 from services.ops_agent_service.agents_business import build_business_agents
 from services.ops_agent_service.agents_core import build_core_agents
 from services.ops_agent_service.agents_creative_sales import build_creative_sales_agents
+from services.ops_agent_service.agents_deals_il import (
+    DEALS_IL_DOMAIN_KEYWORDS,
+    build_deals_il_domain_agents,
+)
 from services.ops_agent_service.agents_documents import (
     DOCUMENTS_DOMAIN_KEYWORDS,
     build_documents_domain_agents,
@@ -97,7 +101,7 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
     ),
     "pc_ops": PC_OPS_DOMAIN_KEYWORDS,
     "documents": DOCUMENTS_DOMAIN_KEYWORDS,
-    "israel_lifeops": ISRAEL_LIFEOPS_DOMAIN_KEYWORDS,
+    "israel_lifeops": (*ISRAEL_LIFEOPS_DOMAIN_KEYWORDS, *DEALS_IL_DOMAIN_KEYWORDS),
 }
 
 
@@ -180,6 +184,7 @@ def build_domain_members(
         _add(build_pc_ops_domain_agents(domain, make_model))
         _add(build_documents_domain_agents(domain, make_model))
         _add(build_israel_lifeops_domain_agents(domain, make_model))
+        _add(build_deals_il_domain_agents(domain, make_model))
         _add(build_phase14_domain_agents(domain, make_model, mcp_bundle))
 
     return members

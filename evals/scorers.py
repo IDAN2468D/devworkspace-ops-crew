@@ -8,6 +8,7 @@ from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyReq
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("saas_tenant_provision", re.compile(r"(saas_tenant_provision|provision_workspace|צור\s+workspace\s+חדש|הקם\s+tenant)", re.I)),
     ("saas_vault_manage", re.compile(r"(saas_vault_manage|list_secrets_metadata|propose_secret_rotate|רוטציית\s+סוד\s+byok|כספת\s+סודות\s+byok)", re.I)),
+    ("il_deals_hunter", re.compile(r"(il_deals_hunter|/deals\b|השוואת\s+מחירי\s+מוצר|איפה\s+הכי\s+זול|מעקב\s+ירידת\s+מחיר|price\s+drop\s+watch)", re.I)),
     ("notebooklm_workspace_actions", re.compile(r"(notebooklm_workspace_actions|/nb\s+(?:list|add|audio|note)\b|audio\s+overview)", re.I)),
     ("notebooklm_research_query", re.compile(r"(notebooklm_research_query|/nb\s+ask\b|notebooklm|מחברת\s+מחקר)", re.I)),
     ("exa_deep_tech_scout", re.compile(r"(exa_deep_tech_scout|/scout\b|exa\s+(?:ai\s+)?search|חיפוש\s+סמנטי\s+טכני)", re.I)),

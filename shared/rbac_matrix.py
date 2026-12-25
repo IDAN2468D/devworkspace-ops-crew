@@ -37,41 +37,20 @@ _VIEWER_ALLOWED_POST_PREFIXES = (
     "/api/v1/auth/logout",
 )
 _PHASE7_READ_ONLY_MCP_TOOLS = frozenset({
-    "query_prometheus_instant",
-    "query_tempo_traces",
-    "check_service_graph",
-    "scan_dependencies_osv",
-    "check_ingress_reachability",
-    "verify_spec_drift",
+    "query_prometheus_instant", "query_tempo_traces", "check_service_graph",
+    "scan_dependencies_osv", "check_ingress_reachability", "verify_spec_drift",
 })
 _PHASE9_READ_ONLY_MCP_TOOLS = frozenset({
-    "get_market_snapshot",
-    "get_fx_rate_ils",
-    "analyze_cashflow_variance",
+    "get_market_snapshot", "get_fx_rate_ils", "analyze_cashflow_variance",
 })
-_PHASE18_READ_ONLY_MCP_TOOLS = frozenset({
-    "pc_system_stats",
-    "pc_list_files",
-})
-_PHASE19_READ_ONLY_MCP_TOOLS = frozenset({
-    "webhook_dlq_list",
-})
-_PHASE20_READ_ONLY_MCP_TOOLS = frozenset({
-    "doc_query_structured",
-    "doc_get_receipt_summary",
-})
-_PHASE21_READ_ONLY_MCP_TOOLS = frozenset({
-    "memory_search_consolidated",
-    "memory_list_facts",
-})
-_PHASE22_READ_ONLY_MCP_TOOLS = frozenset({
-    "pc_list_windows",
-})
+_PHASE18_READ_ONLY_MCP_TOOLS = frozenset({"pc_system_stats", "pc_list_files"})
+_PHASE19_READ_ONLY_MCP_TOOLS = frozenset({"webhook_dlq_list"})
+_PHASE20_READ_ONLY_MCP_TOOLS = frozenset({"doc_query_structured", "doc_get_receipt_summary"})
+_PHASE21_READ_ONLY_MCP_TOOLS = frozenset({"memory_search_consolidated", "memory_list_facts"})
+_PHASE22_READ_ONLY_MCP_TOOLS = frozenset({"pc_list_windows"})
 _PHASE23_READ_ONLY_MCP_TOOLS = frozenset({
-    "il_transit_next_departures",
-    "il_track_package",
-    "il_find_restaurant_tables",
-    "il_compare_grocery_prices",
+    "il_transit_next_departures", "il_track_package",
+    "il_find_restaurant_tables", "il_compare_grocery_prices",
 })
 _PHASE24_READ_ONLY_MCP_TOOLS = frozenset({
     "check_openspec_drift", "preview_context_macro", "generate_proactive_briefing", "review_pr_spec_drift",
@@ -92,6 +71,7 @@ _PHASE28_READ_ONLY_MCP_TOOLS = frozenset({
 _PHASE29_NOTEBOOKLM_V2_TOOLS = frozenset({"notebooklm_workspace_actions"})
 _PHASE30_TOOLS = frozenset({"agui_a2a_handoff_bridge", "agent_loop_dow_guard"})
 _PHASE31_SAAS_TOOLS = frozenset({"saas_tenant_provision", "saas_vault_manage"})
+_PHASE32_DEALS_TOOLS = frozenset({"il_deals_hunter"})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
     "file_drop_relay", "pc_vision_debug",
@@ -113,6 +93,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE29_NOTEBOOKLM_V2_TOOLS
     | _PHASE30_TOOLS
     | _PHASE31_SAAS_TOOLS
+    | _PHASE32_DEALS_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -187,6 +168,7 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "notebooklm_workspace_actions",
     "agui_a2a_handoff_bridge", "agent_loop_dow_guard",
     "saas_tenant_provision", "saas_vault_manage",
+    "il_deals_hunter",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",
