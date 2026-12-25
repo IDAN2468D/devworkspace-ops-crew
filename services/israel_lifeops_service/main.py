@@ -17,6 +17,11 @@ from services.israel_lifeops_service.config import (
     IsraelLifeOpsSettings,
     get_israel_lifeops_settings,
 )
+from services.israel_lifeops_service.deals_il import search_deals
+from services.israel_lifeops_service.deals_watchlist import (
+    DEFAULT_WATCHLIST_STORE,
+    DealsWatchlistStore,
+)
 from services.israel_lifeops_service.dining_ontopo import find_restaurant_tables
 from services.israel_lifeops_service.packages_il import track_package
 from services.israel_lifeops_service.prices_il import compare_grocery_prices
@@ -26,6 +31,7 @@ from shared.errors import register_error_handlers
 from shared.events import KafkaEventBus
 from shared.observability import register_observability
 from shared.rbac import Role, parse_role
+from shared.schemas_deals_il import DealsSearchRequest, PriceWatchCreateRequest
 from shared.schemas_israel_bills import ILBillIngestRequest, ILDisputeDraftRequest
 from shared.schemas_phase23 import (
     ILDiningSearchRequest,
@@ -40,6 +46,7 @@ def create_app(
     cfg: IsraelLifeOpsSettings | None = None,
     bus: KafkaEventBus | None = None,
     bills_store: BillsRadarStore | None = None,
+    watchlist_store: DealsWatchlistStore | None = None,
 ) -> FastAPI:
     """Create a configured israel_lifeops_service FastAPI application."""
     svc_cfg = cfg or get_israel_lifeops_settings()
@@ -48,7 +55,7 @@ def create_app(
         bootstrap_servers=svc_cfg.kafka_bootstrap_servers,
         enabled=svc_cfg.kafka_enabled,
     )
-    store = bills_store or DEFAULT_BILLS_STORE
+    store, w_store = bills_store or DEFAULT_BILLS_STORE, watchlist_store or DEFAULT_WATCHLIST_STORE
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -68,7 +75,7 @@ def create_app(
     register_error_handlers(svc_app, svc_cfg.service_name)
     init_tracing(svc_app, svc_cfg.service_name)
     svc_app.state.settings, svc_app.state.event_bus = svc_cfg, svc_bus
-    svc_app.state.bills_store = store
+    svc_app.state.bills_store, svc_app.state.watchlist_store = store, w_store
 
     @svc_app.get("/health")
     def health() -> dict[str, Any]:
@@ -142,6 +149,34 @@ def create_app(
             return store.draft_dispute(req.model_copy(update={"tenant_id": tenant})).model_dump(mode="json")
         except BillNotFoundError as exc:
             return JSONResponse(status_code=404, content={"ok": False, "error_code": "BILL_NOT_FOUND", "detail": str(exc)})
+
+    def _resolve_tenant(request: Request, explicit: str | None = None) -> str:
+        hdr = request.headers.get("x-tenant-id", "").strip()
+        return hdr or (explicit or "").strip() or "default"
+
+    @svc_app.post("/api/v1/il/deals/search")
+    async def il_deals_search(req: DealsSearchRequest, request: Request) -> dict[str, Any]:
+        tenant = _resolve_tenant(request, req.tenant_id)
+        resp = await search_deals(req.model_copy(update={"tenant_id": tenant}), svc_cfg)
+        return resp.model_dump(mode="json")
+
+    @svc_app.post("/api/v1/il/deals/watches")
+    def il_deals_add_watch(req: PriceWatchCreateRequest, request: Request) -> dict[str, Any]:
+        tenant = _resolve_tenant(request, req.tenant_id)
+        return w_store.add_watch(req.model_copy(update={"tenant_id": tenant})).model_dump(mode="json")
+
+    @svc_app.get("/api/v1/il/deals/watches")
+    def il_deals_list_watches(request: Request, tenant_id: str | None = None) -> dict[str, Any]:
+        tenant = _resolve_tenant(request, tenant_id)
+        watches = w_store.list_watches(tenant_id=tenant)
+        return {"ok": True, "tenant_id": tenant, "watches": [w.model_dump(mode="json") for w in watches], "count": len(watches)}
+
+    @svc_app.delete("/api/v1/il/deals/watches/{watch_id}")
+    def il_deals_remove_watch(watch_id: str, request: Request, tenant_id: str | None = None) -> Any:
+        tenant = _resolve_tenant(request, tenant_id)
+        if not w_store.remove_watch(watch_id, tenant_id=tenant):
+            return JSONResponse(status_code=404, content={"ok": False, "error_code": "WATCH_NOT_FOUND", "detail": watch_id})
+        return {"ok": True, "watch_id": watch_id, "tenant_id": tenant, "removed": True}
 
     return svc_app
 

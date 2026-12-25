@@ -12,6 +12,7 @@ class SchedulerSettings(BaseSettings):
     rag_service_url: str = "http://rag-service:8003"
     hitl_service_url: str = "http://hitl-service:8002"
     notification_service_url: str = "http://notification-service:8007"
+    il_lifeops_service_url: str = "http://israel-lifeops-service:8013"
 
     github_personal_access_token: str = ""
     google_user_token_path: str = "/app/secrets/google_user_token.json"

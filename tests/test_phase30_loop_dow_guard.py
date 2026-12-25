@@ -10,7 +10,7 @@ from shared.schemas_phase30_loop_guard import LoopGuardStepInput
 
 
 def test_phase30b_registry_and_rbac() -> None:
-    assert len(TOOL_REGISTRY) == 73
+    assert len(TOOL_REGISTRY) == 74
     assert "agent_loop_dow_guard" in TOOL_REGISTRY
     assert check_tool_role_permission("viewer", "agent_loop_dow_guard", {"action": "weekly_burn_report"}) is True
     assert check_tool_role_permission("viewer", "agent_loop_dow_guard", {"action": "propose_quarantine_release"}) is False

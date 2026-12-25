@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from services.scheduler_service.config import get_scheduler_settings
 from services.scheduler_service.db import init_scheduler_db
+from services.scheduler_service.deals_watch_job import register_deals_watch_jobs
 from services.scheduler_service.il_lifeops_jobs import register_il_lifeops_jobs
 from services.scheduler_service.lifeops_jobs import (
     LIFEOPS_JOB_TYPES,
@@ -72,6 +73,7 @@ async def lifespan(_: FastAPI):
     if settings.scheduler_auto_start:
         register_lifeops_jobs()
         register_il_lifeops_jobs()
+        register_deals_watch_jobs()
         _scheduler_task = asyncio.create_task(_scheduler_loop())
     try:
         yield

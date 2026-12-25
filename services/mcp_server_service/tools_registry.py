@@ -16,6 +16,7 @@ from services.mcp_server_service.tools_ops import (
     search_dlq_events,
     search_workspace_hybrid,
 )
+from services.mcp_server_service.tools_registry_deals import DEALS_TOOL_SPECS
 from services.mcp_server_service.tools_registry_ext import (
     DEV_ADMIN_ROLES,
     EXTENDED_TOOL_SPECS,
@@ -113,6 +114,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **PHASE29_TOOL_SPECS,
     **PHASE30_TOOL_SPECS,
     **PHASE31_TOOL_SPECS,
+    **DEALS_TOOL_SPECS,
 }
 
 
@@ -160,5 +162,9 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
     if tool_name == "saas_vault_manage":
         act = str((arguments or {}).get("action") or "list_secrets_metadata").strip().lower()
         if act in ("propose_secret_rotate", "propose_secret_delete") and normalized_role not in ("developer", "admin"):
+            return False
+    if tool_name == "il_deals_hunter":
+        act = str((arguments or {}).get("action") or "search_deals").strip().lower()
+        if act in ("add_watch", "remove_watch") and normalized_role not in ("developer", "admin"):
             return False
     return True

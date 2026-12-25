@@ -11,6 +11,7 @@ from services.notification_service.services import (
     briefing_v2_commands,
     budget_commands,
     clipboard_commands,
+    deals_commands,
     doctor_commands,
     file_relay_commands,
     focus_commands,
@@ -79,16 +80,15 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         sender = raw_sender if isinstance(raw_sender, dict) else {}
         user_role = str(message.get("user_role") or sender.get("role") or ("admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"))
         requested_by = str(sender.get("username") or sender.get("id") or f"telegram:{chat_id}")
-        return await _dispatch_slash_command(
-            chat_id, text, send_safe, user_role=user_role, requested_by=requested_by, user_id=user_id
-        )
+        tenant_id = str(message.get("tenant_id") or "default")
+        return await _dispatch_slash_command(chat_id, text, send_safe, user_role=user_role, requested_by=requested_by, user_id=user_id, tenant_id=tenant_id)
 
     return await telegram_commands._run_telegram_ops_task(chat_id, text)
 
 
 async def _dispatch_slash_command(
     chat_id: str, text: str, send_safe: Any, *,
-    user_role: str = "viewer", requested_by: str = "telegram_user", user_id: int | str | None = None,
+    user_role: str = "viewer", requested_by: str = "telegram_user", user_id: int | str | None = None, tenant_id: str = "default",
 ) -> dict[str, Any]:
     cmd_token, _, rest = text.partition(" ")
     cmd = cmd_token.split("@", 1)[0].lower()
@@ -97,10 +97,7 @@ async def _dispatch_slash_command(
     if cmd in ("/start", "/help"):
         await send_safe(
             chat_id,
-            f"{telegram_client._build_help_text()}\n"
-            "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
-            "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}",
+            f"{telegram_client._build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{deals_commands.DEALS_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
     simple_cmds = {
@@ -119,6 +116,7 @@ async def _dispatch_slash_command(
         "/budget": lambda: budget_commands.handle_budget_command(chat_id, args, send_fn=send_safe),
         "/doctor": lambda: doctor_commands.handle_doctor_command(chat_id, args, send_fn=send_safe),
         "/il": lambda: il_commands.handle_il_command(chat_id, args, send_fn=send_safe),
+        "/deals": lambda: deals_commands.handle_deals_command(chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe),
         "/bills": lambda: bills_commands.handle_bills_command(chat_id, args, send_fn=send_safe),
         "/nb": lambda: phase28_commands.handle_nb_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe),
         "/scout": lambda: phase28_commands.handle_scout_command(chat_id, args, user_role=user_role, send_fn=send_safe),
@@ -163,13 +161,11 @@ async def _dispatch_slash_command(
         await send_safe(chat_id, avatar_text, reply_markup=avatar_kb)
         return {"ok": True, "source": "telegram", "type": "avatar", "chat_id": chat_id, "has_web_app": avatar_kb is not None}
     if cmd == "/voice":
-        low = args.lower()
-        settings.telegram_voice_reply_enabled = True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_voice_reply_enabled
+        settings.telegram_voice_reply_enabled = True if args.lower() in ("on", "true", "1") else False if args.lower() in ("off", "false", "0") else not settings.telegram_voice_reply_enabled
         await send_safe(chat_id, f"🎙️ מענה קולי אוטומטי בטלגרם כעת: **{'מופעל 🔊' if settings.telegram_voice_reply_enabled else 'כבוי 🔇'}**")
         return {"ok": True, "source": "telegram", "type": "voice_toggle", "voice_enabled": settings.telegram_voice_reply_enabled}
     if cmd == "/email":
-        low = args.lower()
-        settings.telegram_email_notifications_enabled = True if low in ("on", "true", "1") else False if low in ("off", "false", "0") else not settings.telegram_email_notifications_enabled
+        settings.telegram_email_notifications_enabled = True if args.lower() in ("on", "true", "1") else False if args.lower() in ("off", "false", "0") else not settings.telegram_email_notifications_enabled
         await send_safe(chat_id, f"📬 התראות מייל אוטומטיות על פעולות בטלגרם כעת: **{'מופעלות 📧' if settings.telegram_email_notifications_enabled else 'כבויות 🔕'}**")
         return {"ok": True, "source": "telegram", "type": "email_toggle", "email_notifications_enabled": settings.telegram_email_notifications_enabled}
     if cmd == "/edit":

@@ -92,6 +92,8 @@ TOPIC_AGENT_DOW_ALERT = "agent.dow.alert"
 # Phase 31 SaaS Multi-Tenant Onboarding & BYOK Vault (#72-#73)
 TOPIC_SAAS_TENANT_PROVISIONED = "saas.tenant.provisioned"
 TOPIC_SAAS_SECRET_ROTATED = "saas.secret.rotated"
+# Phase 32 Israel Deals Hunter (#74)
+TOPIC_IL_DEALS_PRICE_DROP = "il.deals.price_drop"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -169,4 +171,5 @@ ALL_TOPICS = [
     TOPIC_AGENT_DOW_ALERT,
     TOPIC_SAAS_TENANT_PROVISIONED,
     TOPIC_SAAS_SECRET_ROTATED,
+    TOPIC_IL_DEALS_PRICE_DROP,
 ]

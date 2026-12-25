@@ -5,6 +5,7 @@ COPY services/notification_service/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY shared ./shared
+COPY shared/schemas_deals_il.py ./shared/schemas_deals_il.py
 COPY evals/__init__.py ./evals/__init__.py
 COPY evals/owasp_agentic_2026.py ./evals/owasp_agentic_2026.py
 COPY services/__init__.py ./services/__init__.py
@@ -33,6 +34,7 @@ COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
+COPY services/israel_lifeops_service/deals_live_scraper.py /app/services/israel_lifeops_service/deals_live_scraper.py
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
@@ -40,6 +42,8 @@ COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_servi
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/online_trace_eval.py ./services/audit_service/online_trace_eval.py
 COPY services/notification_service ./services/notification_service
+COPY services/notification_service/services/deals_commands.py ./services/notification_service/services/deals_commands.py
+COPY services/notification_service/services/deals_ui.py ./services/notification_service/services/deals_ui.py
 
 EXPOSE 8007
 CMD ["uvicorn", "services.notification_service.main:app", "--host", "0.0.0.0", "--port", "8007"]

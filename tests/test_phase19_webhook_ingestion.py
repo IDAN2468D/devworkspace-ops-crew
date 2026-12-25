@@ -168,7 +168,7 @@ def test_api_gateway_proxy_routing_preserves_legacy(monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.asyncio
 async def test_mcp_36_tools_rbac_and_hitl_high_policy(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 73
+    assert len(TOOL_REGISTRY) == 74
     assert check_tool_role_permission("viewer", "webhook_dlq_list") and check_mcp_tool_permission("viewer", "webhook_dlq_list")
     for role in ("viewer", "developer"):
         assert not check_tool_role_permission(role, "webhook_dlq_replay") and not check_mcp_tool_permission(role, "webhook_dlq_replay")

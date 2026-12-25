@@ -11,6 +11,7 @@ class NotificationSettings(BaseSettings):
     hitl_service_url: str = "http://hitl-service:8002"
     ops_agent_service_url: str = "http://ops-agent-service:8004"
     scheduler_service_url: str = "http://scheduler-service:8006"
+    il_lifeops_service_url: str = "http://israel-lifeops-service:8013"
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
