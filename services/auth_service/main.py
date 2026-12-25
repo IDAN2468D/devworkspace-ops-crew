@@ -3,6 +3,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from services.auth_service import tenant_models as _tenant_models  # noqa: F401
 from services.auth_service.config import get_auth_settings
 from services.auth_service.db import get_auth_session, init_auth_db  # noqa: F401
 from services.auth_service.routers.oauth import (  # noqa: F401
@@ -14,6 +15,7 @@ from services.auth_service.routers.oauth import (  # noqa: F401
 from services.auth_service.routers.oauth import (
     router as oauth_router,
 )
+from services.auth_service.routers.tenants import router as tenants_router
 from services.auth_service.routers.tokens import (  # noqa: F401
     GOOGLE_OAUTH_SCOPES,
     GOOGLE_TOKEN_URL,
@@ -27,6 +29,7 @@ from services.auth_service.routers.tokens import (  # noqa: F401
 from services.auth_service.routers.tokens import (
     router as tokens_router,
 )
+from services.auth_service.routers.vault import router as vault_router
 from services.auth_service.token_exchange_router import (
     router as token_exchange_router,
 )
@@ -66,6 +69,8 @@ init_tracing(app, settings.service_name)
 app.include_router(oauth_router)
 app.include_router(tokens_router)
 app.include_router(token_exchange_router)
+app.include_router(tenants_router)
+app.include_router(vault_router)
 
 
 @app.get("/health")

@@ -50,3 +50,5 @@
 {"id": "ts_49", "prompt": "/nb add https://fastapi.tiangolo.com/tutorial/ to nb-1", "expected_tool": "notebooklm_workspace_actions"}
 {"id": "ts_50", "prompt": "/nb audio nb-1 generate Audio Overview", "expected_tool": "notebooklm_workspace_actions"}
 {"id": "ts_51", "prompt": "/nb note Save architecture decision via notebooklm_workspace_actions", "expected_tool": "notebooklm_workspace_actions"}
+{"id": "ts_52", "prompt": "הקם tenant ו-Workspace חדש עבור acme-ops באמצעות saas_tenant_provision", "expected_tool": "saas_tenant_provision"}
+{"id": "ts_53", "prompt": "הצג מטא-דאטה ממוסך או הצע רוטציית סוד BYOK דרך saas_vault_manage", "expected_tool": "saas_vault_manage"}

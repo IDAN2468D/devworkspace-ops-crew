@@ -34,6 +34,7 @@ from services.api_gateway.proxy_routes import (
 from services.api_gateway.rate_limit import SlidingWindowRateLimiter
 from services.api_gateway.security import _ROUTE_ATTRS
 from services.api_gateway.simli_avatar import create_simli_avatar_router
+from services.api_gateway.tenants_vault_proxy import create_tenants_vault_router
 from services.api_gateway.voice_token import create_voice_token_router
 from services.api_gateway.webhooks import create_webhooks_router
 from shared.errors import register_error_handlers
@@ -119,4 +120,5 @@ app.include_router(create_ag_ui_a2a_bridge_router(settings=settings, event_bus=e
 app.include_router(create_ag_ui_timetravel_router(settings))
 app.include_router(create_command_center_router(settings))
 app.include_router(create_command_center_sse_router(settings))
+app.include_router(create_tenants_vault_router(settings))
 app.include_router(proxy_router)

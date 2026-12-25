@@ -26,6 +26,7 @@ from services.mcp_server_service.tools_registry_phase27 import PHASE27_TOOL_SPEC
 from services.mcp_server_service.tools_registry_phase28 import PHASE28_TOOL_SPECS
 from services.mcp_server_service.tools_registry_phase29 import PHASE29_TOOL_SPECS
 from services.mcp_server_service.tools_registry_phase30 import PHASE30_TOOL_SPECS
+from services.mcp_server_service.tools_registry_phase31 import PHASE31_TOOL_SPECS
 from services.mcp_server_service.tools_voice_tasks import (
     create_workspace_task,
     list_recent_tasks,
@@ -111,6 +112,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **PHASE28_TOOL_SPECS,
     **PHASE29_TOOL_SPECS,
     **PHASE30_TOOL_SPECS,
+    **PHASE31_TOOL_SPECS,
 }
 
 
@@ -150,5 +152,13 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
     if tool_name == "agent_loop_dow_guard":
         act = str((arguments or {}).get("action") or "weekly_burn_report").strip().lower()
         if act == "propose_quarantine_release" and normalized_role not in ("developer", "admin"):
+            return False
+    if tool_name == "saas_tenant_provision":
+        act = str((arguments or {}).get("action") or "get_workspace").strip().lower()
+        if act in ("provision_workspace", "propose_invite") and normalized_role not in ("developer", "admin"):
+            return False
+    if tool_name == "saas_vault_manage":
+        act = str((arguments or {}).get("action") or "list_secrets_metadata").strip().lower()
+        if act in ("propose_secret_rotate", "propose_secret_delete") and normalized_role not in ("developer", "admin"):
             return False
     return True

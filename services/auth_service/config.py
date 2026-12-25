@@ -17,6 +17,7 @@ class AuthServiceSettings(BaseSettings):
     jwt_secret_key: str = "dev-insecure-change-in-production"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24 * 7
+    saas_vault_master_key: str = ""
 
     kafka_enabled: bool = False
     kafka_bootstrap_servers: str = "kafka:9092"
