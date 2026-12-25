@@ -56,6 +56,9 @@ images:
   - name: ghcr.io/idan2468d/devworkspace-israel_lifeops_service
     newName: devworkspace-israel_lifeops_service
     newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-billing_service
+    newName: devworkspace-billing_service
+    newTag: local
 
 patches:
   - path: patch-local.yaml

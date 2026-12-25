@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +32,13 @@ class BillingSettings(BaseSettings):
     auth_required: bool = False
     jwt_secret_key: str = "dev-insecure-change-in-production"
     jwt_algorithm: str = "HS256"
+
+    @field_validator("billing_service_port", mode="before")
+    @classmethod
+    def _parse_k8s_service_port(cls, value: Any) -> int:
+        if isinstance(value, str) and value.strip().startswith("tcp://"):
+            return int(value.strip().rsplit(":", 1)[-1])
+        return int(value)
 
     def tier_limits(self, tier: str) -> tuple[int, int]:
         """Return (monthly_mcp_limit, monthly_token_limit) for a plan tier."""

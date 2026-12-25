@@ -17,12 +17,16 @@ spec:
         app: billing-service
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      enableServiceLinks: false
       containers:
         - name: billing-service
           image: ghcr.io/idan2468d/devworkspace-billing_service:latest
           ports:
             - containerPort: 8014
               name: http
+          env:
+            - name: BILLING_SERVICE_PORT
+              value: "8014"
           envFrom:
             - configMapRef:
                 name: devworkspace-config

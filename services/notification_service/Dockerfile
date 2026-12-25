@@ -18,6 +18,8 @@ COPY services/ops_agent_service/mcp_connectors_phase28.py ./services/ops_agent_s
 COPY services/ops_agent_service/notebooklm_v2_connector.py ./services/ops_agent_service/notebooklm_v2_connector.py
 COPY services/ops_agent_service/contract_analyzer.py ./services/ops_agent_service/contract_analyzer.py
 COPY services/ops_agent_service/career_coach.py ./services/ops_agent_service/career_coach.py
+COPY services/ops_agent_service/subscription_hunter.py ./services/ops_agent_service/subscription_hunter.py
+COPY services/ops_agent_service/meeting_autopilot.py ./services/ops_agent_service/meeting_autopilot.py
 COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
 COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
 COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py
@@ -28,6 +30,11 @@ COPY services/mcp_server_service/tools_notebooklm_v2.py ./services/mcp_server_se
 COPY services/mcp_server_service/tools_exa_scout.py ./services/mcp_server_service/tools_exa_scout.py
 COPY services/mcp_server_service/tools_calcom.py ./services/mcp_server_service/tools_calcom.py
 COPY services/mcp_server_service/tools_saas_tenant.py ./services/mcp_server_service/tools_saas_tenant.py
+COPY services/mcp_server_service/tools_subscriptions.py ./services/mcp_server_service/tools_subscriptions.py
+COPY services/mcp_server_service/tools_travel_tlv.py ./services/mcp_server_service/tools_travel_tlv.py
+COPY services/mcp_server_service/tools_billing.py ./services/mcp_server_service/tools_billing.py
+COPY services/mcp_server_service/tools_vehicle_ops.py ./services/mcp_server_service/tools_vehicle_ops.py
+COPY services/mcp_server_service/tools_meeting_autopilot.py ./services/mcp_server_service/tools_meeting_autopilot.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py
@@ -38,6 +45,7 @@ COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
 COPY services/israel_lifeops_service/deals_live_scraper.py /app/services/israel_lifeops_service/deals_live_scraper.py
+COPY services/billing_service ./services/billing_service
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
