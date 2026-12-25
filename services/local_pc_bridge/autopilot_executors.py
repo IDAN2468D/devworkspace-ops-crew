@@ -66,7 +66,14 @@ def _get_active(live: bool, fn: _FnWin) -> str:
 def _capture_step_screenshot(max_w: int, max_h: int, *, live_mode: bool, verify: bool, screenshot_fn: Callable[[int, int], Any] | None = None) -> tuple[str | None, bool]:
     if not verify:
         return None, False
-    b64 = ((r[0] if isinstance(r, tuple) else r) if isinstance((r := screenshot_fn(max_w, max_h)), (tuple, str)) else None) if screenshot_fn is not None else (_gui._grab_live_screen_jpeg(max_w, max_h, max_bytes=_gui.MAX_SCREENSHOT_BYTES)[0] if live_mode else None)
+    try:
+        if screenshot_fn is not None:
+            r = screenshot_fn(max_w, max_h)
+            b64 = (r[0] if isinstance(r, tuple) else r) if isinstance(r, (tuple, str)) else None
+        else:
+            b64 = _gui._grab_live_screen_jpeg(max_w, max_h, max_bytes=_gui.MAX_SCREENSHOT_BYTES)[0] if live_mode else None
+    except Exception:
+        return None, True  # capture unavailable (e.g. headless); live vision guard is in _locate_vision
     if not b64:
         return None, False
     try:
@@ -75,6 +82,8 @@ def _capture_step_screenshot(max_w: int, max_h: int, *, live_mode: bool, verify:
         return None, True
 def _locate_vision(step: _sc.AutopilotStep, shot_b64: str, max_w: int, max_h: int, bounds: tuple[int, int, int, int] | None, live: bool, locator_fn: Callable[..., tuple[int, int, float]] | None) -> tuple[int, int, float]:
     desc = step.target_description or ""
+    if live and locator_fn is None and not shot_b64:
+        raise _vis.VisionConfidenceError("VISION_LOW_CONFIDENCE: screenshot unavailable", confidence=0.0, target_description=desc)
     rx, ry, conf = locator_fn(shot_b64, desc) if locator_fn is not None else _vis.locate_ui_target(shot_b64, desc, offline_mock=None if live else True, width=max_w, height=max_h)
     if (conf_f := float(conf)) < _vis.VISION_CONFIDENCE_THRESHOLD:
         raise _vis.VisionConfidenceError(f"VISION_LOW_CONFIDENCE: {conf_f:.2f}", confidence=conf_f, target_description=desc)
