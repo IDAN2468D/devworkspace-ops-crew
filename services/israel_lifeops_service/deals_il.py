@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from typing import Any
-from urllib.parse import quote_plus, urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 import httpx
 
@@ -148,10 +149,19 @@ def _build_fallback_offers(req: DealsSearchRequest, fx: dict[str, float]) -> lis
             ("amazon.com", f"{q} (Amazon US)", round((base * 0.78) / fx["USD"], 2), "USD", 19.0),
             ("aliexpress.com", f"{q} (Global EU)", round((base * 0.74) / fx["EUR"], 2), "EUR", 0.0),
         ]
-    paths = {"ksp.co.il": f"/web/cat/{slug}", "zap.co.il": f"/search.aspx?keyword={slug}"}
+    dash = quote(re.sub(r"[\s/]+", "-", q).strip("-") or "deals", safe="-")
+    urls = {
+        "ksp.co.il": f"https://ksp.co.il/web/cat/?search={slug}",
+        "ivory.co.il": f"https://www.ivory.co.il/catalog.php?act=cat&q={slug}",
+        "bug.co.il": f"https://www.bug.co.il/search?q={slug}",
+        "lastprice.co.il": f"https://www.lastprice.co.il/category.asp?q={slug}",
+        "zap.co.il": f"https://www.zap.co.il/search.aspx?keyword={slug}",
+        "amazon.com": f"https://www.amazon.com/s?k={slug}",
+        "aliexpress.com": f"https://www.aliexpress.com/w/wholesale-{dash}.html",
+    }
     return [{
         "store": _STORE_META[d][0], "domain": d, "title": t, "currency": c, "shipping_original": sh,
-        "url": f"https://{d}{paths.get(d, f'/search?q={slug}')}", "price_original": p,
+        "url": urls[d], "price_original": p,
         "is_global": _STORE_META[d][1], "in_stock": True, "snippet": f"{t} ({p:.2f} {c})",
     } for d, t, p, c, sh in entries]
 

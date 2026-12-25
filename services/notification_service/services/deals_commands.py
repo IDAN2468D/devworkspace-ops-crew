@@ -2,32 +2,39 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import math
 import os
-import re
 from typing import Any
 from urllib.parse import quote
 
 import httpx
 
+from services.notification_service.services.deals_ui import (
+    build_deals_inline_keyboard,
+    format_deals_search_he,
+    format_price_drop_alert_he,
+    format_watchlist_he,
+    safe_deal_url,
+    strip_deal_tags,
+)
 from services.notification_service.services.dispatcher import resolve_hook, settings
 from services.notification_service.services.telegram_client import _telegram_send_safe
-from shared.schemas_deals_il import is_allowed_deal_url
 
 logger = logging.getLogger(__name__)
 DEALS_HELP_LINE = "- `/deals [<מוצר> | watch <מוצר> <₪> | list | unwatch <id>]` — השוואת מבצעים והתראות ירידת מחיר"
 _WRITE_ROLES = frozenset({"developer", "admin"})
-_TAG_RE = re.compile(r"</?\s*untrusted_data[^>]*>", re.I)
+_strip_tags = strip_deal_tags
+_safe_url = safe_deal_url
 
-
-def _strip_tags(value: Any) -> str:
-    return _TAG_RE.sub("", str(value or "")).strip()
-
-
-def _safe_url(value: Any) -> str:
-    raw = str(value or "").strip()
-    return raw if is_allowed_deal_url(raw) else ""
+__all__ = [
+    "DEALS_HELP_LINE",
+    "build_deals_inline_keyboard",
+    "format_deals_search_he",
+    "format_price_drop_alert_he",
+    "handle_deals_command",
+]
 
 
 def _deals_service_url() -> tuple[str, float]:
@@ -43,32 +50,13 @@ def _parse_target_ils(raw: str) -> float | None:
     return val if math.isfinite(val) and val > 0 else None
 
 
-def format_deals_search_he(data: dict[str, Any]) -> str:
-    """Format a DealsSearchResponse dict into a ranked Hebrew Telegram message in ILS."""
-    query = _strip_tags(data.get("query") or "")
-    offers = [o for o in (data.get("offers") or []) if isinstance(o, dict) and _safe_url(o.get("url"))]
-    fallback_note = " (מצב אופליין)" if data.get("offline_fallback") else ""
-    if not offers:
-        return f"🛍️ לא נמצאו הצעות מאומתות עבור `{query}`{fallback_note}."
-    savings = float(data.get("potential_savings_ils") or 0.0)
-    lines = [f"🛍️ **השוואת מחירים עבור `{query}`{fallback_note}** (Read-Only, חיסכון פוטנציאלי: `₪{savings:.2f}`):"]
-    for idx, o in enumerate(offers[:7], start=1):
-        vat = _strip_tags(o.get("vat_note") or "")
-        vat_sfx = f" | ⚠️ {vat}" if vat else ""
-        lines.append(f"{idx}. **{_strip_tags(o.get('store') or o.get('domain') or 'חנות')}** — `₪{float(o.get('total_ils') or 0):.2f}`{vat_sfx}\n   {_strip_tags(o.get('title') or '')[:70]}\n   🔗 {_safe_url(o.get('url'))}")
-    lines.extend(f"⚠️ {_strip_tags(w)}" for w in (data.get("warnings") or [])[:2])
-    return "\n".join(lines)
-
-
-def format_price_drop_alert_he(payload: dict[str, Any]) -> str:
-    """Format an `il.deals.price_drop` Kafka event payload into a Hebrew Telegram alert."""
-    vat, url = _strip_tags(payload.get("vat_note") or ""), _safe_url(payload.get("url"))
-    lines = [f"📉 **התראת ירידת מחיר — `{_strip_tags(payload.get('query') or '')}`**", f"• חנות: **{_strip_tags(payload.get('store') or 'חנות')}** | מחיר: `₪{float(payload.get('total_ils') or 0):.2f}` (יעד: `₪{float(payload.get('target_ils') or 0):.2f}`)"]
-    if vat:
-        lines.append(f"• ⚠️ {vat}")
-    if url:
-        lines.append(f"• 🔗 {url}")
-    return "\n".join(lines)
+async def _send_reply(sender: Any, chat_id: str, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+    if reply_markup is not None:
+        params = inspect.signature(sender).parameters
+        if "reply_markup" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            await sender(chat_id, text, reply_markup=reply_markup)
+            return
+    await sender(chat_id, text)
 
 
 async def _http_json(
@@ -76,12 +64,12 @@ async def _http_json(
     params: dict[str, Any] | None = None, client: httpx.AsyncClient | None = None,
 ) -> tuple[int, Any]:
     base_url, timeout = _deals_service_url()
-    kwargs: dict[str, Any] = {"json": json_body, "params": params, "headers": {"X-Tenant-ID": tenant_id}, "timeout": timeout}
+    kw: dict[str, Any] = {"json": json_body, "params": params, "headers": {"X-Tenant-ID": tenant_id}, "timeout": timeout}
     if client is not None:
-        resp = await client.request(method, f"{base_url}{path}", **kwargs)
+        resp = await client.request(method, f"{base_url}{path}", **kw)
     else:
-        async with httpx.AsyncClient(timeout=timeout) as http_client:
-            resp = await http_client.request(method, f"{base_url}{path}", **kwargs)
+        async with httpx.AsyncClient(timeout=timeout) as hc:
+            resp = await hc.request(method, f"{base_url}{path}", **kw)
     if resp.status_code == 404:
         return 404, None
     resp.raise_for_status()
@@ -114,19 +102,12 @@ async def handle_deals_command(
                 return {"ok": False, "source": "telegram", "type": "deals_watch_invalid", "status_code": 400, "error_code": "INVALID_ARGS"}
             _, data = await _http_json("POST", "/api/v1/il/deals/watches", tenant_id=tenant_id, json_body={"query": query, "target_ils": target, "tenant_id": tenant_id, "chat_id": str(chat_id)}, client=http_client)
             rec = data["watch"] if isinstance(data, dict) and isinstance(data.get("watch"), dict) else (data or {})
-            await sender(chat_id, f"✅ נוסף מעקב מחיר `{_strip_tags(rec.get('watch_id') or '')}` עבור `{_strip_tags(query)}` — יעד `₪{target:.2f}`.")
+            await sender(chat_id, f"✅ נוסף מעקב מחיר `{_strip_tags(rec.get('watch_id') or '')}` עבור **{_strip_tags(query)}** — יעד `₪{target:.2f}`.")
             return {"ok": True, "source": "telegram", "type": "deals_watch", "watch": rec}
         if sub == "list":
             _, data = await _http_json("GET", "/api/v1/il/deals/watches", tenant_id=tenant_id, params={"tenant_id": tenant_id}, client=http_client)
             watches = data if isinstance(data, list) else (data.get("watches") or [])
-            if not watches:
-                await sender(chat_id, "📋 אין מעקבי מחיר פעילים כרגע.")
-                return {"ok": True, "source": "telegram", "type": "deals_list", "watches": []}
-            lines = [f"📋 **מעקבי מחיר פעילים (`{tenant_id}`, {len(watches)}):**"]
-            for w in watches[:15]:
-                best = f" | מחיר אחרון: `₪{float(w['last_best_ils']):.2f}`" if w.get("last_best_ils") is not None else ""
-                lines.append(f"• `{_strip_tags(w.get('watch_id'))}` — {_strip_tags(w.get('query'))} (יעד: `₪{float(w.get('target_ils') or 0):.2f}`{best})")
-            await sender(chat_id, "\n".join(lines))
+            await sender(chat_id, format_watchlist_he(tenant_id, watches))
             return {"ok": True, "source": "telegram", "type": "deals_list", "watches": watches}
         if sub == "unwatch":
             if role not in _WRITE_ROLES:
@@ -143,7 +124,8 @@ async def handle_deals_command(
             await sender(chat_id, f"🗑️ מעקב המחיר `{_strip_tags(wid)}` הוסר.")
             return {"ok": True, "source": "telegram", "type": "deals_unwatch", "watch_id": wid}
         _, data = await _http_json("POST", "/api/v1/il/deals/search", tenant_id=tenant_id, json_body={"query": text, "include_global": True, "max_results": 10, "tenant_id": tenant_id}, client=http_client)
-        await sender(chat_id, format_deals_search_he(data if isinstance(data, dict) else {}))
+        payload = data if isinstance(data, dict) else {}
+        await _send_reply(sender, chat_id, format_deals_search_he(payload), build_deals_inline_keyboard(payload))
         return {"ok": True, "source": "telegram", "type": "deals_search", "read_only": True, "data": data}
     except Exception as exc:
         logger.warning("Telegram /deals command failed (%s): %s", sub or "search", exc)

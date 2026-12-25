@@ -42,6 +42,7 @@ COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/online_trace_eval.py ./services/audit_service/online_trace_eval.py
 COPY services/notification_service ./services/notification_service
 COPY services/notification_service/services/deals_commands.py ./services/notification_service/services/deals_commands.py
+COPY services/notification_service/services/deals_ui.py ./services/notification_service/services/deals_ui.py
 
 EXPOSE 8007
 CMD ["uvicorn", "services.notification_service.main:app", "--host", "0.0.0.0", "--port", "8007"]
