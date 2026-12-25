@@ -145,7 +145,7 @@ def test_hitl_policy_and_signed_handler() -> None:
 
 
 def test_mcp_tool_83_rbac_and_agent_44(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 83 and "pc_computer_use_autopilot" in TOOL_REGISTRY
+    assert len(TOOL_REGISTRY) == 84 and "pc_computer_use_autopilot" in TOOL_REGISTRY
     assert check_mcp_tool_permission("viewer", "pc_computer_use_autopilot") is True
     assert check_tool_rbac("developer", "pc_autopilot_execute_plan")[0] is False
     assert check_tool_role_permission("viewer", "pc_computer_use_autopilot", {"action": "propose_execute"}) is False

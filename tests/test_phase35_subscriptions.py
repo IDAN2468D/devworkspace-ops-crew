@@ -71,7 +71,7 @@ def test_tenant_isolation_and_burn_summary(tmp_path: Path) -> None:
 
 def test_mcp_tool_78_actions_and_rbac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SUBS_DB_PATH", str(tmp_path / "mcp_subs.db"))
-    assert len(TOOL_REGISTRY) == 83
+    assert len(TOOL_REGISTRY) == 84
     assert "subscription_vampire_audit" in TOOL_REGISTRY
     assert TOPIC_SUBS_VAMPIRE_DETECTED in ALL_TOPICS
     assert check_mcp_tool_permission("viewer", "subscription_vampire_audit") is False

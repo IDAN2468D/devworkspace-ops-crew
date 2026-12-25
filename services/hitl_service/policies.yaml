@@ -271,3 +271,8 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 38: Autonomous Browser-Use Agent state-changing web actions (CRITICAL, NEVER auto-approve)
+  browser_use_submit_action:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false

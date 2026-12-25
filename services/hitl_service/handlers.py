@@ -80,6 +80,11 @@ from services.hitl_service.handlers_phase36 import (
     build_phase36_dry_run_preview,
     execute_pc_autopilot_execute_plan,
 )
+from services.hitl_service.handlers_phase38 import (
+    PHASE38_HANDLERS,
+    build_phase38_dry_run_preview,
+    execute_browser_use_submit_action,
+)
 
 settings = get_hitl_settings()
 
@@ -106,6 +111,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase35_dry_run_preview(action_type, payload)
     if action_type in PHASE36_HANDLERS:
         return build_phase36_dry_run_preview(action_type, payload)
+    if action_type in PHASE38_HANDLERS:
+        return build_phase38_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -128,6 +135,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE34_HANDLERS,
     **PHASE35_HANDLERS,
     **PHASE36_HANDLERS,
+    **PHASE38_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -144,6 +152,7 @@ __all__ = [
     "PHASE34_HANDLERS",
     "PHASE35_HANDLERS",
     "PHASE36_HANDLERS",
+    "PHASE38_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -170,6 +179,8 @@ __all__ = [
     "build_phase34_dry_run_preview",
     "build_phase35_dry_run_preview",
     "build_phase36_dry_run_preview",
+    "build_phase38_dry_run_preview",
+    "execute_browser_use_submit_action",
     "execute_car_insurance_quote_draft",
     "execute_career_outreach_draft",
     "execute_contract_counter_draft",

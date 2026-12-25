@@ -37,6 +37,7 @@ COPY services/mcp_server_service/tools_billing.py ./services/mcp_server_service/
 COPY services/mcp_server_service/tools_vehicle_ops.py ./services/mcp_server_service/tools_vehicle_ops.py
 COPY services/mcp_server_service/tools_meeting_autopilot.py ./services/mcp_server_service/tools_meeting_autopilot.py
 COPY services/mcp_server_service/tools_pc_autopilot.py ./services/mcp_server_service/tools_pc_autopilot.py
+COPY services/mcp_server_service/tools_browser_use.py ./services/mcp_server_service/tools_browser_use.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py
@@ -53,6 +54,7 @@ COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_servic
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py
 COPY services/scheduler_service/pc_health_watchdog.py ./services/scheduler_service/pc_health_watchdog.py
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
+COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py
 COPY services/audit_service/online_trace_eval.py ./services/audit_service/online_trace_eval.py
 COPY services/notification_service ./services/notification_service
 COPY services/notification_service/services/deals_commands.py ./services/notification_service/services/deals_commands.py
