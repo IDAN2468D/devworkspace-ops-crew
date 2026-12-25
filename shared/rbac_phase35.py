@@ -1,4 +1,4 @@
-"""Phase 35A-35E & Phase 36 RBAC tool sets and HITL action registries (MCP #78-#83)."""
+"""Phase 35A-35E, Phase 36 & Phase 38 RBAC tool sets and HITL action registries (MCP #78-#84)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ PHASE35_MCP_TOOLS: frozenset[str] = frozenset({
     "vehicle_ev_ops",
     "meeting_action_autopilot",
     "pc_computer_use_autopilot",
+    "autonomous_browser_use",
 })
 PHASE35_READ_ONLY_MCP_TOOLS: frozenset[str] = frozenset({
     "tlv_travel_deal_radar",
@@ -19,13 +20,16 @@ PHASE35_HITL_ACTIONS: frozenset[str] = frozenset({
     "car_insurance_quote_draft",
     "meeting_followup_bundle",
     "pc_autopilot_execute_plan",
+    "browser_use_submit_action",
 })
 PHASE35_ADMIN_ONLY_TOOLS: frozenset[str] = frozenset({
     "saas_plan_override",
     "pc_autopilot_execute_plan",
+    "browser_use_submit_action",
 })
 PHASE35_VIEWER_ALLOWED_TOOLS: frozenset[str] = PHASE35_READ_ONLY_MCP_TOOLS | frozenset({
     "pc_computer_use_autopilot",
+    "autonomous_browser_use",
 })
 PHASE35_WEBHOOK_RESTRICTED_TOOLS: frozenset[str] = (
     PHASE35_MCP_TOOLS | PHASE35_HITL_ACTIONS

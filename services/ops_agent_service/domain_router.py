@@ -52,10 +52,10 @@ from services.ops_agent_service.agents_sre import build_incident_sre_agent
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
 
 AgentDomain = Literal[
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops", "browser_ops",
 ]
 DOMAIN_ORDER: tuple[AgentDomain, ...] = (
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops", "browser_ops",
 )
 _CROSS_CUTTING_KEYWORDS: tuple[str, ...] = (
     "morning brief", "בריף בוקר", "סריקה רוחבית", "full scan", "daily brief", "סיכום בוקר",
@@ -111,6 +111,7 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
     "pc_ops": PC_OPS_DOMAIN_KEYWORDS,
     "documents": (*DOCUMENTS_DOMAIN_KEYWORDS, *CONTRACT_DOMAIN_KEYWORDS),
     "israel_lifeops": (*ISRAEL_LIFEOPS_DOMAIN_KEYWORDS, *DEALS_IL_DOMAIN_KEYWORDS),
+    "browser_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["browser_ops"],
 }
 
 

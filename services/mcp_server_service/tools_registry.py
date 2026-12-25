@@ -1,5 +1,6 @@
 from typing import Any
 
+from services.mcp_server_service import tools_registry_phase38 as _p38
 from services.mcp_server_service.tools_catalog import CATALOG_TOOL_SPECS
 from services.mcp_server_service.tools_dev import (
     db_readonly_query,
@@ -45,6 +46,7 @@ from services.mcp_server_service.tools_voice_tasks import (
     list_recent_tasks,
 )
 
+PHASE38_STRICT_TENANT_TOOLS = _p38.PHASE38_STRICT_TENANT_TOOLS
 TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "search_workspace_hybrid": _tool_spec(
         search_workspace_hybrid, "Hybrid RRF search over Elasticsearch + ChromaDB SPEC docs",
@@ -131,6 +133,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **PHASE34_TOOL_SPECS,
     **PHASE35_TOOL_SPECS,
     **PHASE36_TOOL_SPECS,
+    **_p38.PHASE38_TOOL_SPECS,
 }
 
 
@@ -191,4 +194,4 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
         act = str((arguments or {}).get("action") or "match_job").strip().lower()
         if act in ("track_application", "propose_outreach_draft") and normalized_role not in ("developer", "admin"):
             return False
-    return check_phase35_tool_role(normalized_role, tool_name, arguments) and check_phase36_tool_role(normalized_role, tool_name, arguments)
+    return check_phase35_tool_role(normalized_role, tool_name, arguments) and check_phase36_tool_role(normalized_role, tool_name, arguments) and _p38.check_phase38_tool_role(normalized_role, tool_name, arguments)

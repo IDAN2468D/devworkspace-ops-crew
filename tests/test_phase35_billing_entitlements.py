@@ -122,7 +122,7 @@ def test_pan_stripping_in_billing_payload() -> None:
 def test_mcp_tool_80_hitl_and_rbac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BILLING_DB_PATH", str(tmp_path / "mcp_billing.db"))
     monkeypatch.setenv("BILLING_SERVICE_ENABLED", "false")
-    assert len(TOOL_REGISTRY) == 83
+    assert len(TOOL_REGISTRY) == 84
     assert "saas_billing_entitlements" in TOOL_REGISTRY
     assert TOPIC_SAAS_QUOTA_BREACHED in ALL_TOPICS
     assert TOPIC_SAAS_PLAN_UPDATED in ALL_TOPICS

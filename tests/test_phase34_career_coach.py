@@ -61,7 +61,7 @@ def test_interview_drills_and_tenant_isolated_pipeline(tmp_path: Path) -> None:
 
 def test_mcp_tool_77_actions_and_rbac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CAREER_DB_PATH", str(tmp_path / "mcp_career.db"))
-    assert len(TOOL_REGISTRY) == 83
+    assert len(TOOL_REGISTRY) == 84
     assert "career_interview_coach" in TOOL_REGISTRY
     assert TOPIC_CAREER_DRILL_COMPLETED in ALL_TOPICS
     assert check_mcp_tool_permission("viewer", "career_interview_coach") is True

@@ -7,13 +7,14 @@ from typing import Any
 from services.notification_service.services import (
     autopilot_commands,
     billing_commands,
+    browse_commands,
     car_commands,
     meet_commands,
     subs_commands,
     trip_commands,
 )
 
-PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot"})
+PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot", "/browse"})
 PHASE35_HELP_LINES: str = "\n".join([
     subs_commands.SUBS_HELP_LINE,
     trip_commands.TRIP_HELP_LINE,
@@ -21,6 +22,7 @@ PHASE35_HELP_LINES: str = "\n".join([
     car_commands.CAR_HELP_LINE,
     meet_commands.MEET_HELP_LINE,
     autopilot_commands.AUTOPILOT_HELP_LINE,
+    browse_commands.BROWSE_HELP_LINE,
 ])
 
 
@@ -36,6 +38,10 @@ async def handle_phase35_command(
     tenant_id: str = "default",
 ) -> dict[str, Any]:
     """Route a Phase 35/36 slash command to its dedicated Telegram handler."""
+    if cmd == "/browse":
+        return await browse_commands.handle_browse_command(
+            chat_id, args, user_role=user_role, user_id=user_id, tenant_id=tenant_id, send_fn=send_safe,
+        )
     if cmd == "/autopilot":
         return await autopilot_commands.handle_autopilot_command(
             chat_id, args, user_role=user_role, user_id=user_id,
