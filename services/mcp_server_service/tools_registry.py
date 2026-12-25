@@ -29,6 +29,7 @@ from services.mcp_server_service.tools_registry_phase28 import PHASE28_TOOL_SPEC
 from services.mcp_server_service.tools_registry_phase29 import PHASE29_TOOL_SPECS
 from services.mcp_server_service.tools_registry_phase30 import PHASE30_TOOL_SPECS
 from services.mcp_server_service.tools_registry_phase31 import PHASE31_TOOL_SPECS
+from services.mcp_server_service.tools_registry_phase34 import PHASE34_TOOL_SPECS
 from services.mcp_server_service.tools_voice_tasks import (
     create_workspace_task,
     list_recent_tasks,
@@ -117,6 +118,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **PHASE31_TOOL_SPECS,
     **DEALS_TOOL_SPECS,
     **DEALS_V2_TOOL_SPECS,
+    **PHASE34_TOOL_SPECS,
 }
 
 
@@ -168,5 +170,13 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
     if tool_name == "il_deals_hunter":
         act = str((arguments or {}).get("action") or "search_deals").strip().lower()
         if act in ("add_watch", "remove_watch") and normalized_role not in ("developer", "admin"):
+            return False
+    if tool_name == "contract_redline_audit":
+        act = str((arguments or {}).get("action") or "audit_text").strip().lower()
+        if act == "propose_counter_draft" and normalized_role not in ("developer", "admin"):
+            return False
+    if tool_name == "career_interview_coach":
+        act = str((arguments or {}).get("action") or "match_job").strip().lower()
+        if act in ("track_application", "propose_outreach_draft") and normalized_role not in ("developer", "admin"):
             return False
     return True

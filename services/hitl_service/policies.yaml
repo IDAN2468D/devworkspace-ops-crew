@@ -240,3 +240,12 @@ actions:
     risk_level: HIGH
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 34A & 34B: Contract Redline & Career Coach drafts (NEVER auto-approve)
+  contract_counter_draft:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  career_outreach_draft:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false

@@ -6,6 +6,8 @@ from services.ops_agent_service.context_manager import ContextManager, ContextSn
 from services.ops_agent_service.guardrails import AgentGuardrails, ToolPolicyRequest
 
 TOOL_ROUTING_RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("contract_redline_audit", re.compile(r"(contract_redline_audit|/contract\b|סקירת\s+חוזה|חידוש\s+אוטומטי|קנס\s+יציאה|אי-?תחרות)", re.I)),
+    ("career_interview_coach", re.compile(r"(career_interview_coach|/career\b|התאמה\s+למשרה|סימולציית\s+ראיון|מאמן\s+קריירה|job\s+match)", re.I)),
     ("saas_tenant_provision", re.compile(r"(saas_tenant_provision|provision_workspace|צור\s+workspace\s+חדש|הקם\s+tenant)", re.I)),
     ("saas_vault_manage", re.compile(r"(saas_vault_manage|list_secrets_metadata|propose_secret_rotate|רוטציית\s+סוד\s+byok|כספת\s+סודות\s+byok)", re.I)),
     ("il_deals_intelligence", re.compile(r"(il_deals_intelligence|/deals\s+(?:history|compare|import|hot)\b|היסטוריית\s+מחירים|מחשבון\s+ייבוא|מבצעים\s+חמים)", re.I)),

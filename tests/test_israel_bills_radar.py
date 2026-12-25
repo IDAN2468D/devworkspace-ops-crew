@@ -106,7 +106,7 @@ def test_dispute_draft_hitl_pii_redaction_and_404_isolation() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_tool_65_rbac_tenant_binding_and_no_split_brain(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert "israel_lifeops_radar" in TOOL_REGISTRY and len(TOOL_REGISTRY) == 75
+    assert "israel_lifeops_radar" in TOOL_REGISTRY and len(TOOL_REGISTRY) == 77
     assert check_tool_role_permission("operator", "israel_lifeops_radar") is True and check_tool_role_permission("viewer", "israel_lifeops_radar") is False
     assert check_tool_rbac("developer", "israel_lifeops_radar", trigger_source="webhook")[0] is False
     store = BillsRadarStore()
