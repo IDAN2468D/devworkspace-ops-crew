@@ -36,6 +36,8 @@ COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
 COPY services/israel_lifeops_service/deals_live_scraper.py ./services/israel_lifeops_service/deals_live_scraper.py
+COPY services/israel_lifeops_service/deals_history.py ./services/israel_lifeops_service/deals_history.py
+COPY services/israel_lifeops_service/deals_intelligence.py ./services/israel_lifeops_service/deals_intelligence.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py

@@ -94,6 +94,8 @@ TOPIC_SAAS_TENANT_PROVISIONED = "saas.tenant.provisioned"
 TOPIC_SAAS_SECRET_ROTATED = "saas.secret.rotated"
 # Phase 32 Israel Deals Hunter (#74)
 TOPIC_IL_DEALS_PRICE_DROP = "il.deals.price_drop"
+# Phase 33 Israel Deals Hunter v2 (#75)
+TOPIC_IL_DEALS_HOT_DIGEST = "il.deals.hot.digest"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -172,4 +174,5 @@ ALL_TOPICS = [
     TOPIC_SAAS_TENANT_PROVISIONED,
     TOPIC_SAAS_SECRET_ROTATED,
     TOPIC_IL_DEALS_PRICE_DROP,
+    TOPIC_IL_DEALS_HOT_DIGEST,
 ]

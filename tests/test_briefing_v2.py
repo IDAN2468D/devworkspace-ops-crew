@@ -49,7 +49,7 @@ def test_registry_topic_rbac_and_schema_contracts() -> None:
     assert TOPIC_BRIEFING_V2_GENERATED == "briefing.v2.generated"
     assert TOPIC_BRIEFING_V2_GENERATED in ALL_TOPICS
     assert "generate_proactive_briefing" in TOOL_REGISTRY
-    assert len(TOOL_REGISTRY) == 74
+    assert len(TOOL_REGISTRY) == 75
     for role in (Role.VIEWER, Role.DEVELOPER, Role.ADMIN):
         assert check_mcp_tool_permission(role, "generate_proactive_briefing") is True
     with pytest.raises(ValidationError):

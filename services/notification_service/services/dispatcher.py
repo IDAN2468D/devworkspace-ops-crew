@@ -21,7 +21,7 @@ from shared.events import (
     TOPIC_SCHEDULER_JOB_EXECUTED,
     KafkaEventBus,
 )
-from shared.events_topics import TOPIC_IL_DEALS_PRICE_DROP
+from shared.events_topics import TOPIC_IL_DEALS_HOT_DIGEST, TOPIC_IL_DEALS_PRICE_DROP
 from shared.schemas import DomainEvent
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,7 @@ SUBSCRIBED_TOPICS = [
     TOPIC_SCHEDULER_JOB_EXECUTED,
     TOPIC_CI_DIAGNOSIS_READY,
     TOPIC_IL_DEALS_PRICE_DROP,
+    TOPIC_IL_DEALS_HOT_DIGEST,
 ]
 
 settings = get_notification_settings()
@@ -141,6 +142,15 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
         await dispatcher.dispatch(
             text=text, event_type=TOPIC_IL_DEALS_PRICE_DROP,
             title="Israel Deal Price Drop", channels=["telegram"],
+        )
+        return
+
+    if topic == TOPIC_IL_DEALS_HOT_DIGEST or event.event_type == TOPIC_IL_DEALS_HOT_DIGEST:
+        from services.notification_service.services.deals_v2_ui import format_hot_deals_he
+
+        await dispatcher.dispatch(
+            text=format_hot_deals_he(payload), event_type=TOPIC_IL_DEALS_HOT_DIGEST,
+            title="Israel Hot Deals Digest", channels=["telegram"],
         )
         return
 

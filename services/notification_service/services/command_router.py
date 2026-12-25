@@ -30,6 +30,7 @@ from services.notification_service.services import (
     voice_call_handler,
 )
 from services.notification_service.services.batch_commands import handle_approve_low_command
+from services.notification_service.services.deals_v2_commands import maybe_handle_store_link
 from services.notification_service.services.dispatcher import resolve_hook, settings
 from services.notification_service.services.document_forwarder import maybe_forward_document_message
 from services.notification_service.services.ops_commands import handle_ops_command
@@ -83,6 +84,8 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         tenant_id = str(message.get("tenant_id") or "default")
         return await _dispatch_slash_command(chat_id, text, send_safe, user_role=user_role, requested_by=requested_by, user_id=user_id, tenant_id=tenant_id)
 
+    if (link_res := await maybe_handle_store_link(chat_id, text, tenant_id=str(message.get("tenant_id") or "default"), send_fn=send_safe)) is not None:
+        return link_res
     return await telegram_commands._run_telegram_ops_task(chat_id, text)
 
 

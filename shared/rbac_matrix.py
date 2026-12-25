@@ -72,6 +72,7 @@ _PHASE29_NOTEBOOKLM_V2_TOOLS = frozenset({"notebooklm_workspace_actions"})
 _PHASE30_TOOLS = frozenset({"agui_a2a_handoff_bridge", "agent_loop_dow_guard"})
 _PHASE31_SAAS_TOOLS = frozenset({"saas_tenant_provision", "saas_vault_manage"})
 _PHASE32_DEALS_TOOLS = frozenset({"il_deals_hunter"})
+_PHASE33_DEALS_V2_TOOLS = frozenset({"il_deals_intelligence"})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
     "file_drop_relay", "pc_vision_debug",
@@ -94,6 +95,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE30_TOOLS
     | _PHASE31_SAAS_TOOLS
     | _PHASE32_DEALS_TOOLS
+    | _PHASE33_DEALS_V2_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -169,6 +171,7 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "agui_a2a_handoff_bridge", "agent_loop_dow_guard",
     "saas_tenant_provision", "saas_vault_manage",
     "il_deals_hunter",
+    "il_deals_intelligence",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",

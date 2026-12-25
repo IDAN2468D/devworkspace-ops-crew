@@ -12,6 +12,7 @@ _GLOBAL_DOMAINS = ("amazon.com", "aliexpress.com")
 RANK_BADGES = ("🥇", "🥈", "🥉", "4️⃣", "5️⃣", "6️⃣", "7️⃣")
 _TAG_RE = re.compile(r"</?\s*untrusted_data[^>]*>", re.I)
 _VAT_ILS_RE = re.compile(r"\+?(\d+(?:\.\d+)?)\s*(?:ILS|₪)", re.I)
+_VAT_PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 
 def strip_deal_tags(value: Any) -> str:
@@ -42,9 +43,11 @@ def format_vat_badge_he(raw_note: Any) -> str:
     low = note.lower()
     if "exempt" in low or "פטור" in note:
         return "✅ פטור ממע״מ (עד $75)"
-    if "vat" in low or "17%" in low or 'מע"מ' in note or "מע״מ" in note:
+    if "vat" in low or "17%" in low or "18%" in low or 'מע"מ' in note or "מע״מ" in note:
+        pct_match = _VAT_PCT_RE.search(note)
+        pct = f"{pct_match.group(1)}%" if pct_match else "18%"
         match = _VAT_ILS_RE.search(note)
-        return f"⚠️ כולל הערכת מע״מ 17% (+₪{round(float(match.group(1)))})" if match else "⚠️ כולל הערכת מע״מ 17% (מעל $75)"
+        return f"⚠️ כולל הערכת מע״מ {pct} (+₪{round(float(match.group(1)))})" if match else f"⚠️ כולל הערכת מע״מ {pct} (מעל $75)"
     return f"⚠️ {note}"
 
 
@@ -164,3 +167,11 @@ def format_watchlist_he(tenant_id: str, watches: list[dict[str, Any]]) -> str:
             f"   🆔 `{strip_deal_tags(watch.get('watch_id'))}`{best}"
         )
     return "\n".join(lines)
+
+
+from services.notification_service.services.deals_v2_ui import (  # noqa: E402, F401
+    format_compare_he,
+    format_hot_deals_he,
+    format_import_cost_he,
+    format_price_history_he,
+)
