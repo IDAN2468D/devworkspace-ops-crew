@@ -25,6 +25,7 @@ from services.notification_service.services import (
     pr_review_commands,
     telegram_client,
     telegram_commands,
+    tenant_commands,
     voice_call_handler,
 )
 from services.notification_service.services.batch_commands import handle_approve_low_command
@@ -76,7 +77,7 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
 
     if text.startswith("/"):
         sender = raw_sender if isinstance(raw_sender, dict) else {}
-        user_role = str(message.get("user_role") or sender.get("role") or "viewer")
+        user_role = str(message.get("user_role") or sender.get("role") or ("admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"))
         requested_by = str(sender.get("username") or sender.get("id") or f"telegram:{chat_id}")
         return await _dispatch_slash_command(
             chat_id, text, send_safe, user_role=user_role, requested_by=requested_by, user_id=user_id
@@ -99,7 +100,7 @@ async def _dispatch_slash_command(
             f"{telegram_client._build_help_text()}\n"
             "- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n"
             "- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n"
-            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}",
+            f"{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
     simple_cmds = {
@@ -122,6 +123,8 @@ async def _dispatch_slash_command(
         "/nb": lambda: phase28_commands.handle_nb_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe),
         "/scout": lambda: phase28_commands.handle_scout_command(chat_id, args, user_role=user_role, send_fn=send_safe),
         "/cal": lambda: phase28_commands.handle_cal_command(chat_id, args, user_role=user_role, send_fn=send_safe),
+        "/tenant": lambda: tenant_commands.handle_tenant_command(chat_id, args, user_role=user_role, send_fn=send_safe),
+        "/vault": lambda: tenant_commands.handle_vault_command(chat_id, args, user_role=user_role, requested_by=requested_by, send_fn=send_safe, hitl_service_url=settings.hitl_service_url),
         "/jobs": lambda: telegram_commands._handle_jobs_command(chat_id),
         "/trigger": lambda: telegram_commands._handle_trigger_command(chat_id, args),
         "/pending": lambda: telegram_commands._handle_pending_command(chat_id),
