@@ -91,6 +91,7 @@ _PHASE28_READ_ONLY_MCP_TOOLS = frozenset({
 })
 _PHASE29_NOTEBOOKLM_V2_TOOLS = frozenset({"notebooklm_workspace_actions"})
 _PHASE30_TOOLS = frozenset({"agui_a2a_handoff_bridge", "agent_loop_dow_guard"})
+_PHASE31_SAAS_TOOLS = frozenset({"saas_tenant_provision", "saas_vault_manage"})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
     "file_drop_relay", "pc_vision_debug",
@@ -111,6 +112,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE28_READ_ONLY_MCP_TOOLS
     | _PHASE29_NOTEBOOKLM_V2_TOOLS
     | _PHASE30_TOOLS
+    | _PHASE31_SAAS_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -183,12 +185,12 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "israel_lifeops_radar",
     "calcom_scheduling_bridge",
     "notebooklm_workspace_actions",
-    "agui_a2a_handoff_bridge",
-    "agent_loop_dow_guard",
+    "agui_a2a_handoff_bridge", "agent_loop_dow_guard",
+    "saas_tenant_provision", "saas_vault_manage",
 })
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",
     "workspace://hitl/",
     "workspace://metrics/",
 )
-_ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/admin", "/api/v1/tenants", "/api/v1/ops/restart")
+_ADMIN_ONLY_PREFIXES = ("/api/v1/admin", "/admin", "/api/v1/ops/restart")

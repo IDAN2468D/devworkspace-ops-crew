@@ -29,7 +29,7 @@ def _parse_sse_frames(body: str) -> list[tuple[str, dict]]:
 
 
 def test_phase30_registry_and_rbac_counts() -> None:
-    assert len(TOOL_REGISTRY) == 71
+    assert len(TOOL_REGISTRY) == 73
     assert "agui_a2a_handoff_bridge" in TOOL_REGISTRY
     assert check_tool_role_permission("viewer", "agui_a2a_handoff_bridge", {"action": "inspect_handoffs"}) is True
     assert check_tool_role_permission("viewer", "agui_a2a_handoff_bridge", {"action": "propose_resume_draft"}) is False

@@ -89,6 +89,9 @@ TOPIC_AGUI_A2A_HANDOFF = "agui.a2a.handoff.emitted"
 TOPIC_AGUI_A2A_RESUMED = "agui.a2a.interrupt.resumed"
 TOPIC_AGENT_LOOP_QUARANTINED = "agent.loop.quarantined"
 TOPIC_AGENT_DOW_ALERT = "agent.dow.alert"
+# Phase 31 SaaS Multi-Tenant Onboarding & BYOK Vault (#72-#73)
+TOPIC_SAAS_TENANT_PROVISIONED = "saas.tenant.provisioned"
+TOPIC_SAAS_SECRET_ROTATED = "saas.secret.rotated"
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -164,4 +167,6 @@ ALL_TOPICS = [
     TOPIC_AGUI_A2A_RESUMED,
     TOPIC_AGENT_LOOP_QUARANTINED,
     TOPIC_AGENT_DOW_ALERT,
+    TOPIC_SAAS_TENANT_PROVISIONED,
+    TOPIC_SAAS_SECRET_ROTATED,
 ]

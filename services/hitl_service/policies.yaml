@@ -235,3 +235,8 @@ actions:
     risk_level: HIGH
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 31: SaaS BYOK Secrets Vault rotation/deletion (NEVER auto-approve)
+  saas_secret_rotate:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
