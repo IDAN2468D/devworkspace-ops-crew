@@ -55,3 +55,5 @@
 
 {"id": "ts_54", "prompt": "/deals AirPods Pro 2 איפה הכי זול ב-KSP ו-Amazon", "expected_tool": "il_deals_hunter"}
 {"id": "ts_55", "prompt": "/deals watch RTX 5080 4500 הוסף מעקב ירידת מחיר באמצעות il_deals_hunter", "expected_tool": "il_deals_hunter"}
+{"id": "ts_56", "prompt": "/deals history AirPods Pro 2 הצג היסטוריית מחירים וגרף 30 יום", "expected_tool": "il_deals_intelligence"}
+{"id": "ts_57", "prompt": "/deals import AirPods 180 מחשבון ייבוא עם מע״מ 18% דרך il_deals_intelligence", "expected_tool": "il_deals_intelligence"}

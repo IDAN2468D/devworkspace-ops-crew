@@ -14,6 +14,7 @@ from services.scheduler_service.db import (
     get_scheduler_session,
     init_scheduler_db,
 )
+from services.scheduler_service.deals_hot_job import DEALS_HOT_JOB_TYPES, dispatch_deals_hot_job
 from services.scheduler_service.deals_watch_job import DEALS_JOB_TYPES, dispatch_deals_job
 from services.scheduler_service.github_pr_watcher import run_github_pr_watch
 from services.scheduler_service.il_lifeops_jobs import IL_LIFEOPS_JOB_TYPES, dispatch_il_lifeops_job
@@ -96,20 +97,16 @@ async def _dispatch_job_request(client: httpx.AsyncClient, job: ScheduledJob) ->
     if job.job_type == "github_pr_watch":
         return await run_github_pr_watch(client, job.payload, settings)
 
-    if job.job_type in OPERATOR_JOB_TYPES:
-        return await dispatch_operator_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
-
-    if job.job_type in LIFEOPS_JOB_TYPES:
-        return await dispatch_lifeops_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
-
-    if job.job_type in PHASE9_JOB_TYPES:
-        return await dispatch_phase9_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
-
-    if job.job_type in IL_LIFEOPS_JOB_TYPES:
-        return await dispatch_il_lifeops_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
-
-    if job.job_type in DEALS_JOB_TYPES:
-        return await dispatch_deals_job(job.job_type, client, job.payload, settings, event_bus=event_bus)
+    for types, fn in (
+        (OPERATOR_JOB_TYPES, dispatch_operator_job),
+        (LIFEOPS_JOB_TYPES, dispatch_lifeops_job),
+        (PHASE9_JOB_TYPES, dispatch_phase9_job),
+        (IL_LIFEOPS_JOB_TYPES, dispatch_il_lifeops_job),
+        (DEALS_JOB_TYPES, dispatch_deals_job),
+        (DEALS_HOT_JOB_TYPES, dispatch_deals_hot_job),
+    ):
+        if job.job_type in types:
+            return await fn(job.job_type, client, job.payload, settings, event_bus=event_bus)
 
     raise ValueError(f"Unsupported job_type: {job.job_type}")
 

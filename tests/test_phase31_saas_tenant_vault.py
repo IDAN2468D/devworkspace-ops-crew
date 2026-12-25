@@ -148,7 +148,7 @@ def test_vault_encryption_zero_plaintext_and_hitl_gate(auth_env):
 
 def test_mcp_tools_72_73_policies_and_gateway_guard(auth_env):
     session_factory, _ = auth_env
-    assert len(TOOL_REGISTRY) == 74
+    assert len(TOOL_REGISTRY) == 75
     assert "saas_tenant_provision" in TOOL_REGISTRY and "saas_vault_manage" in TOOL_REGISTRY
 
     policies = yaml.safe_load(Path("services/hitl_service/policies.yaml").read_text(encoding="utf-8"))

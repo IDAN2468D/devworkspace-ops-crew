@@ -15,7 +15,7 @@ ALLOWED_DEAL_DOMAINS: tuple[str, ...] = (
 )
 EXTERNAL_CHECK_DOMAINS: tuple[str, ...] = ("ksp.co.il", "amazon.com", "aliexpress.com")
 VAT_THRESHOLD_USD: float = 75.0
-IL_VAT_RATE: float = 0.17
+IL_VAT_RATE: float = 0.18
 DealCurrency = Literal["ILS", "USD", "EUR"]
 DealsSearchMode = Literal["offline_fallback", "live_api", "live_scrape"]
 UNTRUSTED_DEALS_SOURCE = "il_deals"

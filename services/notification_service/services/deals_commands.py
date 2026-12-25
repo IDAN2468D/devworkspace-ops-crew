@@ -19,11 +19,15 @@ from services.notification_service.services.deals_ui import (
     safe_deal_url,
     strip_deal_tags,
 )
+from services.notification_service.services.deals_v2_commands import (
+    DEALS_V2_SUBCOMMANDS,
+    handle_deals_v2_subcommand,
+)
 from services.notification_service.services.dispatcher import resolve_hook, settings
 from services.notification_service.services.telegram_client import _telegram_send_safe
 
 logger = logging.getLogger(__name__)
-DEALS_HELP_LINE = "- `/deals [<מוצר> | watch <מוצר> <₪> | list | unwatch <id>]` — השוואת מבצעים והתראות ירידת מחיר"
+DEALS_HELP_LINE = "- `/deals [<מוצר> | watch|list|unwatch | history|compare|import|hot]` — השוואת מבצעים, היסטוריה, ייבוא ומבצעים חמים"
 _WRITE_ROLES = frozenset({"developer", "admin"})
 _strip_tags = strip_deal_tags
 _safe_url = safe_deal_url
@@ -89,6 +93,8 @@ async def handle_deals_command(
 
     sub_tok, _, rest = text.partition(" ")
     sub, tail = sub_tok.lower(), rest.strip()
+    if sub in DEALS_V2_SUBCOMMANDS:
+        return await handle_deals_v2_subcommand(sub, tail, chat_id, tenant_id=tenant_id, send_fn=sender, http_client=http_client)
     try:
         if sub == "watch":
             if role not in _WRITE_ROLES:

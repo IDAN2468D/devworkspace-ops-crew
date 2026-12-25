@@ -14,9 +14,8 @@ from services.israel_lifeops_service.config import (
     IsraelLifeOpsSettings,
     get_israel_lifeops_settings,
 )
-from services.israel_lifeops_service.deals_live_scraper import (
-    ACCESSORY_TERMS as _ACCESSORY_TERMS,
-)
+from services.israel_lifeops_service.deals_history import record_price_snapshot
+from services.israel_lifeops_service.deals_live_scraper import ACCESSORY_TERMS as _ACCESSORY_TERMS
 from services.israel_lifeops_service.deals_live_scraper import (
     build_external_check_links,
     build_store_search_url,
@@ -41,21 +40,15 @@ _STORE_META: dict[str, tuple[str, bool]] = {
 }
 _CATALOG: dict[str, list[tuple[str, str, float, str, float]]] = {
     "airpods pro 2": [
-        ("zap.co.il", "Apple AirPods Pro 2 USB-C", 939.0, "ILS", 0.0),
-        ("ksp.co.il", "Apple AirPods Pro 2nd Gen", 949.0, "ILS", 0.0),
-        ("lastprice.co.il", "AirPods Pro 2 MagSafe", 959.0, "ILS", 19.0),
-        ("ivory.co.il", "Apple AirPods Pro 2", 969.0, "ILS", 0.0),
-        ("bug.co.il", "Apple AirPods Pro (2nd Gen)", 999.0, "ILS", 0.0),
-        ("amazon.com", "Apple AirPods Pro (2nd Gen) USB-C", 199.0, "USD", 18.0),
+        ("zap.co.il", "Apple AirPods Pro 2 USB-C", 939.0, "ILS", 0.0), ("ksp.co.il", "Apple AirPods Pro 2nd Gen", 949.0, "ILS", 0.0),
+        ("lastprice.co.il", "AirPods Pro 2 MagSafe", 959.0, "ILS", 19.0), ("ivory.co.il", "Apple AirPods Pro 2", 969.0, "ILS", 0.0),
+        ("bug.co.il", "Apple AirPods Pro (2nd Gen)", 999.0, "ILS", 0.0), ("amazon.com", "Apple AirPods Pro (2nd Gen) USB-C", 199.0, "USD", 18.0),
         ("aliexpress.com", "AirPods Pro 2 Global Box", 189.0, "USD", 0.0),
     ],
     "rtx 5080": [
-        ("zap.co.il", "GeForce RTX 5080 16GB GDDR7", 4690.0, "ILS", 0.0),
-        ("lastprice.co.il", "RTX 5080 Gaming OC 16GB", 4790.0, "ILS", 39.0),
-        ("ksp.co.il", "NVIDIA RTX 5080 16GB", 4890.0, "ILS", 0.0),
-        ("ivory.co.il", "RTX 5080 Ventus 3X 16GB", 4950.0, "ILS", 0.0),
-        ("bug.co.il", "ASUS RTX 5080 TUF 16GB", 5120.0, "ILS", 0.0),
-        ("amazon.com", "GeForce RTX 5080 16GB Founders", 1099.0, "USD", 45.0),
+        ("zap.co.il", "GeForce RTX 5080 16GB GDDR7", 4690.0, "ILS", 0.0), ("lastprice.co.il", "RTX 5080 Gaming OC 16GB", 4790.0, "ILS", 39.0),
+        ("ksp.co.il", "NVIDIA RTX 5080 16GB", 4890.0, "ILS", 0.0), ("ivory.co.il", "RTX 5080 Ventus 3X 16GB", 4950.0, "ILS", 0.0),
+        ("bug.co.il", "ASUS RTX 5080 TUF 16GB", 5120.0, "ILS", 0.0), ("amazon.com", "GeForce RTX 5080 16GB Founders", 1099.0, "USD", 45.0),
         ("aliexpress.com", "RTX 5080 16GB Triple Fan", 1149.0, "USD", 25.0),
     ],
 }
@@ -176,6 +169,7 @@ async def search_deals(req: DealsSearchRequest, cfg: IsraelLifeOpsSettings | Non
     if used_fallback and settings.il_deals_live_scrape_enabled:
         live = await scrape_live_deals(req, timeout=min(timeout, 4.5))
         if live:
+            _record_best(req, live)
             savings = round(max(0.0, live[-1].total_ils - live[0].total_ils), 2) if len(live) >= 2 else 0.0
             return DealsSearchResponse(
                 query=req.query, offers=live, currency="ILS", potential_savings_ils=savings,
@@ -185,9 +179,18 @@ async def search_deals(req: DealsSearchRequest, cfg: IsraelLifeOpsSettings | Non
     if used_fallback:
         raw_offers = _build_fallback_offers(req, fx)
     offers, warnings = filter_and_normalize_offers(raw_offers, req, fx_rates=fx)
+    if mode == "live_api" and offers:
+        _record_best(req, offers)
     savings = round(max(0.0, offers[-1].total_ils - offers[0].total_ils), 2) if len(offers) >= 2 else 0.0
     return DealsSearchResponse(
         query=req.query, offers=offers, currency="ILS", potential_savings_ils=savings,
         read_only=True, auto_purchase=False, offline_fallback=used_fallback,
         fx_rates_used=fx, warnings=warnings, mode=mode,  # type: ignore[arg-type]
     )
+
+
+def _record_best(req: DealsSearchRequest, offers: list[DealOffer]) -> None:
+    try:
+        record_price_snapshot(req.query, offers[0].store, offers[0].domain, offers[0].url, offers[0].total_ils, tenant_id=req.tenant_id)
+    except Exception as exc:
+        logger.debug("History snapshot skipped: %s", exc)

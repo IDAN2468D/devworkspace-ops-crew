@@ -17,6 +17,7 @@ from services.mcp_server_service.tools_ops import (
     search_workspace_hybrid,
 )
 from services.mcp_server_service.tools_registry_deals import DEALS_TOOL_SPECS
+from services.mcp_server_service.tools_registry_deals_v2 import DEALS_V2_TOOL_SPECS
 from services.mcp_server_service.tools_registry_ext import (
     DEV_ADMIN_ROLES,
     EXTENDED_TOOL_SPECS,
@@ -115,6 +116,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **PHASE30_TOOL_SPECS,
     **PHASE31_TOOL_SPECS,
     **DEALS_TOOL_SPECS,
+    **DEALS_V2_TOOL_SPECS,
 }
 
 

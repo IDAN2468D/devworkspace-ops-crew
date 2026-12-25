@@ -18,6 +18,7 @@ from services.israel_lifeops_service.config import (
     get_israel_lifeops_settings,
 )
 from services.israel_lifeops_service.deals_il import search_deals
+from services.israel_lifeops_service.deals_v2_router import create_deals_v2_router
 from services.israel_lifeops_service.deals_watchlist import (
     DEFAULT_WATCHLIST_STORE,
     DealsWatchlistStore,
@@ -178,6 +179,7 @@ def create_app(
             return JSONResponse(status_code=404, content={"ok": False, "error_code": "WATCH_NOT_FOUND", "detail": watch_id})
         return {"ok": True, "watch_id": watch_id, "tenant_id": tenant, "removed": True}
 
+    svc_app.include_router(create_deals_v2_router(svc_cfg))
     return svc_app
 
 
