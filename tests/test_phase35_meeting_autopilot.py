@@ -66,7 +66,7 @@ def test_tenant_isolation_in_sqlite(tmp_path: Path) -> None:
 
 def test_mcp_tool_82_hitl_and_rbac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MEETINGS_DB_PATH", str(tmp_path / "mcp_meet.db"))
-    assert len(TOOL_REGISTRY) == 82
+    assert len(TOOL_REGISTRY) == 83
     assert "meeting_action_autopilot" in TOOL_REGISTRY
     assert TOPIC_MEETING_ACTIONS_EXTRACTED in ALL_TOPICS
     assert check_mcp_tool_permission("viewer", "meeting_action_autopilot") is False

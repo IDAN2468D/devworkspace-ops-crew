@@ -116,7 +116,7 @@ async def test_compare_import_18pct_vat_and_hot_deals() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_tool_75_all_actions_and_guards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 82 and "il_deals_intelligence" in TOOL_REGISTRY
+    assert len(TOOL_REGISTRY) == 83 and "il_deals_intelligence" in TOOL_REGISTRY
     assert check_tool_rbac("developer", "il_deals_intelligence", trigger_source="webhook")[0] is False
     monkeypatch.setenv("ISRAEL_LIFEOPS_ENABLED", "false")
     monkeypatch.setenv("IL_DEALS_DB_PATH", str(tmp_path / "mcp_v2.db"))

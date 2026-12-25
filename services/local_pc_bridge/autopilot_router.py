@@ -1,0 +1,59 @@
+"""Loopback-only HMAC-protected FastAPI router for POST /pc/autopilot/run-plan."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from services.local_pc_bridge.autopilot_executors import AutopilotAbortedError, run_autopilot_plan
+from services.local_pc_bridge.config import get_pc_bridge_settings
+from shared.schemas_phase36_autopilot import AutopilotRunRequest, AutopilotRunResult
+
+router = APIRouter(prefix="/pc/autopilot", tags=["pc-autopilot"])
+
+
+@router.post("/run-plan", response_model=AutopilotRunResult)
+def pc_autopilot_run_plan(
+    request: Request,
+    payload: dict[str, Any] = Body(default_factory=dict),
+) -> AutopilotRunResult | JSONResponse:
+    """Execute or dry-run a bounded Desktop Autopilot plan (HMAC + Kill Switch protected)."""
+    ks = getattr(request.app.state, "kill_switch", None)
+    if ks is not None and ks.killed:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Local PC Bridge locked by Kill Switch.",
+                "status": "killed",
+                "kill_switch": ks.snapshot(),
+            },
+        )
+    try:
+        req = AutopilotRunRequest.model_validate(payload)
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    cfg = getattr(request.app.state, "settings", None) or get_pc_bridge_settings()
+    try:
+        return run_autopilot_plan(req, cfg, kill_switch=ks)
+    except AutopilotAbortedError as exc:
+        res = exc.result
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": str(exc),
+                "status": "aborted",
+                "aborted_step": res.aborted_step if res else None,
+                "blocked_reason": res.blocked_reason if res else None,
+                "steps_completed": res.steps_completed if res else 0,
+            },
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc

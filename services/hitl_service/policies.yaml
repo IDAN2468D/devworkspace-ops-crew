@@ -266,3 +266,8 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 36: Desktop Computer-Use Autopilot (CRITICAL, ledger-signed, NEVER auto-approve)
+  pc_autopilot_execute_plan:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false

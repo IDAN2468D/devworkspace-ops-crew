@@ -25,6 +25,7 @@ COPY services/ops_agent_service/contract_analyzer.py ./services/ops_agent_servic
 COPY services/ops_agent_service/career_coach.py ./services/ops_agent_service/career_coach.py
 COPY services/ops_agent_service/subscription_hunter.py ./services/ops_agent_service/subscription_hunter.py
 COPY services/ops_agent_service/meeting_autopilot.py ./services/ops_agent_service/meeting_autopilot.py
+COPY services/ops_agent_service/pc_autopilot_planner.py ./services/ops_agent_service/pc_autopilot_planner.py
 COPY services/api_gateway ./services/api_gateway
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
