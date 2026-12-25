@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
+from services.local_pc_bridge.autopilot_actions_v2 import UnsafeUrlError
 from services.local_pc_bridge.autopilot_executors import AutopilotAbortedError, run_autopilot_plan
 from services.local_pc_bridge.config import get_pc_bridge_settings
+from services.local_pc_bridge.vision_locator import VisionConfidenceError
 from shared.schemas_phase36_autopilot import AutopilotRunRequest, AutopilotRunResult
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pc/autopilot", tags=["pc-autopilot"])
 
 
@@ -39,7 +43,20 @@ def pc_autopilot_run_plan(
     cfg = getattr(request.app.state, "settings", None) or get_pc_bridge_settings()
     try:
         return run_autopilot_plan(req, cfg, kill_switch=ks)
+    except VisionConfidenceError as exc:
+        logger.warning("Autopilot vision low confidence (422): %s", exc)
+        return JSONResponse(
+            status_code=422,
+            content={"error": "VISION_LOW_CONFIDENCE", "detail": str(exc), "confidence": exc.confidence},
+        )
+    except UnsafeUrlError as exc:
+        logger.warning("Autopilot unsafe URL (%s): %s", exc.status_code, exc)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": exc.code, "detail": str(exc)},
+        )
     except AutopilotAbortedError as exc:
+        logger.warning("Autopilot aborted (403): %s", exc)
         res = exc.result
         return JSONResponse(
             status_code=403,
@@ -52,8 +69,10 @@ def pc_autopilot_run_plan(
             },
         )
     except PermissionError as exc:
+        logger.warning("Autopilot permission denied (403): %s", exc)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
+        logger.warning("Autopilot runtime error (503): %s", exc)
         raise HTTPException(status_code=503, detail=str(exc)) from exc

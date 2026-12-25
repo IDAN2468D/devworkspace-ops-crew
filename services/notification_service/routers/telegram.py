@@ -27,6 +27,9 @@ from services.notification_service.services.telegram_client import (
     _extract_hitl_result_links,
     _telegram_api_post,
 )
+from services.notification_service.services.telegram_formatter import (
+    format_hitl_decision_message,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Telegram"])
@@ -65,16 +68,16 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
         )
         pdf_url = str((pdf_result or {}).get("url") or "")
         result_links = _extract_hitl_result_links(hitl_response) if approve else []
-        ack_text = (
+        toast_text = (
             f"✅ Action {action_id} approved and executed" if approve else f"❌ Action {action_id} rejected"
         )
-        exec_stdout = str(((hitl_response or {}).get("execution_result") or {}).get("stdout") or "").strip()
-        if approve and exec_stdout:
-            ack_text += f"\n🖥️ פלט: {exec_stdout[:350]}"
-        for label, url in result_links:
-            ack_text += f"\n{label}: {url}"
-        if pdf_url:
-            ack_text += f"\n📄 PDF בדרייב: {pdf_url}"
+        ack_text, parse_mode = format_hitl_decision_message(
+            action_id=action_id,
+            approve=approve,
+            hitl_response=hitl_response,
+            result_links=result_links,
+            pdf_url=pdf_url,
+        )
         result: dict[str, Any] = {
             "ok": True,
             "source": "telegram",
@@ -86,7 +89,9 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
             result["drive_pdf"] = pdf_result
     except HTTPException as exc:
         result_links = []
-        ack_text = f"⚠️ Action {action_id}: {exc.detail}"
+        parse_mode = None
+        toast_text = f"⚠️ Action {action_id}: {exc.detail}"
+        ack_text = toast_text
         result = {
             "ok": False,
             "source": "telegram",
@@ -96,9 +101,11 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
         }
 
     if callback_query_id:
-        await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": ack_text[:200]})
+        await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": toast_text[:200]})
     if chat_id:
         msg_payload: dict[str, Any] = {"chat_id": chat_id, "text": ack_text}
+        if parse_mode:
+            msg_payload["parse_mode"] = parse_mode
         if result_links:
             msg_payload["reply_markup"] = {
                 "inline_keyboard": [[{"text": lbl, "url": url}] for lbl, url in result_links[:4]]

@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas and safety constants for Phase 36 — Desktop Computer-Use Autopilot."""
+"""Pydantic v2 schemas and safety constants for Phase 36/37 — Desktop Computer-Use Autopilot."""
 
 from __future__ import annotations
 
@@ -9,10 +9,12 @@ from uuid import uuid4
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 AUTOPILOT_ALLOWED_ACTIONS: tuple[str, ...] = (
-    "focus_window", "click", "double_click", "type_text", "hotkey", "scroll", "wait",
+    "focus_window", "click", "double_click", "right_click", "drag",
+    "vision_click", "open_url", "type_text", "hotkey", "scroll", "wait",
 )
 AUTOPILOT_SAFE_HOTKEYS: tuple[str, ...] = (
-    "ctrl+c", "ctrl+v", "ctrl+s", "ctrl+z", "ctrl+a", "ctrl+f", "enter", "tab", "esc",
+    "ctrl+c", "ctrl+v", "ctrl+s", "ctrl+z", "ctrl+a", "ctrl+f",
+    "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+shift+p", "f5", "enter", "tab", "esc",
 )
 AUTOPILOT_DENIED_HOTKEYS: tuple[str, ...] = ("alt+f4", "win+r", "ctrl+alt+del")
 AUTOPILOT_MAX_STEPS = 8
@@ -25,7 +27,8 @@ _KEY_ALIASES: dict[str, str] = {
 }
 
 AutopilotActionType = Literal[
-    "focus_window", "click", "double_click", "type_text", "hotkey", "scroll", "wait",
+    "focus_window", "click", "double_click", "right_click", "drag",
+    "vision_click", "open_url", "type_text", "hotkey", "scroll", "wait",
 ]
 AutopilotStatus = Literal[
     "planned", "pending_hitl", "dry_run", "ok", "executed", "aborted", "blocked", "error", "killed",
@@ -54,6 +57,10 @@ class AutopilotStep(BaseModel):
     target_window: str | None = Field(default=None, max_length=256)
     x: int | None = Field(default=None, ge=0, le=7680)
     y: int | None = Field(default=None, ge=0, le=4320)
+    end_x: int | None = Field(default=None, ge=0, le=7680)
+    end_y: int | None = Field(default=None, ge=0, le=4320)
+    url: str | None = Field(default=None, max_length=2048)
+    target_description: str | None = Field(default=None, max_length=500)
     text: str | None = Field(default=None, max_length=1000)
     keys: list[str] | str | None = None
     scroll_amount: int | None = Field(default=None, ge=-2000, le=2000)
@@ -69,11 +76,21 @@ class AutopilotStep(BaseModel):
         return clean
 
     @model_validator(mode="after")
-    def _validate_hotkey_step(self) -> AutopilotStep:
+    def _validate_step(self) -> AutopilotStep:
         if self.action == "hotkey":
             if not self.keys:
                 raise ValueError("hotkey action requires non-empty keys.")
             validate_hotkey(self.keys)
+        elif self.action == "open_url":
+            raw_url = (self.url or "").strip()
+            if not raw_url or any(ord(c) < 32 for c in raw_url) or not raw_url.lower().startswith("https://"):
+                raise ValueError("UNSAFE_URL: open_url requires a non-empty https:// URL.")
+            self.url = raw_url
+        elif self.action == "vision_click":
+            if not (self.target_description or "").strip():
+                raise ValueError("vision_click action requires non-empty target_description.")
+        elif self.action == "drag" and any(v is None for v in (self.x, self.y, self.end_x, self.end_y)):
+            raise ValueError("drag action requires x, y, end_x, and end_y.")
         return self
 
 
@@ -93,6 +110,7 @@ class AutopilotPlan(BaseModel):
     approval_action: str = AUTOPILOT_APPROVAL_ACTION
     risk_level: Literal["CRITICAL"] = "CRITICAL"
     ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    max_retries_per_step: int = Field(default=1, ge=0, le=1)
     masked_entities: list[str] = Field(default_factory=list)
     status: AutopilotStatus = "planned"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -111,6 +129,8 @@ class AutopilotRunRequest(BaseModel):
     verify_screenshot: bool = True
     max_width: int = Field(default=1280, ge=64, le=1920)
     max_height: int = Field(default=720, ge=64, le=1080)
+    max_retries_per_step: int = Field(default=1, ge=0, le=1)
+    timeout_seconds: float = Field(default=30.0, ge=1.0, le=30.0)
 
 
 class AutopilotRunResult(BaseModel):

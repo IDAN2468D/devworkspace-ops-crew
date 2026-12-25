@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import os
 import re
 from collections.abc import Callable
 from typing import Any
@@ -83,7 +84,20 @@ async def _handle_plan(chat_id: str, goal: str, role: Role, requested_by: str, t
     plan = _as_dict(res.get("plan")) if isinstance(res.get("plan"), dict) else res
     plan_id = _clean(plan.get("plan_id") or f"plan_{uuid4().hex[:8]}", 64)
     action_id, hitl_enqueued = plan_id, False
-    hitl_body = {"agent_name": "PCComputerUseAutopilotAgent", "action_type": AUTOPILOT_APPROVAL_ACTION, "summary": f"CRITICAL: הרצת תוכנית Autopilot ({plan_id})", "tenant_id": tenant_id, "risk_level": "CRITICAL", "auto_approve": False, "ttl_seconds": 600, "payload": {"plan_id": plan_id, "goal": _clean(goal, 200), "dry_run": True, "requested_by": requested_by}}
+    live_enabled = os.getenv("PC_AUTOPILOT_LIVE_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+    preview_txt = _clean(plan.get("dry_run_preview") or f"Autopilot plan {plan_id}: {_clean(goal, 120)}", 240)
+    win_title = _clean(plan.get("window_title") or plan.get("target_window") or "", 120)
+    hitl_body = {
+        "agent_name": "PCComputerUseAutopilotAgent", "action_type": AUTOPILOT_APPROVAL_ACTION,
+        "summary": f"CRITICAL: הרצת תוכנית Autopilot ({plan_id})", "tenant_id": tenant_id,
+        "risk_level": "CRITICAL", "auto_approve": False, "ttl_seconds": 600,
+        "payload": {
+            "plan_id": plan_id, "goal": _clean(goal, 200), "tenant_id": tenant_id,
+            "role": role.value, "dry_run_preview": preview_txt, "window_title": win_title,
+            "steps": list(plan.get("steps") or []), "dry_run": not live_enabled, "requested_by": requested_by,
+            "rollback_plan": "Trigger /autopilot abort (PC Bridge Kill Switch) and Ctrl+Z in target window.",
+        },
+    }
     if hitl_enqueuer is not None or mcp_caller is None:
         try:
             enq = await (hitl_enqueuer(hitl_body) if hitl_enqueuer else pc_actions._enqueue_hitl(hitl_body))

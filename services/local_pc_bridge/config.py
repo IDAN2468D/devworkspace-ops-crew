@@ -54,6 +54,7 @@ DEFAULT_ALLOWED_GUI_WINDOWS: tuple[str, ...] = (
     "windows terminal",
     "antigravity",
     "spotify",
+    "google chrome",
 )
 
 

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+import subprocess
+import time
+from collections.abc import Callable, Mapping, Sequence
 
+from services.local_pc_bridge.app_catalog import resolve_app_executable
 from shared.schemas_phase22 import PCGuiActionRequest
 
 HARD_DENY_WINDOW_TOKENS: tuple[str, ...] = (
@@ -43,6 +46,44 @@ def check_hard_deny_window(window_title: str, process_name: str = "") -> str | N
     return None
 
 
+_WINDOW_ALIASES: dict[str, tuple[str, ...]] = {
+    "notepad": ("notepad", "פנקס רשימות"),
+    "calculator": ("calculator", "מחשבון"),
+}
+_WINDOW_TO_APP_KEY: tuple[tuple[str, str], ...] = (
+    ("notepad", "notepad"), ("פנקס רשימות", "notepad"), ("visual studio code", "vscode"),
+    ("vscode", "vscode"), ("cursor", "cursor"), ("chrome", "chrome"), ("edge", "edge"),
+    ("explorer", "explorer"), ("calculator", "calc"), ("מחשבון", "calc"),
+    ("windows terminal", "terminal"), ("spotify", "spotify"), ("antigravity", "antigravity"),
+)
+
+
+def window_title_variants(token: str) -> tuple[str, ...]:
+    """Return lowercase EN/HE window title variants for a given allowlist/target token."""
+    low = (token or "").strip().lower()
+    return _WINDOW_ALIASES.get(low, (low,)) if low else ()
+
+
+def ensure_window_focused(
+    target: str, focus_fn: Callable[[str], bool], allowed_apps: Mapping[str, str] | None = None,
+) -> bool:
+    """Focus target window; if closed and allowlisted in PC_ALLOWED_APPS, launch (shell=False) and focus."""
+    if focus_fn(target):
+        return True
+    if not allowed_apps or check_hard_deny_window(target) is not None:
+        return False
+    low = (target or "").strip().lower()
+    app_key = next((k for tok, k in _WINDOW_TO_APP_KEY if tok in low and k in allowed_apps), None)
+    if not app_key:
+        return False
+    subprocess.Popen([resolve_app_executable(app_key, allowed_apps[app_key])], shell=False)
+    for _ in range(12):
+        time.sleep(0.25)
+        if focus_fn(target):
+            return True
+    return False
+
+
 def validate_gui_window(
     window_title: str,
     allowed_windows: Sequence[str],
@@ -60,7 +101,7 @@ def validate_gui_window(
     if not cleaned_allow:
         return False, "gui_allowlist_empty"
     title_low, proc_low = title.lower(), (process_name or "").strip().lower()
-    if any(tok in title_low or (proc_low and tok in proc_low) for tok in cleaned_allow):
+    if any(v in title_low or (proc_low and v in proc_low) for tok in cleaned_allow for v in window_title_variants(tok)):
         return True, "ok"
     return False, "not_in_gui_allowlist"
 
