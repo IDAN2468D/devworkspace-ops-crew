@@ -20,6 +20,15 @@ _WRITE_ROLES = frozenset({"developer", "admin"})
 _HITL_POLICY = "saas_secret_rotate"
 
 
+async def _safe_call(fn: Any, chat_id: str, sender: Any, cmd_type: str, **kwargs: Any) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    try:
+        return fn(**kwargs), None
+    except Exception as exc:
+        logger.exception("Telegram command '%s' failed: %s", cmd_type, exc)
+        await sender(chat_id, f"❌ שגיאה פנימית בפקודה `{cmd_type}`: `{type(exc).__name__}` — בדוק לוגי `notification-service`.")
+        return None, {"ok": False, "source": "telegram", "type": cmd_type, "status_code": 500, "error": type(exc).__name__}
+
+
 async def _enqueue_vault_rotate_hitl(
     tenant_id: str, provider: str, approval_id: str, *, requested_by: str, hitl_service_url: str | None
 ) -> tuple[str, str]:
@@ -53,7 +62,9 @@ async def handle_tenant_command(
     sub = parts[0].lower() if parts else ""
 
     if sub == "info" and len(parts) >= 2:
-        res = saas_tenant_provision(action="get_workspace", tenant_id=parts[1], role=role, session_factory=session_factory)
+        res, err = await _safe_call(saas_tenant_provision, chat_id, sender, "tenant_info", action="get_workspace", tenant_id=parts[1], role=role, session_factory=session_factory)
+        if err:
+            return err
         if not res.get("ok"):
             await sender(chat_id, f"⛔ שגיאת Tenant (`{res.get('error_code', 'ERROR')}`).")
             return {"ok": False, "source": "telegram", "type": "tenant_info", "status_code": res.get("status_code", 400), "result": res}
@@ -66,7 +77,9 @@ async def handle_tenant_command(
 
     if sub == "create" and len(parts) >= 3:
         slug, name = parts[1], " ".join(parts[2:])
-        res = saas_tenant_provision(action="provision_workspace", name=name, slug=slug, role=role, session_factory=session_factory)
+        res, err = await _safe_call(saas_tenant_provision, chat_id, sender, "tenant_create", action="provision_workspace", name=name, slug=slug, role=role, session_factory=session_factory)
+        if err:
+            return err
         if not res.get("ok"):
             await sender(chat_id, f"⛔ לא ניתן ליצור Workspace (`{res.get('error_code', 'ERROR')}`).")
             return {"ok": False, "source": "telegram", "type": "tenant_create", "status_code": res.get("status_code", 400), "result": res}
@@ -75,9 +88,12 @@ async def handle_tenant_command(
 
     if sub == "invite" and len(parts) >= 3:
         inv_role = parts[3].lower() if len(parts) >= 4 else "developer"
-        res = saas_tenant_provision(
-            action="propose_invite", tenant_id=parts[1], email=parts[2], invite_role=inv_role, role=role, session_factory=session_factory
+        res, err = await _safe_call(
+            saas_tenant_provision, chat_id, sender, "tenant_invite",
+            action="propose_invite", tenant_id=parts[1], email=parts[2], invite_role=inv_role, role=role, session_factory=session_factory,
         )
+        if err:
+            return err
         if not res.get("ok"):
             await sender(chat_id, f"⛔ לא ניתן ליצור הזמנה (`{res.get('error_code', 'ERROR')}`).")
             return {"ok": False, "source": "telegram", "type": "tenant_invite", "status_code": res.get("status_code", 400), "result": res}
@@ -99,7 +115,9 @@ async def handle_vault_command(
     sub = parts[0].lower() if parts else ""
 
     if sub == "list" and len(parts) >= 2:
-        res = saas_vault_manage(action="list_secrets_metadata", tenant_id=parts[1], role=role, session_factory=session_factory)
+        res, err = await _safe_call(saas_vault_manage, chat_id, sender, "vault_list", action="list_secrets_metadata", tenant_id=parts[1], role=role, session_factory=session_factory)
+        if err:
+            return err
         if not res.get("ok"):
             await sender(chat_id, f"⛔ שגיאת Vault (`{res.get('error_code', 'ERROR')}`).")
             return {"ok": False, "source": "telegram", "type": "vault_list", "status_code": res.get("status_code", 400), "result": res}
@@ -118,7 +136,9 @@ async def handle_vault_command(
         if role not in _WRITE_ROLES:
             await sender(chat_id, "⛔ רוטציית סוד BYOK מחייבת הרשאת developer או admin.")
             return {"ok": False, "source": "telegram", "type": "vault_rotate", "status_code": 403, "error": "forbidden"}
-        res = saas_vault_manage(action="propose_secret_rotate", tenant_id=parts[1], provider=parts[2], role=role, session_factory=session_factory)
+        res, err = await _safe_call(saas_vault_manage, chat_id, sender, "vault_rotate", action="propose_secret_rotate", tenant_id=parts[1], provider=parts[2], role=role, session_factory=session_factory)
+        if err:
+            return err
         if not res.get("ok"):
             await sender(chat_id, f"⛔ שגיאת Vault (`{res.get('error_code', 'ERROR')}`).")
             return {"ok": False, "source": "telegram", "type": "vault_rotate", "status_code": res.get("status_code", 400), "result": res}

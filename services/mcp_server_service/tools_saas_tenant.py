@@ -3,16 +3,32 @@
 from __future__ import annotations
 
 import re
+import threading
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import select
 
-from services.auth_service.db import get_auth_session
+from services.auth_service.db import get_auth_session, init_auth_db
 from services.auth_service.tenant_models import TenantMemberModel, TenantModel, TenantSecretModel
 from shared.events_topics import TOPIC_SAAS_SECRET_ROTATED, TOPIC_SAAS_TENANT_PROVISIONED
 from shared.rbac import check_tool_rbac
+
+_DB_INIT_LOCK = threading.Lock()
+_DB_INITIALIZED = False
+
+
+def _get_session_factory(session_factory: Any) -> Any:
+    global _DB_INITIALIZED
+    if session_factory is not None:
+        return session_factory
+    if not _DB_INITIALIZED:
+        with _DB_INIT_LOCK:
+            if not _DB_INITIALIZED:
+                init_auth_db()
+                _DB_INITIALIZED = True
+    return get_auth_session
 
 _READ_ROLES = frozenset({"viewer", "operator", "developer", "admin"})
 _WRITE_ROLES = frozenset({"developer", "admin"})
@@ -57,7 +73,7 @@ def saas_tenant_provision(
 
     act = (action or "get_workspace").strip().lower()
     tid = (tenant_id or "default").strip()
-    make_session = session_factory or get_auth_session
+    make_session = _get_session_factory(session_factory)
 
     if act == "get_workspace":
         with make_session() as session:
@@ -129,7 +145,7 @@ def saas_vault_manage(
 
     act = (action or "list_secrets_metadata").strip().lower()
     tid = (tenant_id or "default").strip()
-    make_session = session_factory or get_auth_session
+    make_session = _get_session_factory(session_factory)
 
     if act == "list_secrets_metadata":
         with make_session() as session:
