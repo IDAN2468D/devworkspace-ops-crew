@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: billing-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: billing-service
+  template:
+    metadata:
+      labels:
+        app: billing-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: billing-service
+          image: ghcr.io/idan2468d/devworkspace-billing_service:latest
+          ports:
+            - containerPort: 8014
+              name: http
+          env:
+            - name: BILLING_SERVICE_PORT
+              value: "8014"
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8014
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8014
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: billing-service
+spec:
+  selector:
+    app: billing-service
+  ports:
+    - name: http
+      port: 8014
+      targetPort: 8014

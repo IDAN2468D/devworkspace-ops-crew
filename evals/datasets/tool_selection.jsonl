@@ -60,3 +60,8 @@
 {"id": "ts_58", "prompt": "/contract השוכר ישלם קנס יציאה וחידוש אוטומטי דרך contract_redline_audit", "expected_tool": "contract_redline_audit"}
 {"id": "ts_59", "prompt": "/career match Python FastAPI Kubernetes Kafka Rust התאמה למשרה", "expected_tool": "career_interview_coach"}
 {"id": "ts_60", "prompt": "/career interview ai_agents סימולציית ראיון טכני", "expected_tool": "career_interview_coach"}
+{"id": "ts_61", "prompt": "/subs scan Netflix 54.90 | Netflix 69.90 התייקרות מנוי", "expected_tool": "subscription_vampire_audit"}
+{"id": "ts_62", "prompt": "/trip search ATH 180 45 דיל טיסה מנתבג ורשימת אריזה", "expected_tool": "tlv_travel_deal_radar"}
+{"id": "ts_63", "prompt": "/billing status מכסת שימוש tenant דרך saas_billing_entitlements", "expected_tool": "saas_billing_entitlements"}
+{"id": "ts_64", "prompt": "/car insurance 5000 5850 ביטוח רכב ועלות לק\"מ", "expected_tool": "vehicle_ev_ops"}
+{"id": "ts_65", "prompt": "/meet actions עידן: לפרוס את שירות החיוב סיכום פגישה", "expected_tool": "meeting_action_autopilot"}

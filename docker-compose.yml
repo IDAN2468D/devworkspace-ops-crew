@@ -650,6 +650,35 @@ services:
       kafka:
         condition: service_healthy
 
+  billing-service:
+    build:
+      context: .
+      dockerfile: services/billing_service/Dockerfile
+    container_name: devworkspace-billing-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BILLING_SERVICE_PORT: ${BILLING_SERVICE_PORT:-8014}
+      BILLING_DB_PATH: /app/data/billing_entitlements.db
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:-}
+      BILLING_REQUIRE_SIGNATURE: ${BILLING_REQUIRE_SIGNATURE:-true}
+      BILLING_FREE_MCP_LIMIT: ${BILLING_FREE_MCP_LIMIT:-100}
+      BILLING_FREE_TOKEN_LIMIT: ${BILLING_FREE_TOKEN_LIMIT:-100000}
+      BILLING_PRO_MCP_LIMIT: ${BILLING_PRO_MCP_LIMIT:-5000}
+      BILLING_PRO_TOKEN_LIMIT: ${BILLING_PRO_TOKEN_LIMIT:-2000000}
+      BILLING_ENTERPRISE_MCP_LIMIT: ${BILLING_ENTERPRISE_MCP_LIMIT:-100000}
+      BILLING_ENTERPRISE_TOKEN_LIMIT: ${BILLING_ENTERPRISE_TOKEN_LIMIT:-50000000}
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8014:8014"
+    volumes:
+      - billing_data:/app/data
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   api-gateway:
     build:
       context: .
@@ -765,3 +794,4 @@ volumes:
   es_data:
   voice_tasks_data:
   chroma_memory_data:
+  billing_data:

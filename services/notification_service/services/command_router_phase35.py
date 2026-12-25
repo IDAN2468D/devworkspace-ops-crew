@@ -1,0 +1,60 @@
+"""Phase 35A–35E: Slash-command dispatcher for /subs, /trip, /billing, /car, /meet."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from services.notification_service.services import (
+    billing_commands,
+    car_commands,
+    meet_commands,
+    subs_commands,
+    trip_commands,
+)
+
+PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet"})
+PHASE35_HELP_LINES: str = "\n".join([
+    subs_commands.SUBS_HELP_LINE,
+    trip_commands.TRIP_HELP_LINE,
+    billing_commands.BILLING_HELP_LINE,
+    car_commands.CAR_HELP_LINE,
+    meet_commands.MEET_HELP_LINE,
+])
+
+
+async def handle_phase35_command(
+    cmd: str,
+    chat_id: str,
+    args: str,
+    send_safe: Any,
+    *,
+    user_role: str = "viewer",
+    requested_by: str = "telegram_user",
+    tenant_id: str = "default",
+) -> dict[str, Any]:
+    """Route a Phase 35 slash command to its dedicated Telegram handler."""
+    if cmd == "/subs":
+        return await subs_commands.handle_subs_command(
+            chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe,
+        )
+    if cmd == "/trip":
+        return await trip_commands.handle_trip_command(
+            chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe,
+        )
+    if cmd == "/billing":
+        return await billing_commands.handle_billing_command(
+            chat_id, args, tenant_id=tenant_id, user_role=user_role, requested_by=requested_by, send_fn=send_safe,
+        )
+    if cmd == "/car":
+        return await car_commands.handle_car_command(
+            chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe,
+        )
+    if cmd == "/meet":
+        return await meet_commands.handle_meet_command(
+            chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe,
+        )
+    await send_safe(chat_id, f"⚠️ פקודת Phase 35 לא מוכרת `{cmd}`.\n{PHASE35_HELP_LINES}")
+    return {"ok": False, "source": "telegram", "type": "unknown_phase35", "status_code": 400}
+
+
+__all__ = ["PHASE35_COMMANDS", "PHASE35_HELP_LINES", "handle_phase35_command"]

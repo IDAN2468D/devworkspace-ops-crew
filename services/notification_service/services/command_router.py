@@ -12,6 +12,7 @@ from services.notification_service.services import (
     budget_commands,
     career_commands,
     clipboard_commands,
+    command_router_phase35,
     contract_commands,
     deals_commands,
     doctor_commands,
@@ -102,7 +103,7 @@ async def _dispatch_slash_command(
     if cmd in ("/start", "/help"):
         await send_safe(
             chat_id,
-            f"{telegram_client._build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{deals_commands.DEALS_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}\n{contract_commands.CONTRACT_HELP_LINE}\n{career_commands.CAREER_HELP_LINE}",
+            f"{telegram_client._build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{deals_commands.DEALS_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}\n{contract_commands.CONTRACT_HELP_LINE}\n{career_commands.CAREER_HELP_LINE}\n{command_router_phase35.PHASE35_HELP_LINES}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
     simple_cmds = {
@@ -139,6 +140,8 @@ async def _dispatch_slash_command(
     }
     if cmd in simple_cmds:
         return await simple_cmds[cmd]()
+    if cmd in command_router_phase35.PHASE35_COMMANDS:
+        return await command_router_phase35.handle_phase35_command(cmd, chat_id, args, send_safe, user_role=user_role, requested_by=requested_by, tenant_id=tenant_id)
     if cmd in phase16_commands.PHASE16_COMMANDS:
         return await phase16_commands.handle_phase16_command(cmd, chat_id, args, send_safe, control_plane_url=settings.control_plane_url)
     if cmd in ("/task", "/run"):
@@ -173,15 +176,13 @@ async def _dispatch_slash_command(
         await send_safe(chat_id, f"📬 התראות מייל אוטומטיות על פעולות בטלגרם כעת: **{'מופעלות 📧' if settings.telegram_email_notifications_enabled else 'כבויות 🔕'}**")
         return {"ok": True, "source": "telegram", "type": "email_toggle", "email_notifications_enabled": settings.telegram_email_notifications_enabled}
     if cmd == "/edit":
-        target_id, _, edit_body = args.partition(" ")
-        return await telegram_commands._handle_edit_command(chat_id, target_id, edit_body)
+        return await telegram_commands._handle_edit_command(chat_id, *args.partition(" ")[::2])
     await send_safe(chat_id, f"❓ פקודה לא מוכרת '{cmd}'. שלח /help לרשימת הפקודות, או כתוב הודעה חופשית לביצוע משימה.")
     return {"ok": False, "source": "telegram", "type": "unknown_command", "command": cmd}
 
 
 async def _handle_playbook_command(chat_id: str, description: str, send_safe: Any) -> dict[str, Any]:
     import httpx
-
     url = f"{settings.ops_agent_service_url.rstrip('/')}/api/v1/playbooks/compile"
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -190,10 +191,7 @@ async def _handle_playbook_command(chat_id: str, description: str, send_safe: An
             data = resp.json()
     except Exception:
         from services.ops_agent_service.playbook_compiler import PlaybookCompiler
-
-        dag = PlaybookCompiler().compile(description, tenant_id="default")
-        data = {"playbook": dag.model_dump(mode="json"), "source": "local_fallback"}
+        data = {"playbook": PlaybookCompiler().compile(description, tenant_id="default").model_dump(mode="json"), "source": "local_fallback"}
     pb = data.get("playbook") or data
-    msg = f"🧩 Playbook קומפל: `{pb.get('playbook_id', 'pb')}` ({len(pb.get('steps') or [])} שלבים) — ממתין לאישור HITL."
-    await send_safe(chat_id, msg)
+    await send_safe(chat_id, f"🧩 Playbook קומפל: `{pb.get('playbook_id', 'pb')}` ({len(pb.get('steps') or [])} שלבים) — ממתין לאישור HITL.")
     return {"ok": True, "source": "telegram", "type": "playbook", "result": data}

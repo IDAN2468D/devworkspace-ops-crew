@@ -42,7 +42,7 @@ def test_prompt_injection_is_isolated_in_untrusted_data() -> None:
 
 
 def test_mcp_tool_76_actions_and_rbac() -> None:
-    assert len(TOOL_REGISTRY) == 77
+    assert len(TOOL_REGISTRY) == 82
     assert "contract_redline_audit" in TOOL_REGISTRY
     assert TOPIC_CONTRACT_AUDIT_COMPLETED in ALL_TOPICS
     assert check_mcp_tool_permission("viewer", "contract_redline_audit") is True

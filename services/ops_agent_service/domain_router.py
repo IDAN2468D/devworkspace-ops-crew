@@ -8,6 +8,7 @@ from typing import Literal
 from agno.agent import Agent
 from agno.models.google import Gemini
 
+from services.ops_agent_service import domain_router_phase35 as _dr35
 from services.ops_agent_service.agents_business import build_business_agents
 from services.ops_agent_service.agents_career import (
     CAREER_DOMAIN_KEYWORDS,
@@ -127,7 +128,7 @@ def classify_domains(prompt: str, *, max_domains: int = 2) -> list[AgentDomain]:
     scores: dict[AgentDomain, int] = {
         domain: _score_domain(
             lowered,
-            (*DOMAIN_KEYWORDS[domain], *PHASE14_DOMAIN_KEYWORDS.get(domain, ())),
+            (*DOMAIN_KEYWORDS[domain], *PHASE14_DOMAIN_KEYWORDS.get(domain, ()), *_dr35.PHASE35_DOMAIN_KEYWORDS.get(domain, ())),
         )
         for domain in DOMAIN_ORDER
     }
@@ -192,5 +193,6 @@ def build_domain_members(
         _add(build_contract_domain_agents(domain, make_model))
         _add(build_career_domain_agents(domain, make_model))
         _add(build_phase14_domain_agents(domain, make_model, mcp_bundle))
+        _add(_dr35.build_phase35_domain_agents(domain, make_model))
 
     return members

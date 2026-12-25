@@ -33,7 +33,8 @@ $Services = @(
     "webhook_ingestion_service",
     "document_ingestion_service",
     "memory_consolidation_service",
-    "israel_lifeops_service"
+    "israel_lifeops_service",
+    "billing_service"
 )
 
 Write-Host "==> Verifying Kubernetes cluster connectivity..." -ForegroundColor Cyan

@@ -31,7 +31,7 @@ def test_registry_and_topic_wired():
     assert "pr_drift_autofix_suggest" in TOOL_REGISTRY
     assert "pr_drift_autofix_suggest" in _WEBHOOK_RESTRICTED_TOOLS
     assert TOPIC_PR_DRIFT_WEBHOOK_EVALUATED in ALL_TOPICS
-    assert len(TOOL_REGISTRY) == 77
+    assert len(TOOL_REGISTRY) == 82
 
 
 def test_github_webhook_invalid_hmac_returns_401(monkeypatch: pytest.MonkeyPatch):
