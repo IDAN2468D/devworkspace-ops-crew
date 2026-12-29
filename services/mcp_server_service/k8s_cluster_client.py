@@ -95,30 +95,34 @@ def validate_k8s_guardrails(namespace: str, resource: str = "pods", verb: str = 
 
 def _parse_pod_items(items: list[dict[str, Any]], ns: str, limit: int) -> list[s.K8sPodSummary]:
     out: list[s.K8sPodSummary] = []
+    bad_reasons = ("CrashLoopBackOff", "ImagePullBackOff", "OOMKilled", "ErrImagePull", "CreateContainerConfigError")
     for item in items[:limit]:
         meta, status = item.get("metadata") or {}, item.get("status") or {}
         cstats = status.get("containerStatuses") or []
         ready_n, total_n = sum(1 for c in cstats if c.get("ready")), len(cstats) or len((item.get("spec") or {}).get("containers") or [])
-        reason = next((((c.get("state") or {}).get("waiting") or {}).get("reason", "") for c in cstats if (c.get("state") or {}).get("waiting")), "")
         phase, is_ready = str(status.get("phase") or "Unknown"), (total_n > 0 and ready_n == total_n)
-        out.append(s.K8sPodSummary(name=str(meta.get("name") or "unknown"), namespace=str(meta.get("namespace") or ns), phase=phase, ready=is_ready, ready_containers=f"{ready_n}/{total_n}", restarts=sum(int(c.get("restartCount") or 0) for c in cstats), node=str((item.get("spec") or {}).get("nodeName") or ""), reason=str(reason), healthy=(phase == "Running" and is_ready and reason not in ("CrashLoopBackOff", "ImagePullBackOff"))))
+        reason = next((str(((c.get("state") or {}).get("waiting") or {}).get("reason") or ((c.get("state") or {}).get("terminated") or {}).get("reason") or "") for c in cstats if (c.get("state") or {}).get("waiting") or (c.get("state") or {}).get("terminated")), "")
+        if not reason and not is_ready:
+            reason = next((str(((c.get("lastState") or {}).get("terminated") or {}).get("reason") or "") for c in cstats if (c.get("lastState") or {}).get("terminated")), "")
+        healthy = (phase == "Succeeded") or (phase == "Running" and is_ready and reason not in bad_reasons)
+        out.append(s.K8sPodSummary(name=str(meta.get("name") or "unknown"), namespace=str(meta.get("namespace") or ns), phase=phase, ready=is_ready, ready_containers=f"{ready_n}/{total_n}", restarts=sum(int(c.get("restartCount") or 0) for c in cstats), node=str((item.get("spec") or {}).get("nodeName") or ""), reason=reason, healthy=healthy))
     return out
 
 
 def _live_fetch(action: str, ns: str, pod: str | None, container: str | None, tail: int, limit: int, timeout: float) -> tuple[str, dict[str, Any]] | None:
-    host, port = os.getenv("KUBERNETES_SERVICE_HOST", "").strip(), os.getenv("KUBERNETES_SERVICE_PORT", "443").strip()
-    if host and _SA_TOKEN_PATH.exists():
+    if _SA_TOKEN_PATH.exists():
+        host, port = os.getenv("KUBERNETES_SERVICE_HOST", "").strip() or "kubernetes.default.svc", os.getenv("KUBERNETES_SERVICE_PORT", "443").strip()
         token, verify = _SA_TOKEN_PATH.read_text(encoding="utf-8").strip(), (str(_SA_CA_PATH) if _SA_CA_PATH.exists() else True)
         path = {"events": f"/api/v1/namespaces/{ns}/events?limit={limit}", "deployments": f"/apis/apps/v1/namespaces/{ns}/deployments?limit={limit}", "logs": f"/api/v1/namespaces/{ns}/pods/{pod}/log?tailLines={tail}" + (f"&container={container}" if container else "")}.get(action, f"/api/v1/namespaces/{ns}/pods?limit={limit}")
         with httpx.Client(timeout=timeout, verify=verify, headers={"Authorization": f"Bearer {token}"}) as client:
             resp = client.get(f"https://{host}:{port}{path}")
             resp.raise_for_status()
-            return "live_api", ({"raw": resp.text} if action == "logs" else resp.json())
+            return "live", ({"raw": resp.text} if action == "logs" else resp.json())
     if not (kubectl := shutil.which("kubectl")):
         return None
     cmd = [kubectl, "--request-timeout", f"{max(1, int(timeout))}s", "-n", ns] + (["logs", str(pod), f"--tail={tail}"] + (["-c", container] if container else []) if action == "logs" else ["get", action if action in ("events", "deployments") else "pods", "-o", "json"])
     proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=timeout, check=True)
-    return "live_kubectl", ({"raw": proc.stdout} if action == "logs" else json.loads(proc.stdout or "{}"))
+    return "live", ({"raw": proc.stdout} if action == "logs" else json.loads(proc.stdout or "{}"))
 
 
 def _build_mock(ns: str, pod: str | None, tail: int, limit: int) -> dict[str, Any]:
@@ -131,7 +135,7 @@ def _build_mock(ns: str, pod: str | None, tail: int, limit: int) -> dict[str, An
 def _extract_payload(act: str, ns: str, pod: str | None, tail: int, limit: int, live: dict[str, Any] | None, raw_logs_override: str | None) -> tuple[list[s.K8sPodSummary], list[s.K8sEventItem], list[dict[str, Any]], str, list[str]]:
     mock, items = _build_mock(ns, pod, tail, limit), (live.get("items") or [])[:limit] if live else []
     pods = _parse_pod_items(items, ns, limit) if (live and act in ("status", "pods")) else (mock["pods"] if act in ("status", "pods") else [])
-    raw_evs = [s.K8sEventItem(type=str(e.get("type") or "Normal"), reason=str(e.get("reason") or ""), object_kind=str((e.get("involvedObject") or {}).get("kind") or ""), object_name=str((e.get("involvedObject") or {}).get("name") or ""), namespace=ns, count=max(1, int(e.get("count") or 1)), message=str(e.get("message") or ""), last_timestamp=str(e.get("lastTimestamp") or "")) for e in items] if (live and act == "events") else (mock["events"] if act == "events" else [])
+    raw_evs = [s.K8sEventItem(type=str(e.get("type") or "Normal"), reason=str(e.get("reason") or ""), object_kind=str((e.get("involvedObject") or {}).get("kind") or ""), object_name=str((e.get("involvedObject") or {}).get("name") or ""), namespace=ns, count=max(1, int(e.get("count") or 1)), message=str(e.get("message") or ""), last_timestamp=str(e.get("lastTimestamp") or e.get("eventTime") or (e.get("metadata") or {}).get("creationTimestamp") or "")) for e in items] if (live and act == "events") else (mock["events"] if act == "events" else [])
     redacted, events = [], []
     for ev in raw_evs:
         msg, ents = redact_k8s_text(ev.message)
@@ -156,7 +160,7 @@ def execute_k8s_read(action: str = "status", namespace: str = "devworkspace-ops-
             if fetched := _live_fetch(act, ns, pod_name, container, int(tail_lines), int(limit), float(timeout_seconds)):
                 mode, live = fetched
         except Exception as exc:
-            logger.warning("k8s live %s failed (%s); falling back to mock", act, type(exc).__name__)
+            logger.warning("k8s live %s failed (%s: %s); falling back to mock", act, type(exc).__name__, str(exc)[:180])
             mode = "mock_fallback"
     pods, events, deps, logs_clean, r_ents = _extract_payload(act, ns, pod_name, int(tail_lines), int(limit), live, raw_logs_override)
     unhealthy = [p for p in pods if not p.healthy]

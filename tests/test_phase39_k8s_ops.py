@@ -477,3 +477,201 @@ def test_rbac_k8s_ops_yaml_least_privilege_audit() -> None:
     assert ro_namespaces == ALLOWED_NAMESPACES
     assert mut_namespaces == ALLOWED_NAMESPACES
     assert {b["metadata"]["namespace"] for b in bindings} == ALLOWED_NAMESPACES
+
+
+def test_shared_rbac_and_mcp_http_viewer_access() -> None:
+    from shared.rbac import check_mcp_tool_permission, check_tool_rbac
+
+    assert check_mcp_tool_permission("viewer", "k8s_cluster_ops") is True
+    assert check_mcp_tool_permission("admin", "k8s_cluster_ops") is True
+    assert check_tool_rbac("viewer", K8S_SCALE_APPROVAL_ACTION)[0] is False
+    assert check_tool_rbac("admin", K8S_SCALE_APPROVAL_ACTION)[0] is True
+
+    from services.mcp_server_service.server import app as mcp_app
+
+    client = TestClient(mcp_app)
+    ok_resp = client.post(
+        "/api/v1/mcp-server/tools/k8s_cluster_ops",
+        json={"action": "status", "namespace": "devworkspace-ops-crew"},
+        headers={"X-User-Role": "viewer", "X-MCP-Caller": "ops-agent"},
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["result"]["executed_write"] is False
+
+    deny_resp = client.post(
+        "/api/v1/mcp-server/tools/k8s_cluster_ops",
+        json={"action": "propose_scale", "deployment_name": "notification-service", "replicas": 2},
+        headers={"X-User-Role": "viewer", "X-MCP-Caller": "notification-service"},
+    )
+    assert deny_resp.status_code == 403
+
+
+def test_live_k8s_api_parsing_returns_mode_live(monkeypatch: pytest.MonkeyPatch) -> None:
+    live_pods_payload = {
+        "items": [
+            {
+                "metadata": {"name": "api-gateway-real-1", "namespace": "devworkspace-ops-crew"},
+                "spec": {"nodeName": "desktop-control-plane", "containers": [{"name": "api"}]},
+                "status": {
+                    "phase": "Running",
+                    "containerStatuses": [{"ready": True, "restartCount": 0, "state": {"running": {}}}],
+                },
+            },
+            {
+                "metadata": {"name": "worker-oom-2", "namespace": "devworkspace-ops-crew"},
+                "spec": {"nodeName": "desktop-control-plane", "containers": [{"name": "worker"}]},
+                "status": {
+                    "phase": "Running",
+                    "containerStatuses": [
+                        {
+                            "ready": False,
+                            "restartCount": 4,
+                            "state": {},
+                            "lastState": {"terminated": {"reason": "OOMKilled"}},
+                        }
+                    ],
+                },
+            },
+            {
+                "metadata": {"name": "migrate-job-3", "namespace": "devworkspace-ops-crew"},
+                "spec": {"nodeName": "desktop-control-plane", "containers": [{"name": "job"}]},
+                "status": {"phase": "Succeeded", "containerStatuses": [{"ready": False, "restartCount": 0}]},
+            },
+        ]
+    }
+    live_events_payload = {
+        "items": [
+            {
+                "type": "Warning",
+                "reason": "OOMKilling",
+                "involvedObject": {"kind": "Pod", "name": "worker-oom-2"},
+                "count": 2,
+                "message": "Container exceeded memory limit",
+                "eventTime": "2026-12-29T13:55:00Z",
+            }
+        ]
+    }
+    live_deps_payload = {
+        "items": [
+            {
+                "metadata": {"name": "api-gateway"},
+                "spec": {"replicas": 2},
+                "status": {"readyReplicas": 2, "availableReplicas": 2},
+            }
+        ]
+    }
+
+    def _fake_live_fetch(action: str, *_a: Any, **_kw: Any) -> tuple[str, dict[str, Any]]:
+        return "live", {
+            "status": live_pods_payload,
+            "pods": live_pods_payload,
+            "events": live_events_payload,
+            "deployments": live_deps_payload,
+        }[action]
+
+    monkeypatch.setattr(k8s_cluster_client, "_live_fetch", _fake_live_fetch)
+    monkeypatch.setenv("K8S_OPS_MOCK_MODE", "false")
+    monkeypatch.setenv("K8S_OPS_LIVE_ENABLED", "true")
+
+    st = execute_k8s_read("status", "devworkspace-ops-crew", use_mock=False)
+    assert st.mode == "live" and st.executed_write is False
+    assert st.pod_count == 3 and st.healthy_count == 2 and st.unhealthy_count == 1
+    assert st.total_restarts == 4
+    assert st.unhealthy_pods[0].name == "worker-oom-2" and st.unhealthy_pods[0].reason == "OOMKilled"
+    assert "notification-service-9a2e1-mno90" not in st.wrapped_data
+
+    ev = execute_k8s_read("events", "devworkspace-ops-crew", use_mock=False)
+    assert ev.mode == "live" and ev.events[0].last_timestamp == "2026-12-29T13:55:00Z"
+
+    dp = execute_k8s_read("deployments", "devworkspace-ops-crew", use_mock=False)
+    assert dp.mode == "live" and dp.deployments[0]["ready"] == 2 and dp.deployments[0]["replicas"] == 2
+
+
+@pytest.mark.asyncio
+async def test_mcp_http_routing_and_no_fallback_on_403(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from services.ops_agent_service.agents_k8s_ops import k8s_status_tool
+
+    calls: list[dict[str, Any]] = []
+
+    class _FakeResp:
+        def __init__(self, status_code: int, body: dict[str, Any]) -> None:
+            self.status_code = status_code
+            self._body = body
+            self.headers = {"content-type": "application/json"}
+
+        def json(self) -> dict[str, Any]:
+            return self._body
+
+    class _FakeAsyncClient:
+        def __init__(self, **_kw: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> _FakeAsyncClient:
+            return self
+
+        async def __aexit__(self, *_a: Any) -> None:
+            return None
+
+        async def post(self, url: str, json: dict[str, Any], headers: dict[str, str]) -> _FakeResp:
+            calls.append({"url": url, "json": json, "headers": headers})
+            if headers.get("X-Tenant-ID") == "deny-me":
+                return _FakeResp(403, {"error_code": "FORBIDDEN", "detail": "denied"})
+            return _FakeResp(
+                200,
+                {"tool": "k8s_cluster_ops", "result": {"ok": True, "mode": "live", "action": "status", "namespace": "devworkspace-ops-crew", "pod_count": 1, "healthy_count": 1, "unhealthy_count": 0, "pods": [{"name": "live-pod-1", "phase": "Running", "ready": True, "restarts": 0, "healthy": True}], "executed_write": False}},
+            )
+
+    class _FakeSyncClient:
+        def __init__(self, **_kw: Any) -> None:
+            pass
+
+        def __enter__(self) -> _FakeSyncClient:
+            return self
+
+        def __exit__(self, *_a: Any) -> None:
+            return None
+
+        def post(self, url: str, json: dict[str, Any], headers: dict[str, str]) -> _FakeResp:
+            calls.append({"url": url, "json": json, "headers": headers})
+            return _FakeResp(200, {"tool": "k8s_cluster_ops", "result": {"ok": True, "mode": "live", "pod_count": 1}})
+
+    monkeypatch.delenv("MCP_SERVER_URL", raising=False)
+    monkeypatch.setenv("MCP_SERVER_SERVICE_URL", "http://mcp-server-service:8008")
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
+    monkeypatch.setattr(httpx, "Client", _FakeSyncClient)
+
+    sent: list[dict[str, Any]] = []
+
+    async def _send(chat_id: str, text: str, **kw: Any) -> None:
+        sent.append({"chat_id": chat_id, "text": text, **kw})
+
+    ok_res = await handle_k8s_command("c1", "status devworkspace-ops-crew", tenant_id="t1", user_role="viewer", send_fn=_send)
+    assert ok_res["ok"] is True and ok_res["result"]["mode"] == "live" and "live-pod-1" in ok_res["html"]
+    assert calls[-1]["url"] == "http://mcp-server-service:8008/api/v1/mcp-server/tools/k8s_cluster_ops"
+    assert calls[-1]["headers"]["X-MCP-Caller"] == "notification-service"
+    assert calls[-1]["headers"]["X-Tenant-ID"] == "t1"
+
+    deny_res = await handle_k8s_command("c1", "status", tenant_id="deny-me", send_fn=_send)
+    assert deny_res["ok"] is False and deny_res["status_code"] == 403 and deny_res["error_code"] == "FORBIDDEN"
+
+    agent_out = json.loads(k8s_status_tool("devworkspace-ops-crew", tenant_id="t1"))
+    assert agent_out["ok"] is True and agent_out["mode"] == "live"
+    assert calls[-1]["headers"]["X-MCP-Caller"] == "ops-agent"
+    assert calls[-1]["headers"]["X-User-Role"] == "viewer"
+
+
+def test_deployment_manifests_enforce_separation_of_duties() -> None:
+    mcp_docs = [d for d in yaml.safe_load_all((REPO_ROOT / "infra" / "k8s" / "base" / "services" / "mcp-server-service.yaml").read_text(encoding="utf-8")) if d]
+    hitl_docs = [d for d in yaml.safe_load_all((REPO_ROOT / "infra" / "k8s" / "base" / "services" / "hitl-service.yaml").read_text(encoding="utf-8")) if d]
+    mcp_doc = next(d for d in mcp_docs if d.get("kind") == "Deployment")
+    hitl_doc = next(d for d in hitl_docs if d.get("kind") == "Deployment")
+
+    assert mcp_doc["spec"]["template"]["spec"]["serviceAccountName"] == "k8s-ops-readonly"
+    mcp_env = {e["name"]: e.get("value") for e in mcp_doc["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert mcp_env.get("K8S_OPS_LIVE_ENABLED") == "true"
+
+    assert hitl_doc["spec"]["template"]["spec"]["serviceAccountName"] == "k8s-ops-mutator"
+    hitl_env = {e["name"]: e.get("value") for e in hitl_doc["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert hitl_env.get("K8S_OPS_LIVE_ENABLED") == "true"
