@@ -38,6 +38,8 @@ COPY services/mcp_server_service/tools_vehicle_ops.py ./services/mcp_server_serv
 COPY services/mcp_server_service/tools_meeting_autopilot.py ./services/mcp_server_service/tools_meeting_autopilot.py
 COPY services/mcp_server_service/tools_pc_autopilot.py ./services/mcp_server_service/tools_pc_autopilot.py
 COPY services/mcp_server_service/tools_browser_use.py ./services/mcp_server_service/tools_browser_use.py
+COPY services/mcp_server_service/k8s_cluster_client.py ./services/mcp_server_service/k8s_cluster_client.py
+COPY services/mcp_server_service/tools_k8s_ops.py ./services/mcp_server_service/tools_k8s_ops.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py
