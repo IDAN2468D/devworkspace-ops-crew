@@ -40,6 +40,7 @@ COPY services/mcp_server_service/tools_pc_autopilot.py ./services/mcp_server_ser
 COPY services/mcp_server_service/tools_browser_use.py ./services/mcp_server_service/tools_browser_use.py
 COPY services/mcp_server_service/k8s_cluster_client.py ./services/mcp_server_service/k8s_cluster_client.py
 COPY services/mcp_server_service/tools_k8s_ops.py ./services/mcp_server_service/tools_k8s_ops.py
+COPY services/mcp_server_service/tools_crm.py ./services/mcp_server_service/tools_crm.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py
@@ -51,6 +52,7 @@ COPY services/memory_consolidation_service ./services/memory_consolidation_servi
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
 COPY services/israel_lifeops_service/deals_live_scraper.py /app/services/israel_lifeops_service/deals_live_scraper.py
 COPY services/billing_service ./services/billing_service
+COPY services/crm_service ./services/crm_service
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
 COPY services/scheduler_service/pr_drift_autofix.py ./services/scheduler_service/pr_drift_autofix.py

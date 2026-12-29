@@ -29,6 +29,7 @@ class GatewaySettings(BaseSettings):
     mcp_server_service_url: str = "http://mcp-server-service:8008"
     audit_service_url: str = "http://audit-service:8009"
     webhook_ingestion_service_url: str = "http://webhook-ingestion-service:8010"
+    crm_service_url: str = "http://crm-service:8015"
     webhook_proxy_enabled: bool = False
 
     github_webhook_secret: str = ""

@@ -46,6 +46,15 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
     )
     api_post = resolve_hook("_telegram_api_post", _telegram_api_post)
 
+    if raw_data.startswith(("crm_refresh:", "crm_advance:")):
+        from services.notification_service.services.crm_commands import handle_crm_command
+        parts = raw_data.split(":", 2)
+        sub_arg = "pipeline" if parts[0] == "crm_refresh" else (f"stage {parts[1]} {parts[2]}" if len(parts) == 3 else "pipeline")
+        role = "admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"
+        if callback_query_id:
+            await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": f"/crm {sub_arg}"[:180]})
+        return await handle_crm_command(chat_id, sub_arg, user_role=role)
+
     if raw_data.startswith(("k8s_refresh:", "k8s_restart:")):
         from services.notification_service.services.k8s_commands import handle_k8s_command
         parts = raw_data.split(":", 2)
@@ -137,7 +146,7 @@ async def telegram_callback(
     callback_query = update.get("callback_query")
     if isinstance(callback_query, dict):
         raw_data = str(callback_query.get("data") or "")
-        if raw_data.startswith(("edit:", "k8s_refresh:", "k8s_restart:")):
+        if raw_data.startswith(("edit:", "k8s_refresh:", "k8s_restart:", "crm_refresh:", "crm_advance:")):
             return await _process_telegram_callback_query(callback_query)
         approve, action_id = _parse_decision_token(raw_data)
         forward_decision = resolve_hook("_forward_decision_to_hitl", _forward_decision_to_hitl)

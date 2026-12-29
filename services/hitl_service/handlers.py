@@ -3,7 +3,13 @@ from typing import Any
 
 import httpx
 
+from services.hitl_service import handlers_phase31 as _p31
+from services.hitl_service import handlers_phase34 as _p34
+from services.hitl_service import handlers_phase35 as _p35
+from services.hitl_service import handlers_phase36 as _p36
+from services.hitl_service import handlers_phase38 as _p38
 from services.hitl_service import handlers_phase39 as _p39
+from services.hitl_service import handlers_phase40 as _p40
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.executors.drive_pdf import (
     execute_drive_upload_pdf as _execute_drive_upload_pdf,
@@ -57,39 +63,20 @@ from services.hitl_service.handlers_phase18 import PHASE18_HANDLERS, build_phase
 from services.hitl_service.handlers_phase19 import PHASE19_HANDLERS, build_phase19_dry_run_preview
 from services.hitl_service.handlers_phase21 import PHASE21_HANDLERS, build_phase21_dry_run_preview
 from services.hitl_service.handlers_phase22 import PHASE22_HANDLERS, build_phase22_dry_run_preview
-from services.hitl_service.handlers_phase31 import (
-    PHASE31_HANDLERS,
-    build_phase31_dry_run_preview,
-    execute_saas_secret_rotate,
-)
-from services.hitl_service.handlers_phase34 import (
-    PHASE34_HANDLERS,
-    build_phase34_dry_run_preview,
-    execute_career_outreach_draft,
-    execute_contract_counter_draft,
-)
-from services.hitl_service.handlers_phase35 import (
-    PHASE35_HANDLERS,
-    build_phase35_dry_run_preview,
-    execute_car_insurance_quote_draft,
-    execute_meeting_followup_bundle,
-    execute_saas_plan_override,
-    execute_subscription_cancel_draft,
-)
-from services.hitl_service.handlers_phase36 import (
-    PHASE36_HANDLERS,
-    build_phase36_dry_run_preview,
-    execute_pc_autopilot_execute_plan,
-)
-from services.hitl_service.handlers_phase38 import (
-    PHASE38_HANDLERS,
-    build_phase38_dry_run_preview,
-    execute_browser_use_submit_action,
-)
 
 settings = get_hitl_settings()
+PHASE31_HANDLERS, build_phase31_dry_run_preview, execute_saas_secret_rotate = _p31.PHASE31_HANDLERS, _p31.build_phase31_dry_run_preview, _p31.execute_saas_secret_rotate
+PHASE34_HANDLERS, build_phase34_dry_run_preview = _p34.PHASE34_HANDLERS, _p34.build_phase34_dry_run_preview
+execute_career_outreach_draft, execute_contract_counter_draft = _p34.execute_career_outreach_draft, _p34.execute_contract_counter_draft
+PHASE35_HANDLERS, build_phase35_dry_run_preview = _p35.PHASE35_HANDLERS, _p35.build_phase35_dry_run_preview
+execute_car_insurance_quote_draft, execute_meeting_followup_bundle = _p35.execute_car_insurance_quote_draft, _p35.execute_meeting_followup_bundle
+execute_saas_plan_override, execute_subscription_cancel_draft = _p35.execute_saas_plan_override, _p35.execute_subscription_cancel_draft
+PHASE36_HANDLERS, build_phase36_dry_run_preview, execute_pc_autopilot_execute_plan = _p36.PHASE36_HANDLERS, _p36.build_phase36_dry_run_preview, _p36.execute_pc_autopilot_execute_plan
+PHASE38_HANDLERS, build_phase38_dry_run_preview, execute_browser_use_submit_action = _p38.PHASE38_HANDLERS, _p38.build_phase38_dry_run_preview, _p38.execute_browser_use_submit_action
 PHASE39_HANDLERS, build_phase39_dry_run_preview = _p39.PHASE39_HANDLERS, _p39.build_phase39_dry_run_preview
 execute_k8s_rollout_restart, execute_k8s_scale_deployment = _p39.execute_k8s_rollout_restart, _p39.execute_k8s_scale_deployment
+PHASE40_HANDLERS, build_phase40_dry_run_preview = _p40.PHASE40_HANDLERS, _p40.build_phase40_dry_run_preview
+execute_crm_create_lead, execute_crm_stage_transition = _p40.execute_crm_create_lead, _p40.execute_crm_stage_transition
 
 
 def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -118,6 +105,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase38_dry_run_preview(action_type, payload)
     if action_type in PHASE39_HANDLERS:
         return build_phase39_dry_run_preview(action_type, payload)
+    if action_type in PHASE40_HANDLERS:
+        return build_phase40_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -142,6 +131,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE36_HANDLERS,
     **PHASE38_HANDLERS,
     **PHASE39_HANDLERS,
+    **PHASE40_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -158,7 +148,7 @@ __all__ = [
     "PHASE34_HANDLERS",
     "PHASE35_HANDLERS",
     "PHASE36_HANDLERS",
-    "PHASE38_HANDLERS", "PHASE39_HANDLERS",
+    "PHASE38_HANDLERS", "PHASE39_HANDLERS", "PHASE40_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -185,8 +175,9 @@ __all__ = [
     "build_phase34_dry_run_preview",
     "build_phase35_dry_run_preview",
     "build_phase36_dry_run_preview",
-    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview",
-    "execute_browser_use_submit_action", "execute_k8s_rollout_restart", "execute_k8s_scale_deployment",
+    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview", "build_phase40_dry_run_preview",
+    "execute_browser_use_submit_action", "execute_crm_create_lead", "execute_crm_stage_transition",
+    "execute_k8s_rollout_restart", "execute_k8s_scale_deployment",
     "execute_car_insurance_quote_draft",
     "execute_career_outreach_draft",
     "execute_contract_counter_draft",

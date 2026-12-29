@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crm-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: crm-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crm-service
+  template:
+    metadata:
+      labels:
+        app: crm-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: crm-service
+          image: ghcr.io/idan2468d/devworkspace-crm_service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8015
+              name: http
+          env:
+            - name: CRM_SERVICE_PORT
+              value: "8015"
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+            - secretRef:
+                name: devworkspace-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8015
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8015
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: crm-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: crm-service
+spec:
+  selector:
+    app: crm-service
+  ports:
+    - name: http
+      port: 8015
+      targetPort: 8015

@@ -787,6 +787,27 @@ services:
       timeout: 5s
       retries: 3
 
+  crm-service:
+    build:
+      context: .
+      dockerfile: services/crm_service/Dockerfile
+    container_name: devworkspace-crm-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CRM_SERVICE_PORT: "8015"
+      CRM_DATABASE_URL: ${CRM_DATABASE_URL:-}
+      CRM_CRITICAL_DEAL_THRESHOLD: ${CRM_CRITICAL_DEAL_THRESHOLD:-50000}
+      CRM_SEED_DEMO: ${CRM_SEED_DEMO:-true}
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "${CRM_SERVICE_HOST_PORT:-8016}:8015"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   mongo_data:
