@@ -285,3 +285,12 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 40: AI-Native CRM Core Service mutations (NEVER auto-approve)
+  crm_create_lead:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  crm_stage_transition:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false

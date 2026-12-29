@@ -9,13 +9,14 @@ from services.notification_service.services import (
     billing_commands,
     browse_commands,
     car_commands,
+    crm_commands,
     k8s_commands,
     meet_commands,
     subs_commands,
     trip_commands,
 )
 
-PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot", "/browse", "/k8s"})
+PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot", "/browse", "/k8s", "/crm"})
 PHASE35_HELP_LINES: str = "\n".join([
     subs_commands.SUBS_HELP_LINE,
     trip_commands.TRIP_HELP_LINE,
@@ -25,6 +26,7 @@ PHASE35_HELP_LINES: str = "\n".join([
     autopilot_commands.AUTOPILOT_HELP_LINE,
     browse_commands.BROWSE_HELP_LINE,
     k8s_commands.K8S_HELP_LINE,
+    crm_commands.CRM_HELP_LINE,
 ])
 
 
@@ -40,6 +42,10 @@ async def handle_phase35_command(
     tenant_id: str = "default",
 ) -> dict[str, Any]:
     """Route a Phase 35/36 slash command to its dedicated Telegram handler."""
+    if cmd == "/crm":
+        return await crm_commands.handle_crm_command(
+            chat_id, args, user_role=user_role, user_id=user_id, tenant_id=tenant_id, send_fn=send_safe,
+        )
     if cmd == "/k8s":
         return await k8s_commands.handle_k8s_command(
             chat_id, args, user_role=user_role, user_id=user_id, tenant_id=tenant_id, send_fn=send_safe,

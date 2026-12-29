@@ -62,7 +62,7 @@ async def _telegram_poll_loop() -> None:
                     cb = update.get("callback_query")
                     if isinstance(cb, dict):
                         cb_data = str(cb.get("data") or "")
-                        if cb_data.startswith(("approve:", "reject:", "edit:", "k8s_refresh:", "k8s_restart:")):
+                        if cb_data.startswith(("approve:", "reject:", "edit:", "k8s_refresh:", "k8s_restart:", "crm_refresh:", "crm_advance:")):
                             await _process_telegram_callback_query(cb)
                         continue
                     msg = update.get("message")

@@ -10,6 +10,7 @@ from services.api_gateway.ag_ui_router import router as ag_ui_router
 from services.api_gateway.ag_ui_timetravel import create_ag_ui_timetravel_router
 from services.api_gateway.command_center_router import create_command_center_router
 from services.api_gateway.command_center_sse import create_command_center_sse_router
+from services.api_gateway.crm_proxy import create_crm_router
 from services.api_gateway.lifespan import (  # noqa: F401
     GatewaySettings,
     NormalizePathMiddleware,
@@ -93,6 +94,7 @@ async def aggregated_health() -> dict[str, Any]:
         "mcp-server-service": settings.mcp_server_service_url,
         "audit-service": settings.audit_service_url,
         "webhook-ingestion-service": settings.webhook_ingestion_service_url,
+        "crm-service": settings.crm_service_url,
     }
     async def _probe(client: httpx.AsyncClient, name: str, base_url: str) -> tuple[str, dict[str, Any]]:
         try:
@@ -121,4 +123,5 @@ app.include_router(create_ag_ui_timetravel_router(settings))
 app.include_router(create_command_center_router(settings))
 app.include_router(create_command_center_sse_router(settings))
 app.include_router(create_tenants_vault_router(settings))
+app.include_router(create_crm_router(settings))
 app.include_router(proxy_router)

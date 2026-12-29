@@ -109,6 +109,7 @@ TOPIC_IL_DEALS_HOT_DIGEST = "il.deals.hot.digest"
 # Phase 34A & 34B Contract Redline (#76) & Career Coach (#77)
 TOPIC_CONTRACT_AUDIT_COMPLETED = "contract.audit.completed"
 TOPIC_CAREER_DRILL_COMPLETED = "career.drill.completed"
+TOPIC_CRM_LEAD_CREATED, TOPIC_CRM_DEAL_STAGE_CHANGED, TOPIC_CRM_ACTIVITY_LOGGED = "crm.lead.created", "crm.deal.stage_changed", "crm.activity.logged"  # Phase 40
 TOPIC_DLQ = "ops.dlq"
 
 ALL_TOPICS = [
@@ -190,5 +191,6 @@ ALL_TOPICS = [
     TOPIC_IL_DEALS_HOT_DIGEST,
     TOPIC_CONTRACT_AUDIT_COMPLETED,
     TOPIC_CAREER_DRILL_COMPLETED,
+    TOPIC_CRM_LEAD_CREATED, TOPIC_CRM_DEAL_STAGE_CHANGED, TOPIC_CRM_ACTIVITY_LOGGED,
     *PHASE35_TOPICS,
 ]
