@@ -180,7 +180,7 @@ def test_prompt_injection_and_pii_redaction_in_dom() -> None:
 
 
 def test_mcp_tool_84_tenant_isolation_rbac_and_signed_proposal() -> None:
-    assert len(TOOL_REGISTRY) == 84 and "autonomous_browser_use" in TOOL_REGISTRY
+    assert len(TOOL_REGISTRY) == 85 and "autonomous_browser_use" in TOOL_REGISTRY
     assert check_mcp_tool_permission("viewer", "autonomous_browser_use") is True
     assert check_tool_rbac("viewer", BROWSER_APPROVAL_ACTION)[0] is False
     assert check_tool_rbac("admin", BROWSER_APPROVAL_ACTION)[0] is True
@@ -327,8 +327,8 @@ async def test_telegram_browse_html_card_xss_status_and_502() -> None:
     assert "SUPER_SECRET_API_KEY_999" not in sent[-1]["text"]
     assert "traceback" not in sent[-1]["text"].lower()
 
-    # Ensure FastAPI MCP server reports 84 tools cleanly
+    # Ensure FastAPI MCP server reports 85 tools cleanly
     from services.mcp_server_service.server import app as mcp_app
 
     client = TestClient(mcp_app)
-    assert json.loads(client.get("/health").content)["tools_count"] == 84
+    assert json.loads(client.get("/health").content)["tools_count"] == 85

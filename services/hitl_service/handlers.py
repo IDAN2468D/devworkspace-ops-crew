@@ -3,6 +3,7 @@ from typing import Any
 
 import httpx
 
+from services.hitl_service import handlers_phase39 as _p39
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.executors.drive_pdf import (
     execute_drive_upload_pdf as _execute_drive_upload_pdf,
@@ -87,6 +88,8 @@ from services.hitl_service.handlers_phase38 import (
 )
 
 settings = get_hitl_settings()
+PHASE39_HANDLERS, build_phase39_dry_run_preview = _p39.PHASE39_HANDLERS, _p39.build_phase39_dry_run_preview
+execute_k8s_rollout_restart, execute_k8s_scale_deployment = _p39.execute_k8s_rollout_restart, _p39.execute_k8s_scale_deployment
 
 
 def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -113,6 +116,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase36_dry_run_preview(action_type, payload)
     if action_type in PHASE38_HANDLERS:
         return build_phase38_dry_run_preview(action_type, payload)
+    if action_type in PHASE39_HANDLERS:
+        return build_phase39_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -136,6 +141,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE35_HANDLERS,
     **PHASE36_HANDLERS,
     **PHASE38_HANDLERS,
+    **PHASE39_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -152,7 +158,7 @@ __all__ = [
     "PHASE34_HANDLERS",
     "PHASE35_HANDLERS",
     "PHASE36_HANDLERS",
-    "PHASE38_HANDLERS",
+    "PHASE38_HANDLERS", "PHASE39_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -179,8 +185,8 @@ __all__ = [
     "build_phase34_dry_run_preview",
     "build_phase35_dry_run_preview",
     "build_phase36_dry_run_preview",
-    "build_phase38_dry_run_preview",
-    "execute_browser_use_submit_action",
+    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview",
+    "execute_browser_use_submit_action", "execute_k8s_rollout_restart", "execute_k8s_scale_deployment",
     "execute_car_insurance_quote_draft",
     "execute_career_outreach_draft",
     "execute_contract_counter_draft",

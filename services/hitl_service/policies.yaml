@@ -276,3 +276,12 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 39: Kubernetes Cluster Ops MCP mutations (NEVER auto-approve)
+  k8s_rollout_restart:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  k8s_scale_deployment:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
