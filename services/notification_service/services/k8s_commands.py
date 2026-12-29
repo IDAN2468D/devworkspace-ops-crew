@@ -51,7 +51,7 @@ def format_k8s_html_card(result: dict[str, Any]) -> str:
 
     if is_hitl:
         dep = _esc(data.get("deployment_name") or "", 64)
-        lines.append(f"• <b>Proposal:</b> <code>{_esc(data.get('proposal_id') or '', 40)}</code> · <b>{dep}</b>")
+        lines.append(f"• <b>Proposal:</b> <code>{_esc(data.get('hitl_approval_id') or data.get('proposal_id') or '', 40)}</code> · <b>{dep}</b>")
         if data.get("replicas") is not None:
             lines.append(f"• <b>Replicas:</b> <code>{_esc(data.get('replicas'), 8)}</code> · <b>TTL:</b> <code>{_esc(data.get('ttl_seconds'), 8)}s</code>")
         if prev := data.get("dry_run_preview"):

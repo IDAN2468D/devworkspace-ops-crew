@@ -734,3 +734,159 @@ async def test_three_tier_pod_status_icons_and_ordering() -> None:
     restart_cb = res["reply_markup"]["inline_keyboard"][0][1]["callback_data"]
     assert "mongodb" not in restart_cb
     assert "k8s_restart:notification-service:devworkspace-ops-crew" == restart_cb
+
+
+def test_live_hitl_enqueue_success_and_honest_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    seen: list[dict[str, Any]] = []
+
+    class _FakeResp:
+        def __init__(self, status_code: int, body: dict[str, Any]) -> None:
+            self.status_code = status_code
+            self._body = body
+            self.content = b"{}" if body is not None else b""
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                req = httpx.Request("POST", "http://hitl-service:8002/api/v1/hitl/enqueue")
+                raise httpx.HTTPStatusError("err", request=req, response=httpx.Response(self.status_code))
+
+        def json(self) -> dict[str, Any]:
+            return self._body
+
+    class _FakeClient:
+        def __init__(self, **_kw: Any) -> None:
+            pass
+
+        def __enter__(self) -> _FakeClient:
+            return self
+
+        def __exit__(self, *_a: Any) -> None:
+            return None
+
+        def post(self, url: str, json: dict[str, Any], headers: dict[str, str]) -> _FakeResp:
+            seen.append({"url": url, "json": json, "headers": headers})
+            if json["tenant_id"] == "fail-http":
+                return _FakeResp(500, {"detail": "boom"})
+            if json["tenant_id"] == "fail-net":
+                raise httpx.ConnectError("down")
+            return _FakeResp(201, {"action_id": "act_live_123"})
+
+    monkeypatch.setenv("HITL_SERVICE_URL", "http://hitl-service:8002")
+    monkeypatch.setenv("K8S_OPS_MOCK_MODE", "false")
+    monkeypatch.setenv("K8S_OPS_LIVE_ENABLED", "true")
+    monkeypatch.setattr(httpx, "Client", _FakeClient)
+
+    ok_scl = k8s_cluster_ops(
+        action="propose_scale",
+        namespace="devworkspace-ops-crew",
+        deployment_name="notification-service",
+        replicas=2,
+        caller_role="admin",
+        tenant_id="t_live",
+    )
+    assert ok_scl["ok"] is True and ok_scl["mode"] == "live"
+    assert ok_scl["hitl_enqueued"] is True and ok_scl["hitl_approval_id"] == "act_live_123"
+    assert seen[-1]["url"] == "http://hitl-service:8002/api/v1/hitl/enqueue"
+    assert seen[-1]["json"]["auto_approve"] is False
+    assert seen[-1]["json"]["payload"]["dry_run"] is False
+    assert seen[-1]["json"]["payload"]["rollback_plan"]
+    assert seen[-1]["headers"]["X-Tenant-ID"] == "t_live"
+    assert seen[-1]["headers"]["Idempotency-Key"] == ok_scl["proposal_id"]
+
+    card = format_k8s_html_card(ok_scl)
+    assert "act_live_123" in card
+
+    before = len(K8S_HITL_PROPOSALS)
+    for bad_tid, exp_status in (("fail-http", 500), ("fail-net", 502)):
+        fail = k8s_cluster_ops(
+            action="propose_restart",
+            namespace="devworkspace-ops-crew",
+            deployment_name="notification-service",
+            caller_role="admin",
+            tenant_id=bad_tid,
+        )
+        assert fail["ok"] is False and fail["hitl_enqueued"] is False
+        assert fail["status_code"] == exp_status and fail["error_code"] == "HITL_ENQUEUE_FAILED"
+    assert len(K8S_HITL_PROPOSALS) == before
+
+
+def test_live_in_cluster_k8s_patch_restart_scale_and_dry_run_all(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    import httpx
+
+    from services.hitl_service import handlers_phase39 as h39
+
+    tok = tmp_path / "token"
+    ca = tmp_path / "ca.crt"
+    tok.write_text("fake-sa-token", encoding="utf-8")
+    ca.write_text("fake-ca", encoding="utf-8")
+    monkeypatch.setattr(h39, "_SA_TOKEN_PATH", tok)
+    monkeypatch.setattr(h39, "_SA_CA_PATH", ca)
+    monkeypatch.setenv("K8S_OPS_MOCK_MODE", "false")
+    monkeypatch.setenv("K8S_OPS_LIVE_ENABLED", "true")
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "kubernetes.default.svc")
+    monkeypatch.setenv("KUBERNETES_SERVICE_PORT", "443")
+
+    patches: list[dict[str, Any]] = []
+
+    class _FakeResp:
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+    class _FakeClient:
+        def __init__(self, **kw: Any) -> None:
+            self.kw = kw
+
+        def __enter__(self) -> _FakeClient:
+            return self
+
+        def __exit__(self, *_a: Any) -> None:
+            return None
+
+        def patch(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+            patches.append({"url": url, "headers": headers, "json": json, "verify": self.kw.get("verify")})
+            return _FakeResp()
+
+    monkeypatch.setattr(httpx, "Client", _FakeClient)
+
+    rst = execute_k8s_rollout_restart(
+        {
+            "role": "admin",
+            "tenant_id": "t_p",
+            "namespace": "devworkspace-ops-crew",
+            "deployment_name": "mcp-server-service",
+            "dry_run_preview": "approved",
+            "dry_run": False,
+            "dry_run_param": True,
+        }
+    )
+    assert rst["mode"] == "live" and rst["k8s_api_mode"] == "in_cluster_patch"
+    assert rst["k8s_dry_run_all"] is True and rst["executed_write"] is False and rst["k8s_http_status"] == 200
+    assert patches[-1]["url"] == "https://kubernetes.default.svc:443/apis/apps/v1/namespaces/devworkspace-ops-crew/deployments/mcp-server-service?dryRun=All"
+    assert patches[-1]["headers"]["Content-Type"] == "application/strategic-merge-patch+json"
+    assert patches[-1]["headers"]["Authorization"] == "Bearer fake-sa-token"
+    assert patches[-1]["verify"] == str(ca)
+    assert "kubectl.kubernetes.io/restartedAt" in patches[-1]["json"]["spec"]["template"]["metadata"]["annotations"]
+
+    scl = execute_k8s_scale_deployment(
+        {
+            "role": "admin",
+            "tenant_id": "t_p",
+            "namespace": "devworkspace-ops-crew",
+            "deployment_name": "notification-service",
+            "replicas": 2,
+            "dry_run_preview": "approved",
+            "dry_run": False,
+            "dry_run_param": False,
+        }
+    )
+    assert scl["mode"] == "live" and scl["k8s_api_mode"] == "in_cluster_patch"
+    assert scl["k8s_dry_run_all"] is False and scl["executed_write"] is True and scl["k8s_http_status"] == 200
+    assert patches[-1]["url"] == "https://kubernetes.default.svc:443/apis/apps/v1/namespaces/devworkspace-ops-crew/deployments/notification-service/scale"
+    assert patches[-1]["headers"]["Content-Type"] == "application/merge-patch+json"
+    assert patches[-1]["json"] == {"spec": {"replicas": 2}}
