@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 
+import httpx
 from agno.agent import Agent
 from agno.models.google import Gemini
 
-from services.mcp_server_service.k8s_cluster_client import execute_k8s_read
 from services.ops_agent_service.guardrails import UNTRUSTED_DATA_SYSTEM_RULE
 from shared.schemas_phase39_k8s import ERROR_LIMIT_EXCEEDED, K8sOpsError
 
@@ -20,21 +21,34 @@ K8S_OPS_DOMAIN_KEYWORDS: tuple[str, ...] = (
 )
 
 
+def _mcp_base_url() -> str:
+    return (os.getenv("MCP_SERVER_URL") or os.getenv("MCP_SERVER_SERVICE_URL") or os.getenv("CUSTOM_MCP_URL") or "").strip().rstrip("/")
+
+
 def _run_safe(
-    action: str,
-    *,
-    namespace: str = "devworkspace-ops-crew",
-    pod_name: str | None = None,
-    container: str | None = None,
-    tail_lines: int = 50,
-    limit: int = 30,
-    tenant_id: str = "default",
+    action: str, *, namespace: str = "devworkspace-ops-crew", pod_name: str | None = None,
+    container: str | None = None, tail_lines: int = 50, limit: int = 30, tenant_id: str = "default",
 ) -> str:
+    tid = tenant_id or "default"
+    if base_url := _mcp_base_url():
+        hdrs = {"X-Tenant-ID": tid, "X-User-Role": "viewer", "X-MCP-Caller": "ops-agent"}
+        if tok := os.getenv("MCP_BEARER_TOKEN", "").strip():
+            hdrs["Authorization"] = f"Bearer {tok}"
+        payload = {"action": action, "namespace": namespace, "pod_name": pod_name or "", "container": container or "", "tail_lines": tail_lines, "limit": limit, "tenant_id": tid}
+        try:
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post(f"{base_url}/api/v1/mcp-server/tools/k8s_cluster_ops", json=payload, headers=hdrs)
+            if resp.status_code >= 400:
+                body = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+                return json.dumps({"ok": False, "status_code": resp.status_code, "error_code": str(body.get("error_code") or "K8S_ERROR"), "detail": str(body.get("detail") or "")[:200]}, ensure_ascii=False)
+            data = resp.json()
+            inner = data["result"] if isinstance(data, dict) and isinstance(data.get("result"), dict) else data
+            return json.dumps(inner if isinstance(inner, dict) and "ok" in inner else {"ok": True, **inner}, ensure_ascii=False)
+        except httpx.HTTPError as exc:
+            return json.dumps({"ok": False, "status_code": 502, "error_code": "UPSTREAM_ERROR", "detail": type(exc).__name__}, ensure_ascii=False)
     try:
-        res = execute_k8s_read(
-            action=action, namespace=namespace, pod_name=pod_name, container=container or None,
-            tail_lines=tail_lines, limit=limit, tenant_id=tenant_id or "default",
-        )
+        from services.mcp_server_service.k8s_cluster_client import execute_k8s_read
+        res = execute_k8s_read(action=action, namespace=namespace, pod_name=pod_name, container=container or None, tail_lines=tail_lines, limit=limit, tenant_id=tid)
         return json.dumps({"ok": True, **res.model_dump(mode="json")}, ensure_ascii=False)
     except K8sOpsError as exc:
         return json.dumps({"ok": False, "status_code": exc.status_code, "error_code": exc.code, "detail": str(exc)}, ensure_ascii=False)

@@ -17,6 +17,7 @@ spec:
         app: mcp-server-service
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      serviceAccountName: k8s-ops-readonly
       containers:
         - name: mcp-server-service
           image: ghcr.io/idan2468d/devworkspace-mcp_server_service:latest
@@ -43,6 +44,8 @@ spec:
               value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/hitl_db"
             - name: VOICE_TASKS_DB_PATH
               value: "/app/data/voice_tasks.db"
+            - name: K8S_OPS_LIVE_ENABLED
+              value: "true"
           volumeMounts:
             - name: voice-tasks-data
               mountPath: /app/data

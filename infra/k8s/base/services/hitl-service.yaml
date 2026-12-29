@@ -17,6 +17,7 @@ spec:
         app: hitl-service
         app.kubernetes.io/part-of: devworkspace-ops-crew
     spec:
+      serviceAccountName: k8s-ops-mutator
       initContainers:
         - name: alembic-migrate
           image: ghcr.io/idan2468d/devworkspace-hitl_service:latest
@@ -64,6 +65,8 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: DATABASE_URL
               value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/hitl_db"
+            - name: K8S_OPS_LIVE_ENABLED
+              value: "true"
           readinessProbe:
             httpGet:
               path: /health

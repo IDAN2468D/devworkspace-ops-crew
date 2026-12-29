@@ -5,9 +5,12 @@ from __future__ import annotations
 import html
 import inspect
 import logging
+import os
 import re
 from collections.abc import Callable
 from typing import Any
+
+import httpx
 
 from services.notification_service.services.dispatcher import resolve_hook
 from services.notification_service.services.telegram_client import (
@@ -25,19 +28,14 @@ def _esc(val: Any, limit: int = 120) -> str: return html.escape(str(val or "")[:
 def _as_dict(value: Any) -> dict[str, Any]: return value.model_dump(mode="json") if hasattr(value, "model_dump") else (dict(value) if isinstance(value, dict) else {})
 
 
-def _is_pod_unhealthy(pod: dict[str, Any]) -> bool:
-    if pod.get("healthy") is False or pod.get("ready") is False or int(pod.get("restarts") or 0) >= 3:
-        return True
-    return any(tok in f"{pod.get('phase') or ''} {pod.get('reason') or ''}".lower() for tok in _UNHEALTHY_REASONS)
-
-
+def _pod_tier(pod: dict[str, Any]) -> int:
+    if pod.get("healthy") is False or pod.get("ready") is False or any(t in f"{pod.get('phase') or ''} {pod.get('reason') or ''}".lower() for t in _UNHEALTHY_REASONS):
+        return 0
+    return 1 if int(pod.get("restarts") or 0) >= 3 else 2
+def _is_pod_unhealthy(pod: dict[str, Any]) -> bool: return _pod_tier(pod) == 0
 def _build_k8s_markup(action: str, namespace: str, deployment_name: str = "") -> dict[str, Any]:
-    act, ns = (_CB_SAFE_RE.sub("", action or "status")[:12] or "status"), (_CB_SAFE_RE.sub("", namespace or _DEFAULT_NS)[:24] or "default")
-    dep = _CB_SAFE_RE.sub("", deployment_name or "notification-service")[:28] or "app"
-    return {"inline_keyboard": [[
-        {"text": "🔄 רענן", "callback_data": f"k8s_refresh:{act}:{ns}"[:64]},
-        {"text": "♻️ הצע Restart", "callback_data": f"k8s_restart:{dep}:{ns}"[:64]},
-    ]]}
+    act, ns, dep = (_CB_SAFE_RE.sub("", action or "status")[:12] or "status"), (_CB_SAFE_RE.sub("", namespace or _DEFAULT_NS)[:24] or "default"), (_CB_SAFE_RE.sub("", deployment_name or "notification-service")[:28] or "app")
+    return {"inline_keyboard": [[{"text": "🔄 רענן", "callback_data": f"k8s_refresh:{act}:{ns}"[:64]}, {"text": "♻️ הצע Restart", "callback_data": f"k8s_restart:{dep}:{ns}"[:64]}]]}
 
 
 def format_k8s_html_card(result: dict[str, Any]) -> str:
@@ -53,7 +51,7 @@ def format_k8s_html_card(result: dict[str, Any]) -> str:
 
     if is_hitl:
         dep = _esc(data.get("deployment_name") or "", 64)
-        lines.append(f"• <b>Proposal:</b> <code>{_esc(data.get('proposal_id') or '', 40)}</code> · <b>{dep}</b>")
+        lines.append(f"• <b>Proposal:</b> <code>{_esc(data.get('hitl_approval_id') or data.get('proposal_id') or '', 40)}</code> · <b>{dep}</b>")
         if data.get("replicas") is not None:
             lines.append(f"• <b>Replicas:</b> <code>{_esc(data.get('replicas'), 8)}</code> · <b>TTL:</b> <code>{_esc(data.get('ttl_seconds'), 8)}s</code>")
         if prev := data.get("dry_run_preview"):
@@ -67,13 +65,12 @@ def format_k8s_html_card(result: dict[str, Any]) -> str:
         lines.append(f"• <b>פודים:</b> {int(data.get('pod_count') or 0)} | תקינים: {int(data.get('healthy_count') or 0)} ✅ | לא תקינים: <b>{int(data.get('unhealthy_count') or 0)}</b> {'🔴' if data.get('unhealthy_count') else '🟢'} | Restarts: {int(data.get('total_restarts') or 0)}")
     raw_pods = [p for p in (data.get("pods") or data.get("unhealthy_pods") or []) if isinstance(p, dict)]
     if raw_pods:
-        ordered = sorted(raw_pods, key=lambda p: (not _is_pod_unhealthy(p), -int(p.get("restarts") or 0)))[:10]
+        ordered = sorted(raw_pods, key=lambda p: (_pod_tier(p), -int(p.get("restarts") or 0)))[:10]
         lines.append("\n<b>פודים:</b>")
         for p in ordered:
-            bad = _is_pod_unhealthy(p)
-            icon, state = ("🔴", _esc(p.get("reason") or p.get("phase") or "Unhealthy", 32)) if bad else ("🟢", _esc(p.get("phase") or "Running", 24))
-            lbl = f"<b>{_esc(p.get('name'), 64)}</b>" if bad else _esc(p.get("name"), 64)
-            lines.append(f"{icon} {lbl} · {state} · restarts: <code>{int(p.get('restarts') or 0)}</code>")
+            tier = _pod_tier(p)
+            icon, state = ("🔴", "🟡", "🟢")[tier], _esc((p.get("reason") or p.get("phase") or "Unhealthy") if tier == 0 else (p.get("phase") or "Running"), 32 if tier == 0 else 24)
+            lines.append(f"{icon} {'<b>' + _esc(p.get('name'), 64) + '</b>' if tier == 0 else _esc(p.get('name'), 64)} · {state} · restarts: <code>{int(p.get('restarts') or 0)}</code>")
     if events := [e for e in (data.get("events") or []) if isinstance(e, dict)][:8]:
         lines.append("\n<b>אירועים אחרונים:</b>")
         for e in events:
@@ -108,11 +105,23 @@ async def _send_html(chat_id: str, text: str, *, send_fn: Any | None, reply_mark
         logger.warning("Custom send_fn failed for /k8s response")
 
 
+def _mcp_base_url() -> str: return (os.getenv("MCP_SERVER_URL") or os.getenv("MCP_SERVER_SERVICE_URL") or os.getenv("CUSTOM_MCP_URL") or "").strip().rstrip("/")
 async def _invoke_mcp(action: str, *, mcp_caller: Callable[..., Any] | None, **kwargs: Any) -> dict[str, Any]:
-    if (fn := mcp_caller) is None:
-        from services.mcp_server_service.tools_k8s_ops import k8s_cluster_ops
-        fn = k8s_cluster_ops
-    res = fn(action=action, **kwargs)
+    if mcp_caller is not None:
+        res = mcp_caller(action=action, **kwargs)
+        return _as_dict(await res if inspect.isawaitable(res) else res)
+    if base_url := _mcp_base_url():
+        hdrs = {"X-Tenant-ID": str(kwargs.get("tenant_id") or "default"), "X-User-Role": str(kwargs.get("caller_role") or "viewer"), "X-MCP-Caller": "notification-service"}
+        if tok := os.getenv("MCP_BEARER_TOKEN", "").strip(): hdrs["Authorization"] = f"Bearer {tok}"  # noqa: E701
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(f"{base_url}/api/v1/mcp-server/tools/k8s_cluster_ops", json={"action": action, **kwargs}, headers=hdrs)
+        if resp.status_code >= 400:
+            body = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+            return {"ok": False, "status_code": resp.status_code, "error_code": str(body.get("error_code") or ("FORBIDDEN" if resp.status_code == 403 else "K8S_ERROR")), "error": str(body.get("detail") or body.get("error") or "")[:200]}
+        data = resp.json()
+        return _as_dict(data["result"] if isinstance(data, dict) and isinstance(data.get("result"), dict) else data)
+    from services.mcp_server_service.tools_k8s_ops import k8s_cluster_ops
+    res = k8s_cluster_ops(action=action, **kwargs)
     return _as_dict(await res if inspect.isawaitable(res) else res)
 
 
@@ -156,7 +165,7 @@ async def handle_k8s_command(
         msg = "⛔ הגישה נחסמה ע\"י מדיניות Zero-Trust / RBAC." if code == 403 else "⚠️ ערך חורג ממגבלות האשכול (לוגים ≤100, רפליקות 1–5)." if err in ("K8S_LIMIT_EXCEEDED", "K8S_SCALE_OUT_OF_BOUNDS") else f"⚠️ פעולת K8s נכשלה ({_esc(err, 40)})."
         return await _fail(chat_id, send_fn, msg, sub, code, err)
     card = format_k8s_html_card({**res, "action": res.get("action") or action, "namespace": res.get("namespace") or ns})
-    first_bad = next((str(p.get("name") or "") for p in (res.get("unhealthy_pods") or []) if isinstance(p, dict)), "")
+    first_bad = next((str(p.get("name") or "") for p in (res.get("unhealthy_pods") or res.get("pods") or []) if isinstance(p, dict) and _pod_tier(p) == 0), "")
     inferred_dep = re.sub(r"-[a-z0-9]{5,10}-[a-z0-9]{5}$", "", first_bad) if first_bad else ""
     kb = _build_k8s_markup(sub, ns, dep or inferred_dep or "notification-service")
     await _send_html(chat_id, card, send_fn=send_fn, reply_markup=kb)
