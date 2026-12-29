@@ -675,3 +675,62 @@ def test_deployment_manifests_enforce_separation_of_duties() -> None:
     assert hitl_doc["spec"]["template"]["spec"]["serviceAccountName"] == "k8s-ops-mutator"
     hitl_env = {e["name"]: e.get("value") for e in hitl_doc["spec"]["template"]["spec"]["containers"][0]["env"]}
     assert hitl_env.get("K8S_OPS_LIVE_ENABLED") == "true"
+
+
+@pytest.mark.asyncio
+async def test_three_tier_pod_status_icons_and_ordering() -> None:
+    pods = [
+        {"name": "livekit-server-1", "phase": "Running", "ready": True, "restarts": 1, "healthy": True},
+        {"name": "mongodb-0", "phase": "Running", "ready": True, "restarts": 41, "healthy": True},
+        {"name": "bad-pod-abcde-fghij", "phase": "Running", "ready": False, "restarts": 2, "reason": "CrashLoopBackOff", "healthy": False},
+        {"name": "cloudflared-1", "phase": "Running", "ready": True, "restarts": 18, "healthy": True},
+    ]
+    card = format_k8s_html_card(
+        {
+            "action": "status",
+            "namespace": "devworkspace-ops-crew",
+            "pod_count": 4,
+            "healthy_count": 3,
+            "unhealthy_count": 1,
+            "total_restarts": 62,
+            "pods": pods,
+        }
+    )
+    i_bad = card.index("🔴 <b>bad-pod-abcde-fghij</b>")
+    i_mongo = card.index("🟡 mongodb-0 · Running")
+    i_cf = card.index("🟡 cloudflared-1 · Running")
+    i_ok = card.index("🟢 livekit-server-1 · Running")
+    assert i_bad < i_mongo < i_cf < i_ok
+    assert "<b>mongodb-0</b>" not in card
+
+    # When all pods are healthy (incl. mongodb-0 with 41 restarts), NO false 🔴 and Restart button ignores 🟡
+    sent: list[dict[str, Any]] = []
+
+    async def _send(chat_id: str, text: str, **kw: Any) -> None:
+        sent.append({"chat_id": chat_id, "text": text, **kw})
+
+    def _healthy_mcp(**_kw: Any) -> dict[str, Any]:
+        return {
+            "ok": True,
+            "action": "status",
+            "namespace": "devworkspace-ops-crew",
+            "mode": "live",
+            "pod_count": 2,
+            "healthy_count": 2,
+            "unhealthy_count": 0,
+            "total_restarts": 42,
+            "pods": [
+                {"name": "mongodb-0", "phase": "Running", "ready": True, "restarts": 41, "healthy": True},
+                {"name": "livekit-server-1", "phase": "Running", "ready": True, "restarts": 1, "healthy": True},
+            ],
+            "unhealthy_pods": [],
+            "executed_write": False,
+        }
+
+    res = await handle_k8s_command("c1", "status", mcp_caller=_healthy_mcp, send_fn=_send)
+    assert res["ok"] is True
+    assert "🔴" not in res["html"]
+    assert "🟡 mongodb-0" in res["html"] and "🟢 livekit-server-1" in res["html"]
+    restart_cb = res["reply_markup"]["inline_keyboard"][0][1]["callback_data"]
+    assert "mongodb" not in restart_cb
+    assert "k8s_restart:notification-service:devworkspace-ops-crew" == restart_cb
