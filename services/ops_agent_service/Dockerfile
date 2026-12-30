@@ -31,6 +31,9 @@ COPY services/mcp_server_service/tools_mcp_broker.py ./services/mcp_server_servi
 COPY services/mcp_server_service/il_bills_parser.py ./services/mcp_server_service/il_bills_parser.py
 COPY services/mcp_server_service/il_bills_analyzer.py ./services/mcp_server_service/il_bills_analyzer.py
 COPY services/mcp_server_service/tools_il_bills.py ./services/mcp_server_service/tools_il_bills.py
+COPY services/mcp_server_service/brain_ingest_guard.py ./services/mcp_server_service/brain_ingest_guard.py
+COPY services/mcp_server_service/brain_graph_store.py ./services/mcp_server_service/brain_graph_store.py
+COPY services/mcp_server_service/tools_second_brain.py ./services/mcp_server_service/tools_second_brain.py
 COPY services/crm_service ./services/crm_service
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py

@@ -535,7 +535,7 @@ def test_hitl_phase41_handlers_and_policies() -> None:
 
 
 def test_registry_count_87_rbac_helpers_and_agent_48() -> None:
-    assert len(TOOL_REGISTRY) == 88
+    assert len(TOOL_REGISTRY) == 89
     assert "mcp_meta_broker" in TOOL_REGISTRY
     assert "mcp_meta_broker" in PHASE41_STRICT_TENANT_TOOLS
     assert check_phase41_tool_role("viewer", "mcp_meta_broker", {"action": "list_servers"}) is True
@@ -547,7 +547,7 @@ def test_registry_count_87_rbac_helpers_and_agent_48() -> None:
 
     from services.mcp_server_service.server import app as mcp_app
 
-    assert json.loads(TestClient(mcp_app).get("/health").content)["tools_count"] == 88
+    assert json.loads(TestClient(mcp_app).get("/health").content)["tools_count"] == 89
 
     from agno.models.google import Gemini
 

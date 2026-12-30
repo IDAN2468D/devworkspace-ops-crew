@@ -1,4 +1,4 @@
-"""Phase 35A–41 domain router helper for Agents #40–#48."""
+"""Phase 35A–43 domain router helper for Agents #40–#50."""
 
 from __future__ import annotations
 
@@ -35,6 +35,10 @@ from services.ops_agent_service.agents_pc_autopilot import (
     PC_AUTOPILOT_DOMAIN_KEYWORDS,
     build_pc_autopilot_domain_agents,
 )
+from services.ops_agent_service.agents_second_brain import (
+    SECOND_BRAIN_DOMAIN_KEYWORDS,
+    build_second_brain_domain_agents,
+)
 from services.ops_agent_service.agents_subscriptions import (
     SUBS_DOMAIN_KEYWORDS,
     build_subscriptions_domain_agents,
@@ -59,11 +63,12 @@ PHASE35_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
     "crm_ops": CRM_OPS_DOMAIN_KEYWORDS,
     "mcp_broker": MCP_BROKER_DOMAIN_KEYWORDS,
     "il_bills_ops": IL_BILLS_DOMAIN_KEYWORDS,
+    "second_brain": SECOND_BRAIN_DOMAIN_KEYWORDS,
 }
 
 
 def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -> list[Agent]:
-    """Return Phase 35-42 specialist agents (#40-#49) matching the selected domain."""
+    """Return Phase 35-43 specialist agents (#40-#50) matching the selected domain."""
     return [
         *build_subscriptions_domain_agents(domain, make_model),
         *build_travel_tlv_domain_agents(domain, make_model),
@@ -75,6 +80,7 @@ def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -
         *build_crm_domain_agents(domain, make_model),
         *build_mcp_broker_domain_agents(domain, make_model),
         *build_il_bills_domain_agents(domain, make_model),
+        *build_second_brain_domain_agents(domain, make_model),
     ]
 
 
