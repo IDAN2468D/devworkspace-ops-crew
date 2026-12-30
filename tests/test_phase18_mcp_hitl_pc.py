@@ -38,7 +38,7 @@ PC_TOOLS = (
 
 
 def test_mcp_registry_contains_34_tools_and_pc_rbac() -> None:
-    assert len(TOOL_REGISTRY) == 88
+    assert len(TOOL_REGISTRY) == 89
     for tool_name in PC_TOOLS:
         assert tool_name in TOOL_REGISTRY
 
