@@ -658,3 +658,19 @@ async def test_server_strict_tenant_anti_spoofing(monkeypatch: pytest.MonkeyPatc
         )
     assert exc_info.value.status_code == 403
     assert "Cross-tenant" in str(exc_info.value.detail)
+
+
+def test_shared_rbac_phase41_mcp_and_hitl_permissions() -> None:
+    from shared.rbac import _WEBHOOK_RESTRICTED_TOOLS, check_mcp_tool_permission
+
+    for role in ("viewer", "operator", "developer", "admin"):
+        assert check_mcp_tool_permission(role, "mcp_meta_broker") is True
+    for role in ("viewer", "operator", "developer"):
+        assert check_mcp_tool_permission(role, "mcp_broker_register_server") is False
+        assert check_mcp_tool_permission(role, "mcp_broker_remove_server") is False
+    assert check_mcp_tool_permission("admin", "mcp_broker_register_server") is True
+    assert check_mcp_tool_permission("admin", "mcp_broker_remove_server") is True
+    assert check_mcp_tool_permission("viewer", "mcp_broker_invoke_write") is False
+    assert check_mcp_tool_permission("developer", "mcp_broker_invoke_write") is True
+    for restricted in ("mcp_meta_broker", "mcp_broker_register_server", "mcp_broker_remove_server", "mcp_broker_invoke_write"):
+        assert restricted in _WEBHOOK_RESTRICTED_TOOLS
