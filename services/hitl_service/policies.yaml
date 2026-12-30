@@ -307,3 +307,12 @@ actions:
     risk_level: HIGH
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 42: Israeli bureaucracy, bills & appeals (NEVER auto-approve)
+  il_bills_save_record:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  il_bills_send_appeal:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false

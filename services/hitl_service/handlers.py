@@ -11,6 +11,7 @@ from services.hitl_service import handlers_phase38 as _p38
 from services.hitl_service import handlers_phase39 as _p39
 from services.hitl_service import handlers_phase40 as _p40
 from services.hitl_service import handlers_phase41 as _p41
+from services.hitl_service import handlers_phase42 as _p42
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.executors.drive_pdf import (
     execute_drive_upload_pdf as _execute_drive_upload_pdf,
@@ -80,38 +81,25 @@ PHASE40_HANDLERS, build_phase40_dry_run_preview = _p40.PHASE40_HANDLERS, _p40.bu
 execute_crm_create_lead, execute_crm_stage_transition = _p40.execute_crm_create_lead, _p40.execute_crm_stage_transition
 PHASE41_HANDLERS, build_phase41_dry_run_preview = _p41.PHASE41_HANDLERS, _p41.build_phase41_dry_run_preview
 execute_mcp_broker_invoke_write, execute_mcp_broker_register_server, execute_mcp_broker_remove_server = _p41.execute_mcp_broker_invoke_write, _p41.execute_mcp_broker_register_server, _p41.execute_mcp_broker_remove_server
+PHASE42_HANDLERS, build_phase42_dry_run_preview, execute_il_bills_save_record, execute_il_bills_send_appeal = _p42.PHASE42_HANDLERS, _p42.build_phase42_dry_run_preview, _p42.execute_il_bills_save_record, _p42.execute_il_bills_send_appeal
 
 
 def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Build a dry-run preview, routing Phase 8/9/18/19/21 actions to their dedicated preview builders."""
-    if action_type in PHASE8_HANDLERS:
-        return build_phase8_dry_run_preview(action_type, payload)
-    if action_type in PHASE9_HANDLERS:
-        return build_phase9_dry_run_preview(action_type, payload)
-    if action_type in PHASE18_HANDLERS:
-        return build_phase18_dry_run_preview(action_type, payload)
-    if action_type in PHASE19_HANDLERS:
-        return build_phase19_dry_run_preview(action_type, payload)
-    if action_type in PHASE21_HANDLERS:
-        return build_phase21_dry_run_preview(action_type, payload)
-    if action_type in PHASE22_HANDLERS:
-        return build_phase22_dry_run_preview(action_type, payload)
-    if action_type in PHASE31_HANDLERS:
-        return build_phase31_dry_run_preview(action_type, payload)
-    if action_type in PHASE34_HANDLERS:
-        return build_phase34_dry_run_preview(action_type, payload)
-    if action_type in PHASE35_HANDLERS:
-        return build_phase35_dry_run_preview(action_type, payload)
-    if action_type in PHASE36_HANDLERS:
-        return build_phase36_dry_run_preview(action_type, payload)
-    if action_type in PHASE38_HANDLERS:
-        return build_phase38_dry_run_preview(action_type, payload)
-    if action_type in PHASE39_HANDLERS:
-        return build_phase39_dry_run_preview(action_type, payload)
-    if action_type in PHASE40_HANDLERS:
-        return build_phase40_dry_run_preview(action_type, payload)
-    if action_type in PHASE41_HANDLERS:
-        return build_phase41_dry_run_preview(action_type, payload)
+    """Build a dry-run preview, routing Phase 8–42 actions to their dedicated preview builders."""
+    for h_map, builder in (
+        (PHASE8_HANDLERS, build_phase8_dry_run_preview), (PHASE9_HANDLERS, build_phase9_dry_run_preview),
+        (PHASE18_HANDLERS, build_phase18_dry_run_preview), (PHASE19_HANDLERS, build_phase19_dry_run_preview),
+        (PHASE21_HANDLERS, build_phase21_dry_run_preview), (PHASE22_HANDLERS, build_phase22_dry_run_preview),
+        (PHASE31_HANDLERS, build_phase31_dry_run_preview), (PHASE34_HANDLERS, build_phase34_dry_run_preview),
+        (PHASE35_HANDLERS, build_phase35_dry_run_preview), (PHASE36_HANDLERS, build_phase36_dry_run_preview),
+        (PHASE38_HANDLERS, build_phase38_dry_run_preview), (PHASE39_HANDLERS, build_phase39_dry_run_preview),
+        (PHASE40_HANDLERS, build_phase40_dry_run_preview), (PHASE41_HANDLERS, build_phase41_dry_run_preview),
+        (PHASE42_HANDLERS, build_phase42_dry_run_preview),
+    ):
+        if action_type in h_map:
+            return builder(action_type, payload)
+    if str(action_type or "").strip().lower() in _p42.s.FORBIDDEN_PAYMENT_ACTIONS:
+        return build_phase42_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -138,6 +126,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE39_HANDLERS,
     **PHASE40_HANDLERS,
     **PHASE41_HANDLERS,
+    **PHASE42_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -154,7 +143,7 @@ __all__ = [
     "PHASE34_HANDLERS",
     "PHASE35_HANDLERS",
     "PHASE36_HANDLERS",
-    "PHASE38_HANDLERS", "PHASE39_HANDLERS", "PHASE40_HANDLERS", "PHASE41_HANDLERS",
+    "PHASE38_HANDLERS", "PHASE39_HANDLERS", "PHASE40_HANDLERS", "PHASE41_HANDLERS", "PHASE42_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -181,8 +170,9 @@ __all__ = [
     "build_phase34_dry_run_preview",
     "build_phase35_dry_run_preview",
     "build_phase36_dry_run_preview",
-    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview", "build_phase40_dry_run_preview", "build_phase41_dry_run_preview",
+    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview", "build_phase40_dry_run_preview", "build_phase41_dry_run_preview", "build_phase42_dry_run_preview",
     "execute_browser_use_submit_action", "execute_crm_create_lead", "execute_crm_stage_transition",
+    "execute_il_bills_save_record", "execute_il_bills_send_appeal",
     "execute_k8s_rollout_restart", "execute_k8s_scale_deployment", "execute_mcp_broker_invoke_write", "execute_mcp_broker_register_server", "execute_mcp_broker_remove_server",
     "execute_car_insurance_quote_draft",
     "execute_career_outreach_draft",

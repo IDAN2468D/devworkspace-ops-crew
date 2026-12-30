@@ -44,6 +44,9 @@ COPY services/mcp_server_service/tools_crm.py ./services/mcp_server_service/tool
 COPY services/mcp_server_service/mcp_broker_guard.py ./services/mcp_server_service/mcp_broker_guard.py
 COPY services/mcp_server_service/mcp_broker_client.py ./services/mcp_server_service/mcp_broker_client.py
 COPY services/mcp_server_service/tools_mcp_broker.py ./services/mcp_server_service/tools_mcp_broker.py
+COPY services/mcp_server_service/il_bills_parser.py ./services/mcp_server_service/il_bills_parser.py
+COPY services/mcp_server_service/il_bills_analyzer.py ./services/mcp_server_service/il_bills_analyzer.py
+COPY services/mcp_server_service/tools_il_bills.py ./services/mcp_server_service/tools_il_bills.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py
@@ -68,6 +71,7 @@ COPY services/notification_service/services/deals_commands.py ./services/notific
 COPY services/notification_service/services/deals_ui.py ./services/notification_service/services/deals_ui.py
 COPY services/notification_service/services/deals_v2_ui.py ./services/notification_service/services/deals_v2_ui.py
 COPY services/notification_service/services/deals_v2_commands.py ./services/notification_service/services/deals_v2_commands.py
+COPY services/notification_service/services/il_bills_commands.py ./services/notification_service/services/il_bills_commands.py
 
 EXPOSE 8007
 CMD ["uvicorn", "services.notification_service.main:app", "--host", "0.0.0.0", "--port", "8007"]

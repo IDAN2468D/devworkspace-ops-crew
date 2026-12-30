@@ -6,6 +6,7 @@ from services.mcp_server_service import tools_registry_phase38 as _p38
 from services.mcp_server_service import tools_registry_phase39 as _p39
 from services.mcp_server_service import tools_registry_phase40 as _p40
 from services.mcp_server_service import tools_registry_phase41 as _p41
+from services.mcp_server_service import tools_registry_phase42 as _p42
 from services.mcp_server_service.tools_catalog import CATALOG_TOOL_SPECS
 from services.mcp_server_service.tools_dev import (
     db_readonly_query,
@@ -44,6 +45,7 @@ PHASE38_STRICT_TENANT_TOOLS = _p38.PHASE38_STRICT_TENANT_TOOLS
 PHASE39_STRICT_TENANT_TOOLS = _p39.PHASE39_STRICT_TENANT_TOOLS
 PHASE40_STRICT_TENANT_TOOLS = _p40.PHASE40_STRICT_TENANT_TOOLS
 PHASE41_STRICT_TENANT_TOOLS = _p41.PHASE41_STRICT_TENANT_TOOLS
+PHASE42_STRICT_TENANT_TOOLS = _p42.PHASE42_STRICT_TENANT_TOOLS
 TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "search_workspace_hybrid": _tool_spec(
         search_workspace_hybrid, "Hybrid RRF search over Elasticsearch + ChromaDB SPEC docs",
@@ -134,6 +136,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **_p39.PHASE39_TOOL_SPECS,
     **_p40.PHASE40_TOOL_SPECS,
     **_p41.PHASE41_TOOL_SPECS,
+    **_p42.PHASE42_TOOL_SPECS,
 }
 
 
@@ -170,10 +173,8 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
         act = str((arguments or {}).get("action") or "inspect_handoffs").strip().lower()
         if act in ("emit_provenance", "propose_resume_draft") and normalized_role not in ("developer", "admin"):
             return False
-    if tool_name == "agent_loop_dow_guard":
-        act = str((arguments or {}).get("action") or "weekly_burn_report").strip().lower()
-        if act == "propose_quarantine_release" and normalized_role not in ("developer", "admin"):
-            return False
+    if tool_name == "agent_loop_dow_guard" and str((arguments or {}).get("action") or "weekly_burn_report").strip().lower() == "propose_quarantine_release" and normalized_role not in ("developer", "admin"):
+        return False
     if tool_name == "saas_tenant_provision":
         act = str((arguments or {}).get("action") or "get_workspace").strip().lower()
         if act in ("provision_workspace", "propose_invite") and normalized_role not in ("developer", "admin"):
@@ -186,12 +187,10 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
         act = str((arguments or {}).get("action") or "search_deals").strip().lower()
         if act in ("add_watch", "remove_watch") and normalized_role not in ("developer", "admin"):
             return False
-    if tool_name == "contract_redline_audit":
-        act = str((arguments or {}).get("action") or "audit_text").strip().lower()
-        if act == "propose_counter_draft" and normalized_role not in ("developer", "admin"):
-            return False
+    if tool_name == "contract_redline_audit" and str((arguments or {}).get("action") or "audit_text").strip().lower() == "propose_counter_draft" and normalized_role not in ("developer", "admin"):
+        return False
     if tool_name == "career_interview_coach":
         act = str((arguments or {}).get("action") or "match_job").strip().lower()
         if act in ("track_application", "propose_outreach_draft") and normalized_role not in ("developer", "admin"):
             return False
-    return _p35.check_phase35_tool_role(normalized_role, tool_name, arguments) and _p36.check_phase36_tool_role(normalized_role, tool_name, arguments) and _p38.check_phase38_tool_role(normalized_role, tool_name, arguments) and _p39.check_phase39_tool_role(normalized_role, tool_name, arguments) and _p40.check_phase40_tool_role(normalized_role, tool_name, arguments) and _p41.check_phase41_tool_role(normalized_role, tool_name, arguments)
+    return _p35.check_phase35_tool_role(normalized_role, tool_name, arguments) and _p36.check_phase36_tool_role(normalized_role, tool_name, arguments) and _p38.check_phase38_tool_role(normalized_role, tool_name, arguments) and _p39.check_phase39_tool_role(normalized_role, tool_name, arguments) and _p40.check_phase40_tool_role(normalized_role, tool_name, arguments) and _p41.check_phase41_tool_role(normalized_role, tool_name, arguments) and _p42.check_phase42_tool_role(normalized_role, tool_name, arguments)

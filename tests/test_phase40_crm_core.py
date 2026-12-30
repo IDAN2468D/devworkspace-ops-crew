@@ -253,10 +253,10 @@ def test_api_gateway_crm_proxy_jwt_and_rbac(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_mcp_tool_86_agent_47_and_compose_port() -> None:
-    assert len(TOOL_REGISTRY) == 87 and "crm_core_ops" in TOOL_REGISTRY
+    assert len(TOOL_REGISTRY) == 88 and "crm_core_ops" in TOOL_REGISTRY
     from services.mcp_server_service.server import app as mcp_app
 
-    assert json.loads(TestClient(mcp_app).get("/health").content)["tools_count"] == 87
+    assert json.loads(TestClient(mcp_app).get("/health").content)["tools_count"] == 88
 
     compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     assert "${CRM_SERVICE_HOST_PORT:-8016}:8015" in compose["services"]["crm-service"]["ports"]

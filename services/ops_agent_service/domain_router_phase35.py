@@ -15,6 +15,10 @@ from services.ops_agent_service.agents_crm_ops import (
     CRM_OPS_DOMAIN_KEYWORDS,
     build_crm_domain_agents,
 )
+from services.ops_agent_service.agents_il_bills import (
+    IL_BILLS_DOMAIN_KEYWORDS,
+    build_il_bills_domain_agents,
+)
 from services.ops_agent_service.agents_k8s_ops import (
     K8S_OPS_DOMAIN_KEYWORDS,
     build_k8s_domain_agents,
@@ -54,11 +58,12 @@ PHASE35_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
     "k8s_ops": K8S_OPS_DOMAIN_KEYWORDS,
     "crm_ops": CRM_OPS_DOMAIN_KEYWORDS,
     "mcp_broker": MCP_BROKER_DOMAIN_KEYWORDS,
+    "il_bills_ops": IL_BILLS_DOMAIN_KEYWORDS,
 }
 
 
 def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -> list[Agent]:
-    """Return Phase 35-41 specialist agents (#40-#48) matching the selected domain."""
+    """Return Phase 35-42 specialist agents (#40-#49) matching the selected domain."""
     return [
         *build_subscriptions_domain_agents(domain, make_model),
         *build_travel_tlv_domain_agents(domain, make_model),
@@ -69,6 +74,7 @@ def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -
         *build_k8s_domain_agents(domain, make_model),
         *build_crm_domain_agents(domain, make_model),
         *build_mcp_broker_domain_agents(domain, make_model),
+        *build_il_bills_domain_agents(domain, make_model),
     ]
 
 
