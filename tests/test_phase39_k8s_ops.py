@@ -353,11 +353,11 @@ def test_hitl_handlers_registered_with_preview_and_signing() -> None:
 
 
 def test_mcp_tool_85_and_agent_46_domain_routing() -> None:
-    assert len(TOOL_REGISTRY) == 87 and "k8s_cluster_ops" in TOOL_REGISTRY
+    assert len(TOOL_REGISTRY) == 89 and "k8s_cluster_ops" in TOOL_REGISTRY
     from services.mcp_server_service.server import app as mcp_app
 
     client = TestClient(mcp_app)
-    assert json.loads(client.get("/health").content)["tools_count"] == 87
+    assert json.loads(client.get("/health").content)["tools_count"] == 89
 
     from agno.models.google import Gemini
 

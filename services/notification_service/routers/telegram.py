@@ -46,6 +46,24 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
     )
     api_post = resolve_hook("_telegram_api_post", _telegram_api_post)
 
+    if raw_data.startswith(("brain_digest:", "brain_contra:", "brain_query:")):
+        from services.notification_service.services.brain_commands import handle_brain_command
+        prefix, tok = raw_data.split(":", 1)
+        tok = tok.strip()
+        sub_arg = (f"digest {tok}" if tok.isdigit() else "digest") if prefix == "brain_digest" else ("contradictions" if prefix == "brain_contra" else f"query {'' if tok == 'all' else tok}".strip())
+        role = "admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"
+        if callback_query_id: await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": f"/brain {sub_arg}"[:180]})  # noqa: E701
+        return await handle_brain_command(chat_id, sub_arg, user_role=role)
+
+    if raw_data.startswith(("bills_anomalies:", "bills_renewals:", "bills_appeal:")):
+        from services.notification_service.services.il_bills_commands import handle_il_bills_command
+        prefix, bid = raw_data.split(":", 1)
+        sub_arg = "anomalies" if prefix == "bills_anomalies" else ("renewals" if prefix == "bills_renewals" else f"appeal {'' if bid.strip() == 'all' else bid.strip()}".strip())
+        role = "admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"
+        if callback_query_id:
+            await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": f"/bills {sub_arg}"[:180]})
+        return await handle_il_bills_command(chat_id, sub_arg, user_role=role)
+
     if raw_data.startswith(("mcp_discover:", "mcp_health:")):
         from services.notification_service.services.mcp_broker_commands import handle_mcp_command
         prefix, sid = raw_data.split(":", 1)
@@ -155,7 +173,7 @@ async def telegram_callback(
     callback_query = update.get("callback_query")
     if isinstance(callback_query, dict):
         raw_data = str(callback_query.get("data") or "")
-        if raw_data.startswith(("edit:", "k8s_refresh:", "k8s_restart:", "crm_refresh:", "crm_advance:", "mcp_discover:", "mcp_health:")):
+        if raw_data.startswith(("edit:", "k8s_refresh:", "k8s_restart:", "crm_refresh:", "crm_advance:", "mcp_discover:", "mcp_health:", "bills_anomalies:", "bills_renewals:", "bills_appeal:", "brain_digest:", "brain_contra:", "brain_query:")):
             return await _process_telegram_callback_query(callback_query)
         approve, action_id = _parse_decision_token(raw_data)
         forward_decision = resolve_hook("_forward_decision_to_hitl", _forward_decision_to_hitl)
