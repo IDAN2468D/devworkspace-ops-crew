@@ -13,6 +13,10 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from services.local_pc_bridge.autopilot_actions_v2 import UnsafeUrlError, validate_safe_https_url
+from services.local_pc_bridge.browser_use_live import (
+    fetch_live_compare_offers,
+    fetch_live_pages_httpx,
+)
 from services.local_pc_bridge.gui_guard import check_hard_deny_window, redact_screen_pii
 from shared.schemas_phase38_browser import (
     MAX_BROWSER_DOMAINS,
@@ -154,7 +158,8 @@ def execute_browser_task(req: BrowserTaskRequest | dict[str, Any], *, mock_mode:
         raise BrowserPlanLimitError(f"BROWSER_PLAN_LIMIT_EXCEEDED: unique domains exceed {MAX_BROWSER_DOMAINS}.")
     use_mock, query, offers = (is_browser_mock_mode() if mock_mode is None else mock_mode), (task.query or task.goal or "product").strip(), []
     if task.action == "compare":
-        offers, domains, raw_dom = _build_mock_offers(query, task.target_urls)
+        live_res = None if (use_mock or raw_dom_override is not None) else fetch_live_compare_offers(query, task.tenant_id, task.timeout_seconds, validate_browser_url)
+        offers, domains, raw_dom = live_res if live_res is not None else _build_mock_offers(query, task.target_urls)
         raw_dom = raw_dom_override if raw_dom_override is not None else raw_dom
         summary = f"Compared {len(offers)} offers for '{query}'. Lowest: {offers[0].site} {offers[0].price:.0f} {offers[0].currency}." if offers else f"No offers found for '{query}'."
     elif use_mock or not validated_urls:
@@ -162,7 +167,10 @@ def execute_browser_task(req: BrowserTaskRequest | dict[str, Any], *, mock_mode:
         raw_dom = raw_dom_override if raw_dom_override is not None else f"Mock browse summary for '{query}' across {', '.join(domains)}."
         summary = f"Read-only browse completed for '{query}' ({len(domains)} domain(s))."
     else:
-        raw_dom, domains = asyncio.run(_run_playwright(validated_urls, task.timeout_seconds))
+        try:
+            raw_dom, domains = asyncio.run(_run_playwright(validated_urls, task.timeout_seconds))
+        except ImportError:
+            raw_dom, domains = fetch_live_pages_httpx(validated_urls, task.timeout_seconds, lambda u: validate_browser_url(u, resolve_dns=True))
         summary = f"Live read-only browse completed across {len(domains)} domain(s)."
     wrapped_dom, masked = _sanitize_dom(raw_dom)
     safe_summary, s_masked = redact_screen_pii(summary)

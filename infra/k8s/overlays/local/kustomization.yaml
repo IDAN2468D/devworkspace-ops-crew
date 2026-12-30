@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - livekit-media-services.yaml
 
 images:
   - name: ghcr.io/idan2468d/devworkspace-api_gateway
@@ -83,3 +84,19 @@ patches:
       - op: replace
         path: /spec/ports/0/port
         value: 8091
+  - target:
+      kind: Deployment
+      name: livekit-server
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/ports
+        value:
+          - containerPort: 7880
+            name: http
+            protocol: TCP
+          - containerPort: 7881
+            name: rtc-tcp
+            protocol: TCP
+          - containerPort: 7882
+            name: rtc-udp
+            protocol: UDP
