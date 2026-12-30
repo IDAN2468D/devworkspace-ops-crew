@@ -294,3 +294,16 @@ actions:
     risk_level: HIGH
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 41: MCP Meta-Broker & Zero-Trust Federation Proxy (NEVER auto-approve)
+  mcp_broker_register_server:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
+  mcp_broker_remove_server:
+    risk_level: HIGH
+    ttl_seconds: 600
+    allow_auto_approve: false
+  mcp_broker_invoke_write:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false

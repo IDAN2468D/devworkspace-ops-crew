@@ -12,6 +12,9 @@ COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py
 COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
 COPY services/mcp_server_service/k8s_cluster_client.py ./services/mcp_server_service/k8s_cluster_client.py
+COPY services/mcp_server_service/mcp_broker_guard.py ./services/mcp_server_service/mcp_broker_guard.py
+COPY services/mcp_server_service/mcp_broker_client.py ./services/mcp_server_service/mcp_broker_client.py
+COPY services/mcp_server_service/tools_mcp_broker.py ./services/mcp_server_service/tools_mcp_broker.py
 COPY services/hitl_service ./services/hitl_service
 
 RUN mkdir -p /app/data

@@ -25,6 +25,9 @@ COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/m
 COPY services/mcp_server_service/tools_pc_bridge.py ./services/mcp_server_service/tools_pc_bridge.py
 COPY services/mcp_server_service/tools_browser_use.py ./services/mcp_server_service/tools_browser_use.py
 COPY services/mcp_server_service/k8s_cluster_client.py ./services/mcp_server_service/k8s_cluster_client.py
+COPY services/mcp_server_service/mcp_broker_guard.py ./services/mcp_server_service/mcp_broker_guard.py
+COPY services/mcp_server_service/mcp_broker_client.py ./services/mcp_server_service/mcp_broker_client.py
+COPY services/mcp_server_service/tools_mcp_broker.py ./services/mcp_server_service/tools_mcp_broker.py
 COPY services/crm_service ./services/crm_service
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py
