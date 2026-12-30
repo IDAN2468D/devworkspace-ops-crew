@@ -41,6 +41,9 @@ COPY services/mcp_server_service/tools_browser_use.py ./services/mcp_server_serv
 COPY services/mcp_server_service/k8s_cluster_client.py ./services/mcp_server_service/k8s_cluster_client.py
 COPY services/mcp_server_service/tools_k8s_ops.py ./services/mcp_server_service/tools_k8s_ops.py
 COPY services/mcp_server_service/tools_crm.py ./services/mcp_server_service/tools_crm.py
+COPY services/mcp_server_service/mcp_broker_guard.py ./services/mcp_server_service/mcp_broker_guard.py
+COPY services/mcp_server_service/mcp_broker_client.py ./services/mcp_server_service/mcp_broker_client.py
+COPY services/mcp_server_service/tools_mcp_broker.py ./services/mcp_server_service/tools_mcp_broker.py
 COPY services/auth_service/__init__.py ./services/auth_service/__init__.py
 COPY services/auth_service/config.py ./services/auth_service/config.py
 COPY services/auth_service/db.py ./services/auth_service/db.py

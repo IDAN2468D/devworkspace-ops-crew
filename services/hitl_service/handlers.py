@@ -10,6 +10,7 @@ from services.hitl_service import handlers_phase36 as _p36
 from services.hitl_service import handlers_phase38 as _p38
 from services.hitl_service import handlers_phase39 as _p39
 from services.hitl_service import handlers_phase40 as _p40
+from services.hitl_service import handlers_phase41 as _p41
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.executors.drive_pdf import (
     execute_drive_upload_pdf as _execute_drive_upload_pdf,
@@ -77,6 +78,8 @@ PHASE39_HANDLERS, build_phase39_dry_run_preview = _p39.PHASE39_HANDLERS, _p39.bu
 execute_k8s_rollout_restart, execute_k8s_scale_deployment = _p39.execute_k8s_rollout_restart, _p39.execute_k8s_scale_deployment
 PHASE40_HANDLERS, build_phase40_dry_run_preview = _p40.PHASE40_HANDLERS, _p40.build_phase40_dry_run_preview
 execute_crm_create_lead, execute_crm_stage_transition = _p40.execute_crm_create_lead, _p40.execute_crm_stage_transition
+PHASE41_HANDLERS, build_phase41_dry_run_preview = _p41.PHASE41_HANDLERS, _p41.build_phase41_dry_run_preview
+execute_mcp_broker_invoke_write, execute_mcp_broker_register_server, execute_mcp_broker_remove_server = _p41.execute_mcp_broker_invoke_write, _p41.execute_mcp_broker_register_server, _p41.execute_mcp_broker_remove_server
 
 
 def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -107,6 +110,8 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         return build_phase39_dry_run_preview(action_type, payload)
     if action_type in PHASE40_HANDLERS:
         return build_phase40_dry_run_preview(action_type, payload)
+    if action_type in PHASE41_HANDLERS:
+        return build_phase41_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 
 
@@ -132,6 +137,7 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     **PHASE38_HANDLERS,
     **PHASE39_HANDLERS,
     **PHASE40_HANDLERS,
+    **PHASE41_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
@@ -148,7 +154,7 @@ __all__ = [
     "PHASE34_HANDLERS",
     "PHASE35_HANDLERS",
     "PHASE36_HANDLERS",
-    "PHASE38_HANDLERS", "PHASE39_HANDLERS", "PHASE40_HANDLERS",
+    "PHASE38_HANDLERS", "PHASE39_HANDLERS", "PHASE40_HANDLERS", "PHASE41_HANDLERS",
     "WRITE_HANDLERS",
     "_execute_calendar_event",
     "_execute_docs_drift_pr",
@@ -175,9 +181,9 @@ __all__ = [
     "build_phase34_dry_run_preview",
     "build_phase35_dry_run_preview",
     "build_phase36_dry_run_preview",
-    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview", "build_phase40_dry_run_preview",
+    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview", "build_phase40_dry_run_preview", "build_phase41_dry_run_preview",
     "execute_browser_use_submit_action", "execute_crm_create_lead", "execute_crm_stage_transition",
-    "execute_k8s_rollout_restart", "execute_k8s_scale_deployment",
+    "execute_k8s_rollout_restart", "execute_k8s_scale_deployment", "execute_mcp_broker_invoke_write", "execute_mcp_broker_register_server", "execute_mcp_broker_remove_server",
     "execute_car_insurance_quote_draft",
     "execute_career_outreach_draft",
     "execute_contract_counter_draft",
