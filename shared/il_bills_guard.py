@@ -18,7 +18,7 @@ _FORBIDDEN_PAYLOAD_KEYS: frozenset[str] = frozenset({"card_number", "cvv", "cvc"
 _ACTION_KEYS: frozenset[str] = frozenset({"action", "sub_action"})
 _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 _SEP_RE = re.compile(r"[-_\s]+")
-_UNTRUSTED_CLOSE_RE = re.compile(r"<\s*/\s*untrusted_data(?:\s[^>]*|)\s*>", re.I)
+_CLOSE_TAG_NAME = "untrusted_data"
 _PROMPT_INJECTION_RE = re.compile(
     r"(?i)(?:ignore\s+(?:all\s+|previous\s+|prior\s+|above\s+)+instructions"
     r"|disregard\s+(?:all\s+|previous\s+|prior\s+)+instructions"
@@ -116,6 +116,35 @@ def is_forbidden_payment(action: str, payload: dict[str, Any] | None = None) -> 
     return bool(payload) and _payload_has_forbidden_payment(payload)
 
 
+def _neutralize_untrusted_close_tags(text: str) -> tuple[str, bool]:
+    """Linear-time O(n) case-insensitive neutralization of </untrusted_data...> tags."""
+    out: list[str] = []
+    pos, n, found, name_len = 0, len(text), False, len(_CLOSE_TAG_NAME)
+    while (lt := text.find("<", pos)) != -1:
+        i = lt + 1
+        while i < n and text[i].isspace():
+            i += 1
+        if i < n and text[i] == "/":
+            i += 1
+            while i < n and text[i].isspace():
+                i += 1
+            end = i + name_len
+            if text[i:end].lower() == _CLOSE_TAG_NAME and end < n and (text[end].isspace() or text[end] == ">"):
+                gt = text.find(">", end)
+                if gt == -1:
+                    break
+                out.append(text[pos:lt])
+                out.append("[escaped_closing_tag]")
+                pos, found = gt + 1, True
+                continue
+        out.append(text[pos : lt + 1])
+        pos = lt + 1
+    if not found:
+        return text, False
+    out.append(text[pos:])
+    return "".join(out), True
+
+
 def sanitize_and_redact_il_bill(text: str) -> tuple[str, list[str]]:
     """Strip NULs, normalize CRLF, redact IL PII/financials, and neutralize untrusted tags."""
     sanitized = (text or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
@@ -125,9 +154,8 @@ def sanitize_and_redact_il_bill(text: str) -> tuple[str, list[str]]:
             sanitized = pattern.sub(token, sanitized)
             if label not in masked:
                 masked.append(label)
-    if _UNTRUSTED_CLOSE_RE.search(sanitized):
-        while _UNTRUSTED_CLOSE_RE.search(sanitized):
-            sanitized = _UNTRUSTED_CLOSE_RE.sub("[escaped_closing_tag]", sanitized)
+    sanitized, had_close_tag = _neutralize_untrusted_close_tags(sanitized)
+    if had_close_tag:
         masked.append("CLOSING_TAG")
     if _PROMPT_INJECTION_RE.search(sanitized):
         sanitized = _PROMPT_INJECTION_RE.sub("[REDACTED_PROMPT_INJECTION]", sanitized)
