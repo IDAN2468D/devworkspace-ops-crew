@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from services.mcp_server_service.il_bills_parser import redact_pii_and_injections
+from shared.il_bills_guard import sanitize_and_redact_il_bill
 from shared.schemas_phase42_il_bills import (
     ANOMALY_SPIKE_PCT,
     IL_BILLS_SEND_APPEAL_ACTION,
@@ -35,6 +35,10 @@ def _norm_cat(raw: Any) -> IlBillCategory:
     except ValueError: return IlBillCategory.OTHER  # noqa: E701
 
 
+def _redact_str(val: Any) -> str:
+    return sanitize_and_redact_il_bill(str(val or ""))[0].strip()
+
+
 class IlBillsStore:
     """Tenant-isolated local SQLite store for bill records and renewal vault items."""
 
@@ -49,8 +53,20 @@ class IlBillsStore:
 
     def save_record(self, tenant_id: str, record: dict[str, Any]) -> dict[str, Any]:
         tid = _norm_tenant(tenant_id)
-        bid = str(record.get("bill_id") or f"bill-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')[:18]}").strip()
-        row = {"bill_id": bid, "tenant_id": tid, "provider": str(record.get("provider") or ""), "category": _norm_cat(record.get("category")).value, "amount": float(record["amount"]) if record.get("amount") is not None else None, "currency": str(record.get("currency") or "ILS"), "due_date": record.get("due_date"), "reference_number": str(record.get("reference_number") or ""), "period": str(record.get("period") or ""), "status": str(record.get("status") or "open"), "untrusted_data": str(record.get("untrusted_data") or ""), "created_at": str(record.get("created_at") or datetime.now(UTC).isoformat())}
+        bid = _redact_str(record.get("bill_id") or f"bill-{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')[:18]}")
+        due_raw = record.get("due_date")
+        row = {
+            "bill_id": bid, "tenant_id": tid, "provider": _redact_str(record.get("provider")),
+            "category": _norm_cat(_redact_str(record.get("category"))).value,
+            "amount": float(record["amount"]) if record.get("amount") is not None else None,
+            "currency": _redact_str(record.get("currency") or "ILS"),
+            "due_date": _redact_str(due_raw) if due_raw is not None else None,
+            "reference_number": _redact_str(record.get("reference_number")),
+            "period": _redact_str(record.get("period")),
+            "status": _redact_str(record.get("status") or "open"),
+            "untrusted_data": _redact_str(record.get("untrusted_data")),
+            "created_at": str(record.get("created_at") or datetime.now(UTC).isoformat()),
+        }
         with self._lock, self._conn:
             self._conn.execute("INSERT OR REPLACE INTO il_bills_records VALUES (:bill_id,:tenant_id,:provider,:category,:amount,:currency,:due_date,:reference_number,:period,:status,:untrusted_data,:created_at)", row)
         return row
@@ -142,15 +158,19 @@ def draft_appeal_letter(*, bill_id: str = "", provider: str = "", category: IlBi
     """Draft a formal Hebrew appeal letter with redacted PII and an explicit non-legal-advice disclaimer."""
     masked: list[str] = []
     def _clean(val: str) -> str:
-        text, found = redact_pii_and_injections(val)
+        text, found = sanitize_and_redact_il_bill(val)
         masked.extend(tag for tag in found if tag not in masked)
         return text
-    c_prov, c_ref, c_reason = _clean(provider or "הגורם המנפיק"), _clean(reference_number or bill_id or "ללא אסמכתא"), _clean(appeal_reason or "בקשה לבדיקה חוזרת של גובה החיוב / הדוח.")
+    c_bid = _clean(bill_id) if bill_id else ""
+    c_prov, c_ref = _clean(provider or "הגורם המנפיק"), _clean(reference_number or c_bid or "ללא אסמכתא")
+    c_due = _clean(due_date) if due_date else "לא צוין"
+    c_cat = _norm_cat(_clean(str(category.value if isinstance(category, IlBillCategory) else category))).value
+    c_reason = _clean(appeal_reason or "בקשה לבדיקה חוזרת של גובה החיוב / הדוח.")
     if doc_text: _clean(doc_text)  # noqa: E701
-    cat_val, amt_line = _norm_cat(category).value, (f"{amount:.2f} {currency}" if amount is not None else "לא צוין")
+    final_bid, amt_line = (c_bid or c_ref), (f"{amount:.2f} {currency}" if amount is not None else "לא צוין")
     subject = f"הנדון: ערעור / בקשה לבדיקה חוזרת — {c_prov} (אסמכתא: {c_ref})"
-    letter = f"תאריך: {date.today().isoformat()}\nלכבוד: {c_prov}\n{subject}\n\nשלום רב,\nהנני פונה בבקשה לבחינה חוזרת ולעיון מחדש בחיוב/מסמך מזהה '{bill_id or c_ref}' (קטגוריה: {cat_val}, סכום: {amt_line}, מועד אחרון: {due_date or 'לא צוין'}).\nנימוקי הערעור: {c_reason}\n\nאבקש לקבל את החלטתכם המנומקת בכתב בהקדם.\nבברכה,\nפונה מאושר\n\n{NON_LEGAL_ADVICE_DISCLAIMER}"
-    return {"bill_id": bill_id or c_ref, "tenant_id": _norm_tenant(tenant_id), "provider": c_prov, "category": cat_val, "reference_number": c_ref, "language": "he", "subject": subject, "letter": letter, "disclaimer": NON_LEGAL_ADVICE_DISCLAIMER, "masked_entities": masked, "requires_hitl_approval": True, "hitl_action_type": IL_BILLS_SEND_APPEAL_ACTION}
+    letter = f"תאריך: {date.today().isoformat()}\nלכבוד: {c_prov}\n{subject}\n\nשלום רב,\nהנני פונה בבקשה לבחינה חוזרת ולעיון מחדש בחיוב/מסמך מזהה '{final_bid}' (קטגוריה: {c_cat}, סכום: {amt_line}, מועד אחרון: {c_due}).\nנימוקי הערעור: {c_reason}\n\nאבקש לקבל את החלטתכם המנומקת בכתב בהקדם.\nבברכה,\nפונה מאושר\n\n{NON_LEGAL_ADVICE_DISCLAIMER}"
+    return {"bill_id": final_bid, "tenant_id": _norm_tenant(tenant_id), "provider": c_prov, "category": c_cat, "due_date": (c_due if due_date else None), "reference_number": c_ref, "language": "he", "subject": subject, "letter": letter, "disclaimer": NON_LEGAL_ADVICE_DISCLAIMER, "masked_entities": masked, "requires_hitl_approval": True, "hitl_action_type": IL_BILLS_SEND_APPEAL_ACTION}
 
 
 __all__ = ["NON_LEGAL_ADVICE_DISCLAIMER", "IlBillsStore", "detect_anomalies", "draft_appeal_letter", "list_renewals"]

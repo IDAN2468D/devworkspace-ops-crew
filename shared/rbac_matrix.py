@@ -20,6 +20,7 @@ from shared.rbac_phase35 import (  # noqa: F401
 class Role(StrEnum):
     ADMIN = "admin"
     DEVELOPER = "developer"
+    OPERATOR = "operator"
     VIEWER = "viewer"
 
 
