@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-import re
 from enum import StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from shared.brain_guard import (  # noqa: F401
+    BRAIN_UNTRUSTED_SOURCE,
+    parse_strict_depth,
+    sanitize_and_redact_brain_text,
+    validate_brain_source_url,
+    wrap_untrusted_brain_text,
+)
+
 MAX_DEPTH = 3
 MAX_NODES = 50
 MAX_SOURCE_BYTES = 32768
 
-BRAIN_UNTRUSTED_SOURCE = "brain_source"
 BRAIN_SOURCE_DENIED = "BRAIN_SOURCE_DENIED"
 BRAIN_DEPTH_EXCEEDED = "BRAIN_DEPTH_EXCEEDED"
 BRAIN_NOT_FOUND = "BRAIN_NOT_FOUND"
@@ -32,7 +38,6 @@ BRAIN_ERROR_STATUS: dict[str, int] = {
 }
 BRAIN_READ_ACTIONS: frozenset[str] = frozenset({"query", "path", "contradictions", "digest"})
 BRAIN_WRITE_ACTIONS: frozenset[str] = frozenset({"ingest", "merge", "prune"})
-_UNTRUSTED_CLOSE_RE = re.compile(r"</\s*untrusted_data\s*>", re.I)
 
 BrainActionLiteral = Literal["query", "path", "ingest", "contradictions", "digest", "merge", "prune"]
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -56,12 +61,6 @@ class SecondBrainError(Exception):
         super().__init__(message)
         self.code = code
         self.status_code = status_code if status_code is not None else BRAIN_ERROR_STATUS.get(code, 400)
-
-
-def wrap_untrusted_brain_text(text: str, source: str = BRAIN_UNTRUSTED_SOURCE) -> str:
-    """Wrap raw brain source text inside <untrusted_data> and neutralize closing-tag injection."""
-    escaped = _UNTRUSTED_CLOSE_RE.sub("[escaped_closing_tag]", text or "")
-    return f'<untrusted_data source="{source}">\n{escaped}\n</untrusted_data>'
 
 
 class GraphNode(BaseModel):
@@ -117,12 +116,10 @@ class SecondBrainRequest(BaseModel):
             raise ValueError(f"{BRAIN_INVALID_INPUT}: source_text exceeds {MAX_SOURCE_BYTES} bytes.")
         return value
 
-    @field_validator("depth")
+    @field_validator("depth", mode="before")
     @classmethod
-    def _check_depth(cls, value: int) -> int:
-        if value > MAX_DEPTH:
-            raise ValueError(f"{BRAIN_DEPTH_EXCEEDED}: depth {value} exceeds MAX_DEPTH={MAX_DEPTH}.")
-        return value
+    def _check_depth(cls, value: Any) -> int:
+        return parse_strict_depth(value, MAX_DEPTH)
 
 
 class SecondBrainResult(BaseModel):
