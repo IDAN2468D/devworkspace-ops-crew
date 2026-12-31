@@ -19,23 +19,30 @@ from services.notification_service.services.telegram_client import (
     _telegram_send_safe,
 )
 from shared import schemas_phase43_second_brain as sb
+from shared.brain_guard import sanitize_and_redact_brain_text
 
 logger = logging.getLogger(__name__)
 BRAIN_COMMANDS: frozenset[str] = frozenset({"/brain"})
 BRAIN_HELP_LINE = "- `/brain [query <q> | path <src> <dst> [depth] | ingest <https_url> [text] | contradictions | digest [days] | merge <n1> <n2> | prune <node_id>]` — המוח השני וגרף הידע המקומי"
 _CB_SAFE_RE = re.compile(r"[^A-Za-z0-9_-]")
-_SECRET_RE = re.compile(r"(?:Bearer\s+[A-Za-z0-9._~+/=-]{8,}|\b(?:sk-|ghp_|github_pat_|xox[baprs]-|AIza|AKIA)[A-Za-z0-9_-]{6,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?[A-Za-z0-9._~+/=-]{6,}['\"]?)", re.I)
-_CARD_RE, _BANK_RE = re.compile(r"\b(?:\d[ -]?){13,19}\b"), re.compile(r"\b(?:IL\d{2}[A-Z0-9]{19}|(?:חשבון|account|acct)\s*[:#-]?\s*\d{5,12})\b", re.I)
-_IL_ID_RE, _EMAIL_RE = re.compile(r"(?:ת\.?ז\.?\s*[:#-]?\s*)?\b\d{9}\b"), re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_SECRET_RE = re.compile(r"(?:Bearer\s{1,4}[A-Za-z0-9._~+/=-]{4,}|\b(?:sk-|ghp_|github_pat_|xox[baprs]-|AIza|AKIA)[A-Za-z0-9_-]{6,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:api[_-]?key|token|secret|password)\s{0,4}[=:]\s{0,4}['\"]?[A-Za-z0-9._~+/=-]{4,}['\"]?)", re.I)
 _RISK_ICON = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🟢"}
 _ERR_HE = {sb.BRAIN_SOURCE_DENIED: "מקור נדחה לפי מדיניות אבטחה (נדרש HTTPS ציבורי ללא כתובות פנימיות/SSRF).", sb.BRAIN_DEPTH_EXCEEDED: f"עומק החיפוש חורג מהמגבלה המותרת (MAX_DEPTH={sb.MAX_DEPTH}).", sb.FORBIDDEN: "אין לך הרשאה לביצוע פעולה זו (בדיקת RBAC נכשלה).", sb.BRAIN_NOT_FOUND: "הצומת או הישות המבוקשים לא נמצאו בגרף של הטנאנט."}
 
 
-def _scrub(val: Any) -> str: return _EMAIL_RE.sub("[REDACTED_EMAIL]", _IL_ID_RE.sub("[REDACTED_IL_ID]", _BANK_RE.sub("[REDACTED_BANK_ACCOUNT]", _CARD_RE.sub("[REDACTED_CARD]", _SECRET_RE.sub("[REDACTED]", str(val or ""))))))
+def _scrub(val: Any) -> str: return sanitize_and_redact_brain_text(_SECRET_RE.sub("[REDACTED]", str(val or "")))[0]
 def _esc(val: Any, limit: int = 160) -> str: return html.escape(_scrub(val)[:limit], quote=True)
+def _safe_status(val: Any, default: int = 400) -> int:
+    if isinstance(val, bool) or val is None: return default  # noqa: E701
+    try: return int(val)  # noqa: E701
+    except (TypeError, ValueError): return default  # noqa: E701
+def _fmt_ttl(ttl: Any) -> str:
+    if isinstance(ttl, bool): return _esc(ttl, 16)  # noqa: E701
+    try: return f"{int(ttl)}s"  # noqa: E701
+    except (TypeError, ValueError): return _esc(ttl, 16)  # noqa: E701
 def _as_dict(value: Any) -> dict[str, Any]: return value.model_dump(mode="json") if hasattr(value, "model_dump") else (dict(value) if isinstance(value, dict) else {})
 def _mcp_base_url() -> str: return (os.getenv("MCP_SERVER_URL") or os.getenv("MCP_SERVER_SERVICE_URL") or os.getenv("CUSTOM_MCP_URL") or "").strip().rstrip("/")
-def _error_card(code: str, status: int, detail: str = "") -> str: return f"⛔ {_esc(_ERR_HE.get(code, 'הפעולה נדחתה.'), 180)}\n• <b>קוד:</b> <code>{_esc(code, 40)}</code> · <b>HTTP {int(status)}</b>" + (f"\nℹ️ {_esc(detail, 180)}" if detail else "")
+def _error_card(code: str, status: Any, detail: str = "") -> str: return f"⛔ {_esc(_ERR_HE.get(code, 'הפעולה נדחתה.'), 180)}\n• <b>קוד:</b> <code>{_esc(code, 40)}</code> · <b>HTTP {_safe_status(status, 400)}</b>" + (f"\nℹ️ {_esc(detail, 180)}" if detail else "")
 def _build_brain_markup(query_hint: str = "") -> dict[str, Any]:
     tok = _CB_SAFE_RE.sub("", (query_hint or "all").lower())[:28] or "all"
     return {"inline_keyboard": [[{"text": t, "callback_data": cb[:64]} for t, cb in (("🧠 סיכום", "brain_digest:7"), ("⚠️ סתירות", "brain_contra:all"), ("🔍 שאילתה", f"brain_query:{tok}"))]]}
@@ -51,7 +58,7 @@ def format_brain_card_html(result: dict[str, Any]) -> str:
     lines = [f"🧠 <b>המוח השני וגרף הידע</b> · <i>{badge}</i>", f"• <b>{_esc(action, 24)}</b> · <code>{_esc(data.get('tenant_id') or 'default', 40)}</code>"]
     if is_hitl:
         ttl, auto_ok = data.get("ttl_seconds"), bool(data.get("allow_auto_approve", False))
-        lines.append((f"• <b>TTL:</b> <code>{int(ttl)}s</code> · " if ttl is not None else "• ") + f"<b>Auto-Approve:</b> <code>{auto_ok}</code>")
+        lines.append((f"• <b>TTL:</b> <code>{_fmt_ttl(ttl)}</code> · " if ttl is not None else "• ") + f"<b>Auto-Approve:</b> <code>{auto_ok}</code>")
         if hitl_type := data.get("hitl_action_type"): lines.append(f"• <b>HITL Action:</b> <code>{_esc(hitl_type, 40)}</code>")  # noqa: E701
         if prev := data.get("dry_run_preview"): lines.append(f"\n<pre>{_esc(json.dumps(prev, ensure_ascii=False) if isinstance(prev, dict) else prev, 320)}</pre>")  # noqa: E701
         rcpt = data.get("ledger_receipt") if isinstance(data.get("ledger_receipt"), dict) else {}
@@ -161,7 +168,7 @@ async def handle_brain_command(
         logger.warning("second_brain_graph_ops invocation failed for action=%s", action)
         return await _fail(chat_id, send_fn, "⚠️ שירות המוח השני וגרף הידע אינו זמין כרגע.", action, 502, "MCP_UPSTREAM_ERROR")
     if res.get("ok") is False:
-        code, err = int(res.get("status_code") or 400), str(res.get("error_code") or "MCP_UPSTREAM_ERROR")
+        code, err = _safe_status(res.get("status_code"), 400), str(res.get("error_code") or "MCP_UPSTREAM_ERROR")
         return await _fail(chat_id, send_fn, _error_card(err, code, str(res.get("message") or "")), action, code, err)
     card = format_brain_card_html({**res, "action": res.get("action") or action, "tenant_id": res.get("tenant_id") or tenant_id})
     kb = _build_brain_markup(str(kw.get("query") or kw.get("node_id") or "all"))

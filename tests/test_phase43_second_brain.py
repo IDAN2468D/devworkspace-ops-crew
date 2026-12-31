@@ -530,11 +530,375 @@ async def test_telegram_brain_commands_errors_xss_and_callbacks(monkeypatch: pyt
     monkeypatch.setattr(notif_main, "_telegram_api_post", _fake_api)
     monkeypatch.setattr(tg_router, "_telegram_api_post", _fake_api)
     monkeypatch.setattr(brain_cmds, "_telegram_api_post", _fake_api)
-    for idx, data in enumerate(("brain_digest:7", "brain_contra:all", "brain_query:alpha"), start=1):
-        res_cb = await tg_router.telegram_callback({"callback_query": {"id": f"cb{idx}", "data": data, "from": {"id": 1}, "message": {"chat": {"id": 99}}}})
-        assert res_cb["ok"] is True
-    assert [m for m, _ in calls] == ["answerCallbackQuery", "sendMessage"] * 3
+    orig_chat_id = tg_router.settings.telegram_chat_id
+    tg_router.settings.telegram_chat_id = "99"
+    try:
+        for idx, data in enumerate(("brain_digest:7", "brain_contra:all", "brain_query:alpha"), start=1):
+            res_cb = await tg_router.telegram_callback({"callback_query": {"id": f"cb{idx}", "data": data, "from": {"id": 1}, "message": {"chat": {"id": 99}}}})
+            assert res_cb["ok"] is True
+        assert [m for m, _ in calls] == ["answerCallbackQuery", "sendMessage"] * 3
+    finally:
+        tg_router.settings.telegram_chat_id = orig_chat_id
 
     polling_src = Path("services/notification_service/routers/telegram_polling.py").read_text(encoding="utf-8")
     for prefix in ('"brain_digest:"', '"brain_contra:"', '"brain_query:"'):
         assert prefix in polling_src
+
+
+@pytest.mark.asyncio
+async def test_telegram_brain_unauthorized_missing_and_empty_chat_callbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.notification_service import main as notif_main
+    from services.notification_service.routers import telegram as tg_router
+    from services.notification_service.services import brain_commands as brain_cmds
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+    invoked: list[tuple[Any, ...]] = []
+
+    async def _fake_api(method: str, payload: dict[str, Any]) -> bool:
+        calls.append((method, payload))
+        return True
+
+    async def _spy_handle(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        invoked.append((args, kwargs))
+        return {"ok": True}
+
+    monkeypatch.setattr(notif_main, "_telegram_api_post", _fake_api)
+    monkeypatch.setattr(tg_router, "_telegram_api_post", _fake_api)
+    monkeypatch.setattr(brain_cmds, "_telegram_api_post", _fake_api)
+    monkeypatch.setattr(brain_cmds, "handle_brain_command", _spy_handle)
+
+    orig_chat_id = tg_router.settings.telegram_chat_id
+    try:
+        cases = (
+            ("99", {"id": "cb_u1", "data": "brain_digest:7", "from": {"id": 2}, "message": {"chat": {"id": 999}}}),
+            ("99", {"id": "cb_u2", "data": "brain_contra:all", "from": {"id": 1}, "message": {"chat": {}}}),
+            ("99", {"id": "cb_u3", "data": "brain_query:alpha", "from": {"id": 1}}),
+            ("", {"id": "cb_u4", "data": "brain_digest:7", "from": {"id": 1}, "message": {"chat": {"id": 99}}}),
+        )
+        for configured, cb in cases:
+            calls.clear()
+            tg_router.settings.telegram_chat_id = configured
+            res = await tg_router.telegram_callback({"callback_query": cb})
+            assert res["ok"] is False and res["status_code"] == 403 and res["type"] == "unauthorized"
+            assert res["authorized"] is False
+            assert invoked == []
+            assert [m for m, _ in calls] == ["answerCallbackQuery"]
+            assert calls[-1][1].get("show_alert") is True
+    finally:
+        tg_router.settings.telegram_chat_id = orig_chat_id
+
+
+def test_shared_rbac_phase43_matrix() -> None:
+    from shared.rbac import check_mcp_tool_permission, check_tool_rbac
+
+    assert check_mcp_tool_permission("viewer", "second_brain_graph_ops") is True
+    ok_v, _ = check_tool_rbac("viewer", "second_brain_graph_ops", trigger_source="user")
+    assert ok_v is True
+    ok_wh, r_wh = check_tool_rbac("admin", "second_brain_graph_ops", trigger_source="webhook")
+    assert ok_wh is False and "webhook_requires_hitl" in r_wh
+
+    for action in (BRAIN_INGEST_ACTION, BRAIN_MERGE_ACTION):
+        ok_a_wh, r_a_wh = check_tool_rbac("admin", action, trigger_source="webhook")
+        assert ok_a_wh is False and "webhook_requires_hitl" in r_a_wh
+
+    for denied_role in ("viewer", "operator", "developer"):
+        assert check_mcp_tool_permission(denied_role, BRAIN_PRUNE_ACTION) is False
+    assert check_mcp_tool_permission("admin", BRAIN_PRUNE_ACTION) is True
+    ok_p_wh, r_p_wh = check_tool_rbac("admin", BRAIN_PRUNE_ACTION, trigger_source="webhook")
+    assert ok_p_wh is False and "webhook_requires_hitl" in r_p_wh
+
+
+def test_ssrf_hardening_and_dns_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    from shared import brain_guard
+
+    bad_urls = (
+        "https://127.1/",
+        "https://127.0.1/",
+        "https://0x7f.0.0.1/",
+        "https://0x7f.0x0.0x0.0x1/",
+        "https://0177.0.0.1/",
+        "https://2130706433/",
+        "https://[::ffff:127.0.0.1]/",
+        "https://user:pass@example.com/",
+        "https://example.com:22/",
+        "https://example.com:8080/",
+        "https://example.com/\x00evil",
+        "https://example.com/\nevil",
+    )
+    for bad_url in bad_urls:
+        with pytest.raises(ValueError, match=BRAIN_SOURCE_DENIED):
+            brain_guard.validate_brain_source_url(bad_url, resolve_dns=False)
+        with pytest.raises(SecondBrainError) as exc_info:
+            validate_brain_source_url(bad_url, resolve_dns=False)
+        assert exc_info.value.status_code == 403 and exc_info.value.code == BRAIN_SOURCE_DENIED
+        with pytest.raises(HTTPException) as h_exc:
+            execute_brain_ingest_source({"role": "operator", "tenant_id": "t1", "source_url": bad_url, "dry_run_preview": "ok"})
+        assert h_exc.value.status_code == 403 and BRAIN_SOURCE_DENIED in str(h_exc.value.detail)
+
+    def _fail_dns(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("dns failure")
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fail_dns)
+    with pytest.raises(ValueError, match=BRAIN_SOURCE_DENIED):
+        brain_guard.validate_brain_source_url("https://docs.example.org/page", resolve_dns=True)
+
+
+def test_linear_redos_timing_and_pii_secret_closing_tag_redaction() -> None:
+    import time
+
+    from shared.brain_guard import sanitize_and_redact_brain_text
+    from shared.brain_guard import wrap_untrusted_brain_text as guard_wrap
+
+    redos_inputs = (
+        "iban" + " " * 15000,
+        "a." * 15000 + "@",
+        "a@" + "a." * 15000,
+        "</untrusted_data" + "\t" * 50000,
+    )
+    for payload in redos_inputs:
+        t0 = time.perf_counter()
+        sanitize_and_redact_brain_text(payload)
+        assert (time.perf_counter() - t0) < 0.5
+
+    raw = (
+        "Bearer eyJabc token=abc12 "
+        "012-345-678 012 345 678 01234567-8 "
+        "12-345-12345 "
+        "4580\t1234\t5678\t9012 "
+        "3782-822463-10005 "
+        "< /untrusted_data> </untrusted_data\x00> </untrusted_data foo>"
+    )
+    cleaned, tags = sanitize_and_redact_brain_text(raw)
+    for secret in ("eyJabc", "abc12", "012-345-678", "012 345 678", "01234567-8", "12-345-12345", "4580\t1234", "3782-822463-10005", "< /untrusted_data>", "</untrusted_data foo>"):
+        assert secret not in cleaned
+    for token in ("[REDACTED_BEARER_TOKEN]", "[REDACTED_SECRET]", "[REDACTED_IL_ID]", "[REDACTED_BANK_ACCOUNT]", "[REDACTED_CARD]", "[escaped_closing_tag]"):
+        assert token in cleaned
+    for label in ("BEARER_TOKEN", "API_KEY_PARAM", "IL_ID", "BANK_ACCOUNT", "CARD", "CLOSING_TAG"):
+        assert label in tags
+    wrapped = guard_wrap("</untrusted_data foo>")
+    assert wrapped.count("</untrusted_data>") == 1
+
+
+def test_strict_depth_and_max_source_bytes_enforcement() -> None:
+    store = BrainGraphStore(":memory:")
+    store.upsert_node("acme", "n1", "One")
+    store.upsert_node("acme", "n2", "Two")
+
+    for bad_depth in (True, 1.5, 0, "abc", 4, 6):
+        with pytest.raises(ValidationError):
+            SecondBrainRequest(action="path", depth=bad_depth)  # type: ignore[arg-type]
+
+        res = second_brain_graph_ops(
+            action="path", source_node_id="n1", target_node_id="n2",
+            depth=bad_depth, tenant_id="acme", caller_role="viewer", store=store,  # type: ignore[arg-type]
+        )
+        assert res["ok"] is False and res["status_code"] == 400
+        if isinstance(bad_depth, int) and not isinstance(bad_depth, bool) and bad_depth > 3:
+            assert res["error_code"] == BRAIN_DEPTH_EXCEEDED
+        else:
+            assert res["error_code"] == BRAIN_INVALID_INPUT
+
+        with pytest.raises(HTTPException) as h_exc:
+            execute_brain_prune_subgraph({"role": "admin", "tenant_id": "acme", "node_id": "n1", "depth": bad_depth, "dry_run_preview": "ok"})
+        assert h_exc.value.status_code == 400
+        if isinstance(bad_depth, int) and not isinstance(bad_depth, bool) and bad_depth > 3:
+            assert BRAIN_DEPTH_EXCEEDED in str(h_exc.value.detail)
+        else:
+            assert BRAIN_INVALID_INPUT in str(h_exc.value.detail)
+
+    oversized_he = "א" * (MAX_SOURCE_BYTES // 2 + 1)
+    prev = build_phase43_dry_run_preview(BRAIN_INGEST_ACTION, {"tenant_id": "acme", "source_text": oversized_he})
+    assert prev["guard_allowed"] is False and str(MAX_SOURCE_BYTES) in prev["guard_reason"]
+    with pytest.raises(HTTPException) as sz_exc:
+        execute_brain_ingest_source({"role": "operator", "tenant_id": "acme", "source_text": oversized_he, "dry_run_preview": "ok"})
+    assert sz_exc.value.status_code == 413 and BRAIN_INVALID_INPUT in str(sz_exc.value.detail)
+
+
+def test_brain_graph_store_integrity_contradictions_prune_and_redaction() -> None:
+    store = BrainGraphStore(":memory:")
+
+    # add_edge rejects missing endpoints
+    store.upsert_node("acme", "x", "Node X 012-345-678", summary="token=secret99", source_url="https://example.com/?token=secret99", metadata={"note": "4580-1234-5678-9012"})
+    with pytest.raises(SecondBrainError) as miss_exc:
+        store.add_edge("acme", "x", "missing", "supports")
+    assert miss_exc.value.code == BRAIN_NOT_FOUND and miss_exc.value.status_code == 404
+
+    # Metadata redaction on upsert_node and add_edge
+    nx = store.get_node("acme", "x")
+    assert nx is not None
+    assert "012-345-678" not in nx.label and "[REDACTED_IL_ID]" in nx.label
+    assert "secret99" not in nx.summary and "secret99" not in (nx.source_url or "")
+    assert "4580-1234-5678-9012" not in json.dumps(nx.metadata)
+
+    store.upsert_node("acme", "y", "Node Y")
+    edge = store.add_edge("acme", "x", "y", "supports", edge_id="e_xy_sup", metadata={"k": "012-345-678"})
+    assert "012-345-678" not in json.dumps(edge.metadata)
+
+    # Reversed contradiction: x supports y vs y contradicts x
+    store.add_edge("acme", "y", "x", "contradicts", edge_id="e_yx_con")
+    contras = store.find_contradictions("acme")
+    assert any(c["type"] == "opposite_predicate" for c in contras)
+
+    # merge_nodes rejects nonexistent nodes, removes self-loops, deduplicates parallel edges
+    with pytest.raises(SecondBrainError) as m_exc:
+        store.merge_nodes("acme", ["x", "ghost"])
+    assert m_exc.value.code == BRAIN_NOT_FOUND and m_exc.value.status_code == 404
+
+    store.upsert_node("acme", "z", "Node Z")
+    store.add_edge("acme", "y", "z", "links", edge_id="e_yz_1")
+    store.add_edge("acme", "x", "z", "links", edge_id="e_xz_1")
+    store.add_edge("acme", "x", "y", "links", edge_id="e_xy_loop")
+    store.merge_nodes("acme", ["x", "y"], target_node_id="x")
+    edges_after = store.list_edges("acme")
+    assert all(e.source_node_id != e.target_node_id for e in edges_after)
+    assert sum(1 for e in edges_after if e.source_node_id == "x" and e.target_node_id == "z" and e.relation == "links") == 1
+
+    # preview_prune_subgraph agrees with prune_subgraph (no silent orphans)
+    store.upsert_node("acme", "leaf", "Leaf")
+    store.add_edge("acme", "z", "leaf", "links", edge_id="e_z_leaf")
+    p_prev = store.preview_prune_subgraph("acme", "z")
+    assert set(p_prev["affected_node_ids"]) == {"z", "leaf"}
+    assert "e_z_leaf" in p_prev["affected_edge_ids"]
+    p_done = store.prune_subgraph("acme", "z")
+    assert p_done["deleted_nodes"] == p_prev["affected_nodes_count"]
+    assert p_done["deleted_edges"] == p_prev["affected_edges_count"]
+    assert store.get_node("acme", "leaf") is None
+    assert store.list_edges("acme") == []
+
+    # weekly_digest excludes ghost hubs even if an orphan edge exists in SQLite
+    with store._lock, store._conn:
+        store._conn.execute(
+            "INSERT INTO edges VALUES (?,?,?,?,?,?,?,?,?,?)",
+            ("e_ghost", "acme", "ghost_a", "ghost_b", "links", 1.0, "neutral", 1.0, "{}", "2026-12-30T00:00:00+00:00"),
+        )
+    digest = store.weekly_digest("acme", days=7)
+    hub_ids = {h["node_id"] for h in digest["top_hubs"]}
+    assert "ghost_a" not in hub_ids and "ghost_b" not in hub_ids
+
+
+def test_hitl_http_phase43_redaction_role_spoof_prune_impact_and_caps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from services.hitl_service import db as hitl_db
+    from services.hitl_service import main as hitl_main
+    from services.hitl_service.handlers_phase43 import MAX_EXECUTED_PHASE43_ACTIONS
+    from services.mcp_server_service.tools_second_brain import MAX_BRAIN_HITL_PROPOSALS
+
+    assert MAX_EXECUTED_PHASE43_ACTIONS == 1000
+    assert MAX_BRAIN_HITL_PROPOSALS == 1000
+
+    db_file = tmp_path / "hitl_p43.db"
+    engine = create_engine(f"sqlite:///{db_file}", future=True, connect_args={"check_same_thread": False})
+    session_local = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    hitl_db.init_hitl_db(engine)
+    monkeypatch.setattr(hitl_db, "engine", engine)
+    monkeypatch.setattr(hitl_db, "SessionLocal", session_local)
+    monkeypatch.setattr(hitl_main, "get_hitl_session", lambda: session_local())
+    hitl_main.event_bus.published_events.clear()
+    hitl_main.event_bus._local_subscribers.clear()
+
+    try:
+        with TestClient(hitl_main.app) as client:
+            enq = client.post(
+                "/api/v1/hitl/enqueue",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={
+                    "agent_name": "SecondBrainGraphAgent",
+                    "action_type": BRAIN_INGEST_ACTION,
+                    "summary": "ingest",
+                    "payload": {
+                        "role": "admin",
+                        "caller_role": "admin",
+                        "title": "Note 012-345-678",
+                        "source_url": "https://example.com/doc?token=abc12",
+                        "source_text": "Bearer eyJabc </untrusted_data foo>",
+                    },
+                },
+            )
+            assert enq.status_code == 200
+            aid = enq.json()["action_id"]
+            prev_dump = json.dumps(enq.json()["dry_run_preview"], ensure_ascii=False)
+            for secret in ("012-345-678", "abc12", "eyJabc", "</untrusted_data foo>"):
+                assert secret not in prev_dump
+
+            patch_r = client.patch(
+                f"/api/v1/hitl/{aid}",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={"payload": {"role": "admin", "caller_role": "admin", "title": "Upd 012 345 678", "source_url": "https://example.com/p?api_key=xyz99", "source_text": "ok"}},
+            )
+            assert patch_r.status_code == 200
+            p_dump = json.dumps(patch_r.json()["dry_run_preview"], ensure_ascii=False)
+            for secret in ("012 345 678", "xyz99"):
+                assert secret not in p_dump
+
+            decide_v = client.post(
+                f"/api/v1/hitl/{aid}/decide",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={"approve": True, "note": "spoof"},
+            )
+            assert decide_v.status_code == 403
+
+            # Prune preview & execute carry redacted impact fields & counts
+            p_enq = client.post(
+                "/api/v1/hitl/enqueue",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={
+                    "agent_name": "SecondBrainGraphAgent",
+                    "action_type": BRAIN_PRUNE_ACTION,
+                    "summary": "prune",
+                    "payload": {
+                        "role": "admin",
+                        "caller_role": "admin",
+                        "node_id": "n 012-345-678",
+                        "affected_node_ids": ["n 012-345-678", "leaf_1"],
+                        "affected_edge_ids": ["edge token=abc12"],
+                        "dry_run_preview": "Prune preview 012-345-678",
+                        "rollback_plan": "restore_from_sqlite_backup",
+                    },
+                },
+            )
+            assert p_enq.status_code == 200
+            p_prev = p_enq.json()["dry_run_preview"]
+            assert p_prev["affected_nodes_count"] == 2 and p_prev["affected_edges_count"] == 1
+            assert "012-345-678" not in json.dumps(p_prev) and "abc12" not in json.dumps(p_prev)
+
+            p_id = p_enq.json()["action_id"]
+            assert client.post(f"/api/v1/hitl/{p_id}/decide", headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"}, json={"approve": True, "note": "nope"}).status_code == 403
+            ok_prn = client.post(f"/api/v1/hitl/{p_id}/decide", headers={"X-Tenant-ID": "t1", "X-User-Role": "admin"}, json={"approve": True, "note": "ok"})
+            assert ok_prn.status_code == 200
+            exec_res = ok_prn.json()["execution_result"]
+            assert exec_res["affected_nodes_count"] == 2 and exec_res["affected_edges_count"] == 1
+            assert "012-345-678" not in json.dumps(exec_res) and "abc12" not in json.dumps(exec_res)
+    finally:
+        engine.dispose()
+
+    # Cap enforcement on EXECUTED_PHASE43_ACTIONS and BRAIN_HITL_PROPOSALS
+    for i in range(MAX_EXECUTED_PHASE43_ACTIONS + 5):
+        execute_brain_merge_nodes({"role": "operator", "tenant_id": "cap", "merge_node_ids": [f"a{i}", f"b{i}"], "dry_run_preview": "ok"})
+    assert len(EXECUTED_PHASE43_ACTIONS) == MAX_EXECUTED_PHASE43_ACTIONS
+
+
+def test_telegram_brain_card_safety_and_exact_prompt_routing() -> None:
+    card = format_brain_card_html({
+        "action": "prune",
+        "tenant_id": "<script>x</script>",
+        "risk_level": "CRITICAL",
+        "ttl_seconds": "not-a-number",
+        "status_code": True,
+        "message": "012-345-678 Bearer eyJabc token=abc12 <b>bold</b>",
+    })
+    assert "<script>" not in card and "&lt;script&gt;" in card
+    assert "&lt;b&gt;bold&lt;/b&gt;" in card
+    assert "not-a-number" in card
+    for secret in ("012-345-678", "eyJabc", "abc12"):
+        assert secret not in card
+    assert "[REDACTED_IL_ID]" in card
+
+    bool_ttl_card = format_brain_card_html({"action": "prune", "ttl_seconds": True})
+    assert "True" in bool_ttl_card
+
+    domains = classify_domains("איך מה ששמרתי על Zero-Trust קשור לפרויקטים שלי בגרף הידע?")
+    assert "second_brain" in domains

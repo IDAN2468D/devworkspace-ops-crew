@@ -47,13 +47,10 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
     api_post = resolve_hook("_telegram_api_post", _telegram_api_post)
 
     if raw_data.startswith(("brain_digest:", "brain_contra:", "brain_query:")):
-        from services.notification_service.services.brain_commands import handle_brain_command
-        prefix, tok = raw_data.split(":", 1)
-        tok = tok.strip()
-        sub_arg = (f"digest {tok}" if tok.isdigit() else "digest") if prefix == "brain_digest" else ("contradictions" if prefix == "brain_contra" else f"query {'' if tok == 'all' else tok}".strip())
-        role = "admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"
-        if callback_query_id: await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": f"/brain {sub_arg}"[:180]})  # noqa: E701
-        return await handle_brain_command(chat_id, sub_arg, user_role=role)
+        from services.notification_service.routers.telegram_brain_auth import (
+            handle_brain_callback,
+        )
+        return await handle_brain_callback(callback_query, api_post=api_post)
 
     if raw_data.startswith(("bills_anomalies:", "bills_renewals:", "bills_appeal:")):
         from services.notification_service.routers.telegram_bills_auth import (
