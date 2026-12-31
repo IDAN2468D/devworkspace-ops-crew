@@ -7,7 +7,6 @@ from typing import Any
 
 from services.notification_service import multimodal
 from services.notification_service.services import (
-    bills_commands,
     briefing_v2_commands,
     budget_commands,
     career_commands,
@@ -103,7 +102,7 @@ async def _dispatch_slash_command(
     if cmd in ("/start", "/help"):
         await send_safe(
             chat_id,
-            f"{telegram_client._build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{deals_commands.DEALS_HELP_LINE}\n{bills_commands.BILLS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}\n{contract_commands.CONTRACT_HELP_LINE}\n{career_commands.CAREER_HELP_LINE}\n{command_router_phase35.PHASE35_HELP_LINES}",
+            f"{telegram_client._build_help_text()}\n- `/weather [עיר | aqi | fire]` — תחזית מזג אוויר, איכות אוויר וסיכון שריפות\n- `/ops [status | cost | market | restart <service>]` — בקרת תפעול 24/7 מהנייד\n{phase16_commands.PHASE16_HELP_LINE}\n{pc_commands.PC_HELP_LINE}\n{pc_health_commands.PCHEALTH_HELP_LINE}\n{phone_commands.PHONE_HELP_LINE}\n{clipboard_commands.CLIP_HELP_LINE}\n{file_relay_commands.DROP_HELP_LINE}\n{macro_commands.MACRO_HELP_LINE}\n{briefing_v2_commands.BRIEFING_HELP_LINE}\n{pr_review_commands.PR_HELP_LINE}\n{memory_commands.MEMORY_HELP_LINE}\n{il_commands.IL_HELP_LINE}\n{deals_commands.DEALS_HELP_LINE}\n{phase28_commands.PHASE28_HELP_LINE}\n{focus_commands.FOCUS_HELP_LINE}\n{budget_commands.BUDGET_HELP_LINE}\n{doctor_commands.DOCTOR_HELP_LINE}\n{tenant_commands.TENANT_HELP_LINE}\n{contract_commands.CONTRACT_HELP_LINE}\n{career_commands.CAREER_HELP_LINE}\n{command_router_phase35.PHASE35_HELP_LINES}",
         )
         return {"ok": True, "source": "telegram", "type": "help", "chat_id": chat_id}
     simple_cmds = {
@@ -125,7 +124,6 @@ async def _dispatch_slash_command(
         "/deals": lambda: deals_commands.handle_deals_command(chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe),
         "/contract": lambda: contract_commands.handle_contract_command(chat_id, args, tenant_id=tenant_id, send_fn=send_safe),
         "/career": lambda: career_commands.handle_career_command(chat_id, args, tenant_id=tenant_id, user_role=user_role, send_fn=send_safe),
-        "/bills": lambda: bills_commands.handle_bills_command(chat_id, args, send_fn=send_safe),
         "/nb": lambda: phase28_commands.handle_nb_command(chat_id, args, user_role=user_role, user_id=user_id, send_fn=send_safe),
         "/scout": lambda: phase28_commands.handle_scout_command(chat_id, args, user_role=user_role, send_fn=send_safe),
         "/cal": lambda: phase28_commands.handle_cal_command(chat_id, args, user_role=user_role, send_fn=send_safe),
