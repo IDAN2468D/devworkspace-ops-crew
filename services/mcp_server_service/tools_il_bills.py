@@ -12,10 +12,10 @@ from services.mcp_server_service.il_bills_analyzer import (
     draft_appeal_letter,
     list_renewals,
 )
-from services.mcp_server_service.il_bills_parser import parse_il_bill, redact_pii_and_injections
+from services.mcp_server_service.il_bills_parser import parse_il_bill
+from shared.il_bills_guard import is_forbidden_payment, sanitize_and_redact_il_bill
 from shared.schemas_phase42_il_bills import (
     FORBIDDEN,
-    FORBIDDEN_PAYMENT_ACTIONS,
     IL_BILL_INVALID_INPUT,
     IL_BILL_PAYMENT_FORBIDDEN,
     IL_BILLS_SAVE_ACTION,
@@ -31,6 +31,7 @@ IL_BILLS_ALLOWED_ACTIONS: frozenset[str] = IL_BILLS_READ_ACTIONS | IL_BILLS_WRIT
 IL_BILLS_WRITE_ROLES: frozenset[str] = frozenset({"operator", "developer", "admin"})
 IL_BILLS_ADMIN_ROLES: frozenset[str] = frozenset({"admin"})
 PHASE42_STRICT_TENANT_TOOLS: frozenset[str] = frozenset({"il_gov_bills_ops"})
+MAX_IL_BILLS_PROPOSALS = 1000
 IL_BILLS_HITL_PROPOSALS: list[dict[str, Any]] = []
 
 _DEFAULT_STORE = IlBillsStore()
@@ -45,9 +46,21 @@ def reset_il_bills_store() -> None:
     IL_BILLS_HITL_PROPOSALS.clear()
 
 
-def _is_forbidden_payment(action: str) -> bool:
-    low = (action or "").strip().lower()
-    return low in FORBIDDEN_PAYMENT_ACTIONS or "payment" in low or low.startswith(("pay_", "auto_pay", "exec_pay"))
+def _sanitize_records(records: list[dict[str, Any]], tid: str) -> list[dict[str, Any]]:
+    clean_rows: list[dict[str, Any]] = []
+    for raw in records:
+        if not isinstance(raw, dict):
+            continue
+        row_tid = str(raw.get("tenant_id") or "").strip()
+        if row_tid and row_tid != tid:
+            continue
+        row = dict(raw)
+        row["tenant_id"] = tid
+        for field in ("bill_id", "provider", "category", "currency", "due_date", "reference_number", "period", "status", "untrusted_data"):
+            if row.get(field) is not None:
+                row[field] = sanitize_and_redact_il_bill(str(row[field]))[0]
+        clean_rows.append(row)
+    return clean_rows
 
 
 def _err(status_code: int, code: str, message: str, *, action: str, tenant_id: str) -> dict[str, Any]:
@@ -62,9 +75,10 @@ def _handle_read(
     if act == "parse":
         parsed = parse_il_bill(doc_text, tenant_id=tid, provider=provider, category=category, bill_id=bill_id)
         return IlBillsResult(ok=True, action=act, tenant_id=tid, parsed_bill=parsed, untrusted_data=parsed.untrusted_data, masked_entities=parsed.masked_entities).model_dump(mode="json")
+    safe_records = _sanitize_records(records, tid) if records else []
     if act == "anomalies":
         found = detect_anomalies(
-            records=records or (None if amount is not None else store.list_records(tid)), amount=amount, provider=provider,
+            records=safe_records or (None if amount is not None else store.list_records(tid)), amount=amount, provider=provider,
             category=category, historical_amounts=historical_amounts, bill_id=bill_id, currency=currency, due_date=due_date, reference_number=reference_number,
         )
         return IlBillsResult(
@@ -72,12 +86,12 @@ def _handle_read(
             summary={"checked": len(found), "anomalies_count": sum(1 for a in found if a.is_anomaly), "duplicates_count": sum(1 for a in found if a.is_duplicate)},
         ).model_dump(mode="json")
     if act == "renewals":
-        items = list_renewals(tenant_id=tid, store=store, records=records or None)
+        items = list_renewals(tenant_id=tid, store=store, records=safe_records or None)
         return IlBillsResult(ok=True, action=act, tenant_id=tid, renewals=items, summary={"total": len(items), "urgent_count": sum(1 for r in items if r.urgent)}).model_dump(mode="json")
     if act == "appeal":
         draft = draft_appeal_letter(bill_id=bill_id, provider=provider, category=category, amount=amount, currency=currency, due_date=due_date, reference_number=reference_number, appeal_reason=appeal_reason, doc_text=doc_text, tenant_id=tid)
         return IlBillsResult(ok=True, action=act, tenant_id=tid, appeal_draft=draft, masked_entities=list(draft.get("masked_entities") or []), message=str(draft.get("disclaimer") or "")).model_dump(mode="json")
-    stored = records or store.list_records(tid)
+    stored = safe_records or store.list_records(tid)
     anoms, renewals = (detect_anomalies(records=stored) if stored else []), list_renewals(tenant_id=tid, store=store)
     summary = {"tenant_id": tid, "total_records": len(stored), "anomalies_count": sum(1 for a in anoms if a.is_anomaly), "urgent_renewals_count": sum(1 for r in renewals if r.urgent), "total_renewals": len(renewals), "auto_payment_enabled": False}
     return IlBillsResult(ok=True, action="summary", tenant_id=tid, records=stored, anomalies=anoms, renewals=renewals, summary=summary).model_dump(mode="json")
@@ -91,16 +105,24 @@ def _handle_hitl_proposal(
         if role not in IL_BILLS_WRITE_ROLES:
             return _err(403, FORBIDDEN, "save requires operator, developer, or admin role.", action=act, tenant_id=tid)
         hitl_action, risk, ttl, ref_id = IL_BILLS_SAVE_ACTION, "MEDIUM", 900, f"billsave_{uuid4().hex[:10]}"
-        safe_prov, masked = redact_pii_and_injections(provider)
+        masked: list[str] = []
+        def _clean(val: Any) -> str:
+            txt, tags = sanitize_and_redact_il_bill(str(val or ""))
+            masked.extend(t for t in tags if t not in masked)
+            return txt
+        safe_bid, safe_prov = _clean(bill_id), _clean(provider)
+        safe_cat = _clean(category.value if isinstance(category, IlBillCategory) else category)
+        safe_due = _clean(due_date) if due_date else None
+        safe_ref, safe_cur = _clean(reference_number), _clean(currency or "ILS")
         draft = None
-        preview = {"summary": f"Save Israeli bill record '{bill_id or reference_number or 'new'}' for tenant '{tid}'", "tenant_id": tid, "bill_id": bill_id, "provider": safe_prov, "category": str(category.value if isinstance(category, IlBillCategory) else category), "amount": amount, "currency": currency, "due_date": due_date, "reference_number": reference_number}
+        preview = {"summary": f"Save Israeli bill record '{safe_bid or safe_ref or 'new'}' for tenant '{tid}'", "tenant_id": tid, "bill_id": safe_bid, "provider": safe_prov, "category": safe_cat, "amount": amount, "currency": safe_cur, "due_date": safe_due, "reference_number": safe_ref}
     else:
         if role not in IL_BILLS_ADMIN_ROLES:
             return _err(403, FORBIDDEN, "send requires admin role.", action=act, tenant_id=tid)
         hitl_action, risk, ttl, ref_id = IL_BILLS_SEND_APPEAL_ACTION, "CRITICAL", 600, f"billsend_{uuid4().hex[:10]}"
         draft = draft_appeal_letter(bill_id=bill_id, provider=provider, category=category, amount=amount, currency=currency, due_date=due_date, reference_number=reference_number, appeal_reason=appeal_reason, doc_text=doc_text, tenant_id=tid)
         masked = list(draft.get("masked_entities") or [])
-        preview = {"summary": f"Send formal Hebrew appeal for '{draft['bill_id']}' to '{draft['provider']}' (CRITICAL)", "tenant_id": tid, "bill_id": draft["bill_id"], "provider": draft["provider"], "reference_number": draft["reference_number"], "disclaimer": draft["disclaimer"]}
+        preview = {"summary": f"Send formal Hebrew appeal for '{draft['bill_id']}' to '{draft['provider']}' (CRITICAL)", "tenant_id": tid, "bill_id": draft["bill_id"], "provider": draft["provider"], "reference_number": draft["reference_number"], "due_date": draft.get("due_date"), "category": draft.get("category"), "disclaimer": draft["disclaimer"]}
     receipt = _BILLS_LEDGER_SIGNER.append_receipt(tid, ref_id, {"action_id": ref_id, "action_type": hitl_action, "risk_level": risk, "ttl_seconds": ttl, "allow_auto_approve": False, "tenant_id": tid, "role": role, "dry_run_preview": preview})
     res = IlBillsResult(
         ok=True, action=act, tenant_id=tid, status_code=200, executed_write=False, risk_level=risk, allow_auto_approve=False,
@@ -108,6 +130,8 @@ def _handle_hitl_proposal(
         ledger_receipt=receipt.model_dump(mode="json"), message="pending_hitl",
     ).model_dump(mode="json")
     IL_BILLS_HITL_PROPOSALS.append(res)
+    if len(IL_BILLS_HITL_PROPOSALS) > MAX_IL_BILLS_PROPOSALS:
+        del IL_BILLS_HITL_PROPOSALS[:-MAX_IL_BILLS_PROPOSALS]
     return res
 
 
@@ -116,11 +140,11 @@ def il_gov_bills_ops(
     category: str = "other", amount: float | None = None, currency: str = "ILS",
     due_date: str | None = None, reference_number: str = "", historical_amounts: list[float] | None = None,
     records: list[dict[str, Any]] | None = None, appeal_reason: str = "",
-    tenant_id: str = "default", caller_role: str = "viewer", *, store: IlBillsStore | None = None,
+    tenant_id: str = "default", caller_role: str = "viewer", *, store: IlBillsStore | None = None, **extra: Any,
 ) -> dict[str, Any]:
     """MCP Tool #88: Free local Israeli bureaucracy, bills, renewals & appeals ops (zero auto-payment)."""
     act, tid, role = (action or "").strip().lower(), _norm_tenant(tenant_id), (caller_role or "viewer").strip().lower()
-    if _is_forbidden_payment(act):
+    if is_forbidden_payment(act, {"bill_id": bill_id, "provider": provider, "reference_number": reference_number, "appeal_reason": appeal_reason, **extra}):
         return _err(403, IL_BILL_PAYMENT_FORBIDDEN, "Automated bill payments are strictly forbidden by policy (403).", action=act, tenant_id=tid)
     if act not in IL_BILLS_ALLOWED_ACTIONS:
         return _err(400, IL_BILL_INVALID_INPUT, f"Unsupported action '{act}'.", action=act, tenant_id=tid)

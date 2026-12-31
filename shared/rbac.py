@@ -36,7 +36,7 @@ def parse_trigger_source(
         return default
 
 
-def parse_role(value: str | Role | None, default: Role = Role.DEVELOPER) -> Role:
+def parse_role(value: str | Role | None, default: Role = Role.VIEWER) -> Role:
     if isinstance(value, Role):
         return value
     if not value:

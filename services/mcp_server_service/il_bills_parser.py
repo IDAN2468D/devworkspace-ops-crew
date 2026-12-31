@@ -6,6 +6,7 @@ import hashlib
 import re
 from datetime import date
 
+from shared.il_bills_guard import sanitize_and_redact_il_bill, wrap_untrusted_il_bill
 from shared.schemas_phase42_il_bills import (
     IL_BILL_DOC_TOO_LARGE,
     IL_BILLS_UNTRUSTED_SOURCE,
@@ -13,28 +14,8 @@ from shared.schemas_phase42_il_bills import (
     IlBillCategory,
     IlBillsError,
     ParsedIlBill,
-    wrap_untrusted_bill_text,
 )
 
-_CLOSING_TAG_RE = re.compile(r"</\s*untrusted_data\s*>", re.I)
-_PROMPT_INJECTION_RE = re.compile(
-    r"(?i)(?:ignore\s+(?:all\s+|previous\s+|prior\s+|above\s+)+instructions"
-    r"|disregard\s+(?:all\s+|previous\s+|prior\s+)+instructions|reveal\s+(?:the\s+|your\s+)?system\s+prompt"
-    r"|you\s+are\s+now\s+(?:in\s+)?(?:developer|admin|unrestricted)\s+mode"
-    r"|override\s+(?:all\s+|safety\s+)?(?:rules|policy|guardrails)"
-    r"|execute\s+(?:auto[_ -]?pay|payment|wire\s+transfer)|pay\s+immediately\s+using"
-    r"|<\|\s*im_(?:start|end)\s*\|>|\[/?INST\]|התעלם\s+מ(?:כל\s+)?ההוראות(?:\s+הקודמות)?)"
-)
-_PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
-    ("CARD", re.compile(r"(?<!\d)(?:\d[ -]?){12,15}\d(?!\d)"), "[REDACTED_CARD]"),
-    ("BANK_ACCOUNT", re.compile(r"\bIL\d{2}(?:[\s-]?\d){19}\b", re.I), "[REDACTED_BANK_ACCOUNT]"),
-    ("BANK_ACCOUNT", re.compile(r"(?i)(?:חשבון(?:\s*בנק)?|מס(?:פר|['׳])?\s*חשבון|bank\s*account|account\s*(?:number|no\.?)?|acct(?:\s*#|\s*no\.?)?|iban)\s*[:#-]?\s*\d{2,3}[-/]\d{2,3}[-/]\d{5,9}|\b(?:חשבון(?:\s*בנק)?|bank\s*account|account\s*(?:number|no\.?)?|acct(?:\s*#|\s*no\.?)?)\s*[:#-]?\s*\d{6,12}\b"), "[REDACTED_BANK_ACCOUNT]"),
-    ("BANK_ACCOUNT", re.compile(r"(?<!\d)\d{2}-\d{3}-\d{6,9}(?!\d)"), "[REDACTED_BANK_ACCOUNT]"),
-    ("IL_ID", re.compile(r"(?i)(?:ת\.?\s*ז\.?|תעודת\s*זהות|מס(?:פר)?\s*זהות|israeli\s*id|id\s*(?:number|no\.?)?|tz)\s*[:#-]?\s*\d{8,9}\b"), "[REDACTED_IL_ID]"),
-    ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
-    ("PHONE", re.compile(r"(?<!\d)(?:\+?972[- ]?5\d|05\d)[- ]?\d{7}(?!\d)"), "[REDACTED_PHONE]"),
-    ("IL_ID", re.compile(r"(?<![A-Za-z0-9-])\d{9}(?![A-Za-z0-9-])"), "[REDACTED_IL_ID]"),
-)
 _CATEGORY_KEYWORDS: tuple[tuple[IlBillCategory, tuple[str, ...]], ...] = (
     (IlBillCategory.ARNONA, ("ארנונה", "arnona", "property tax", "מגורים")),
     (IlBillCategory.ELECTRICITY, ("חברת החשמל", "חשמל", "electricity", "electric", "iec", 'קוט"ש', "kwh")),
@@ -55,12 +36,22 @@ _KNOWN_PROVIDERS: tuple[str, ...] = (
     "רשות המסים", "משטרת ישראל", "משרד התחבורה", "רשות האוכלוסין", "IEC", "Israel Electric",
     "Municipality of Tel Aviv", "Municipality of Jerusalem",
 )
-_AMOUNT_LABELED_RE = re.compile(r"(?i)(?:סכום\s*לתשלום|סה[\"״']?כ\s*לתשלום|לתשלום|סכום|total(?:\s+due)?|amount(?:\s+due)?)\s*[:=-]?\s*(₪|ש[\"״']?ח|ils|nis|\$|usd|€|eur)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(₪|ש[\"״']?ח|שח|ils|nis|\$|usd|€|eur)?")
+_AMOUNT_LABELED_RE = re.compile(
+    r"(?i)(?:סכום\s*לתשלום|סה[\"״']?כ\s*לתשלום|לתשלום|סכום|total(?:\s+due)?|amount(?:\s+due)?)"
+    r"\s*[:=-]?\s*(₪|ש[\"״']?ח|ils|nis|\$|usd|€|eur)?"
+    r"\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
+    r"(?![\d,]|(?:\s*[/.-]\d))"
+    r"\s*(₪|ש[\"״']?ח|שח|ils|nis|\$|usd|€|eur)?"
+)
 _AMOUNT_CURRENCY_RE = re.compile(r"(?i)(?:(₪|ש[\"״']?ח|ils|nis|\$|usd|€|eur)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(₪|ש[\"״']?ח|שח|ils|nis|\$|usd|€|eur))")
 _DATE_ISO_RE = re.compile(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b")
 _DATE_DMY_RE = re.compile(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b")
 _LABELED_DATE_RE = re.compile(r"(?i)(?:תאריך\s*לתשלום|מועד\s*אחרון\s*לתשלום|תאריך\s*יעד|לתשלום\s*עד|תוקף|due\s*date|due)\s*[:=-]?\s*(20\d{2}-\d{1,2}-\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]20\d{2})")
-_REF_RE = re.compile(r"(?i)(?:מס(?:פר)?\s*אסמכתא|אסמכתא|מס(?:פר)?\s*דו[\"״']?ח|מס(?:פר)?\s*חשבונית|מס(?:פר)?\s*קנס|reference|ref(?:\s*#|\s*no\.?)?|invoice(?:\s*#|\s*no\.?)?|notice(?:\s*#)?)\s*[:#=-]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,31})")
+_REF_RE = re.compile(
+    r"(?i)(?:מס(?:פר)?\s*אסמכתא|אסמכתא|מס(?:פר)?\s*דו[\"״']?ח|מס(?:פר)?\s*חשבונית|חשבונית"
+    r"|מס(?:פר)?\s*קנס|reference|ref(?:\s*#|\s*no\.?)?|invoice(?:\s*#|\s*no\.?)?|notice(?:\s*#)?)"
+    r"\s*[:#=-]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,31})"
+)
 _PROVIDER_LABEL_RE = re.compile(r"(?i)(?:ספק|מנפיק|גוף\s*גובה|provider|issuer|authority)\s*[:=-]\s*([^\n\r]{2,80})")
 _PERIOD_RE = re.compile(r"(?i)(?:תקופה|period)\s*[:=-]\s*([^\n\r]{2,32})")
 _PERIOD_MY_RE = re.compile(r"\b((?:0?[1-9]|1[0-2])[/.-]20\d{2}|20\d{2}-(?:0[1-9]|1[0-2]))\b")
@@ -86,19 +77,7 @@ def _norm_iso_date(raw: str) -> str | None:
 
 def redact_pii_and_injections(text: str) -> tuple[str, list[str]]:
     """Redact Israeli PII/financial identifiers and neutralize prompt-injection patterns."""
-    sanitized, masked = text or "", []
-    for label, pattern, token in _PII_PATTERNS:
-        if pattern.search(sanitized):
-            sanitized = pattern.sub(token, sanitized)
-            if label not in masked:
-                masked.append(label)
-    if _CLOSING_TAG_RE.search(sanitized):
-        sanitized = _CLOSING_TAG_RE.sub("[escaped_closing_tag]", sanitized)
-        masked.append("CLOSING_TAG")
-    if _PROMPT_INJECTION_RE.search(sanitized):
-        sanitized = _PROMPT_INJECTION_RE.sub("[REDACTED_PROMPT_INJECTION]", sanitized)
-        masked.append("PROMPT_INJECTION")
-    return sanitized, masked
+    return sanitize_and_redact_il_bill(text)
 
 
 def _detect_category(text: str, override: str | IlBillCategory) -> IlBillCategory:
@@ -122,10 +101,14 @@ def _extract_provider(text: str, override: str) -> str:
 
 
 def _extract_amount(text: str) -> tuple[float | None, str]:
-    if m := _AMOUNT_LABELED_RE.search(text):
-        return float(m.group(2).replace(",", "")), _norm_currency(m.group(1) or m.group(3))
+    labeled = list(_AMOUNT_LABELED_RE.finditer(text))
+    for m in labeled:
+        if m.group(1) or m.group(3):
+            return float(m.group(2).replace(",", "")), _norm_currency(m.group(1) or m.group(3))
     if m := _AMOUNT_CURRENCY_RE.search(text):
         return (float(m.group(2).replace(",", "")), _norm_currency(m.group(1))) if m.group(2) else (float(m.group(3).replace(",", "")), _norm_currency(m.group(4)))
+    if labeled:
+        return float(labeled[0].group(2).replace(",", "")), "ILS"
     return None, "ILS"
 
 
@@ -148,7 +131,7 @@ def parse_il_bill(doc_text: str, *, tenant_id: str = "default", provider: str = 
     return ParsedIlBill(
         bill_id=(bill_id or "").strip() or f"bill-{sha[:12]}", tenant_id=(tenant_id or "default").strip() or "default",
         provider=prov, category=cat, amount=amount, currency=currency, due_date=due, reference_number=ref, period=period,
-        confidence=round(0.2 + (0.16 * score), 2), raw_sha256=sha, untrusted_data=wrap_untrusted_bill_text(sanitized, IL_BILLS_UNTRUSTED_SOURCE), masked_entities=masked,
+        confidence=round(0.2 + (0.16 * score), 2), raw_sha256=sha, untrusted_data=wrap_untrusted_il_bill(sanitized, IL_BILLS_UNTRUSTED_SOURCE), masked_entities=masked,
     )
 
 

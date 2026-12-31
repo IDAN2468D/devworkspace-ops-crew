@@ -66,6 +66,7 @@ from services.hitl_service.handlers_phase18 import PHASE18_HANDLERS, build_phase
 from services.hitl_service.handlers_phase19 import PHASE19_HANDLERS, build_phase19_dry_run_preview
 from services.hitl_service.handlers_phase21 import PHASE21_HANDLERS, build_phase21_dry_run_preview
 from services.hitl_service.handlers_phase22 import PHASE22_HANDLERS, build_phase22_dry_run_preview
+from shared.il_bills_guard import is_forbidden_payment
 
 settings = get_hitl_settings()
 PHASE31_HANDLERS, build_phase31_dry_run_preview, execute_saas_secret_rotate = _p31.PHASE31_HANDLERS, _p31.build_phase31_dry_run_preview, _p31.execute_saas_secret_rotate
@@ -100,7 +101,7 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
     ):
         if action_type in h_map:
             return builder(action_type, payload)
-    if str(action_type or "").strip().lower() in _p42.s.FORBIDDEN_PAYMENT_ACTIONS:
+    if is_forbidden_payment(action_type, payload):
         return build_phase42_dry_run_preview(action_type, payload)
     return _base_build_dry_run_preview(action_type, payload)
 

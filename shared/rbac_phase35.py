@@ -13,6 +13,7 @@ PHASE35_MCP_TOOLS: frozenset[str] = frozenset({
     "k8s_cluster_ops",
     "crm_core_ops",
     "mcp_meta_broker",
+    "il_gov_bills_ops",
 })
 PHASE35_READ_ONLY_MCP_TOOLS: frozenset[str] = frozenset({
     "tlv_travel_deal_radar",
@@ -31,6 +32,8 @@ PHASE35_HITL_ACTIONS: frozenset[str] = frozenset({
     "mcp_broker_register_server",
     "mcp_broker_remove_server",
     "mcp_broker_invoke_write",
+    "il_bills_save_record",
+    "il_bills_send_appeal",
 })
 PHASE35_ADMIN_ONLY_TOOLS: frozenset[str] = frozenset({
     "saas_plan_override",
@@ -39,6 +42,7 @@ PHASE35_ADMIN_ONLY_TOOLS: frozenset[str] = frozenset({
     "k8s_scale_deployment",
     "mcp_broker_register_server",
     "mcp_broker_remove_server",
+    "il_bills_send_appeal",
 })
 PHASE35_VIEWER_ALLOWED_TOOLS: frozenset[str] = PHASE35_READ_ONLY_MCP_TOOLS | frozenset({
     "pc_computer_use_autopilot",
@@ -46,6 +50,7 @@ PHASE35_VIEWER_ALLOWED_TOOLS: frozenset[str] = PHASE35_READ_ONLY_MCP_TOOLS | fro
     "k8s_cluster_ops",
     "crm_core_ops",
     "mcp_meta_broker",
+    "il_gov_bills_ops",
 })
 PHASE35_WEBHOOK_RESTRICTED_TOOLS: frozenset[str] = (
     PHASE35_MCP_TOOLS | PHASE35_HITL_ACTIONS
