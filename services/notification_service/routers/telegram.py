@@ -56,13 +56,10 @@ async def _process_telegram_callback_query(callback_query: dict[str, Any]) -> di
         return await handle_brain_command(chat_id, sub_arg, user_role=role)
 
     if raw_data.startswith(("bills_anomalies:", "bills_renewals:", "bills_appeal:")):
-        from services.notification_service.services.il_bills_commands import handle_il_bills_command
-        prefix, bid = raw_data.split(":", 1)
-        sub_arg = "anomalies" if prefix == "bills_anomalies" else ("renewals" if prefix == "bills_renewals" else f"appeal {'' if bid.strip() == 'all' else bid.strip()}".strip())
-        role = "admin" if settings.telegram_chat_id.strip() and chat_id.strip() == settings.telegram_chat_id.strip() else "viewer"
-        if callback_query_id:
-            await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": f"/bills {sub_arg}"[:180]})
-        return await handle_il_bills_command(chat_id, sub_arg, user_role=role)
+        from services.notification_service.routers.telegram_bills_auth import (
+            handle_il_bills_callback,
+        )
+        return await handle_il_bills_callback(callback_query, api_post=api_post)
 
     if raw_data.startswith(("mcp_discover:", "mcp_health:")):
         from services.notification_service.services.mcp_broker_commands import handle_mcp_command

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Body, Header, HTTPException
 
 from services.hitl_service.db import PendingActionModel
-from services.hitl_service.executors.preview import build_dry_run_preview
+from services.hitl_service.handlers import build_dry_run_preview
 from services.hitl_service.rollback import UndoNotSupportedError, execute_rollback
 from services.hitl_service.routers.helpers import (
     TOPIC_HITL_ACTION_UNDONE,
@@ -20,7 +20,9 @@ from services.hitl_service.schemas import (
     UndoActionRequest,
 )
 from shared.events import TOPIC_HITL_ACTION_DECIDED
+from shared.il_bills_guard import is_forbidden_payment
 from shared.schemas import ApprovalDecision
+from shared.schemas_phase42_il_bills import IL_BILL_PAYMENT_FORBIDDEN
 
 router = APIRouter()
 
@@ -30,6 +32,7 @@ async def edit_pending_action(
     action_id: str,
     edit: EditActionRequest,
     x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_user_role: str | None = Header(default=None, alias="X-User-Role"),
 ) -> HITLActionResponse:
     from services.hitl_service import main as hitl_main
 
@@ -52,8 +55,21 @@ async def edit_pending_action(
                     detail=f"Action '{action_id}' is '{record.status}' and cannot be edited",
                 )
             if edit.payload is not None:
-                record.payload = dict(edit.payload)
+                if is_forbidden_payment(record.action_type, edit.payload):
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"{IL_BILL_PAYMENT_FORBIDDEN}: automatic payment action is strictly forbidden.",
+                    )
+                new_payload = {k: v for k, v in edit.payload.items() if k != "_auth_role"}
+                existing_role = (record.payload or {}).get("_auth_role")
+                if x_user_role and x_user_role.strip():
+                    new_payload["_auth_role"] = x_user_role.strip().lower()
+                elif existing_role:
+                    new_payload["_auth_role"] = existing_role
+                record.payload = new_payload
                 record.dry_run_preview = build_dry_run_preview(record.action_type, record.payload)
+            elif x_user_role and x_user_role.strip():
+                record.payload = {**(record.payload or {}), "_auth_role": x_user_role.strip().lower()}
             if edit.summary is not None:
                 record.summary = edit.summary
             if edit.reason is not None:
@@ -72,6 +88,7 @@ async def decide_action(
     action_id: str,
     decision: ApprovalDecision,
     x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_user_role: str | None = Header(default=None, alias="X-User-Role"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> HITLActionResponse:
     from services.hitl_service import main as hitl_main
@@ -103,6 +120,13 @@ async def decide_action(
             if not decision.approve:
                 record.status = HITLActionStatus.REJECTED.value
             else:
+                if is_forbidden_payment(record.action_type, record.payload):
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"{IL_BILL_PAYMENT_FORBIDDEN}: automatic payment action '{record.action_type}' is strictly forbidden.",
+                    )
+                if x_user_role and x_user_role.strip():
+                    record.payload = {**(record.payload or {}), "_auth_role": x_user_role.strip().lower()}
                 await execute_action_handler_async(record, action_id, session)
             session.commit()
             session.refresh(record)

@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.db import PendingActionModel
-from services.hitl_service.executors.preview import build_dry_run_preview
+from services.hitl_service.handlers import build_dry_run_preview
 from services.hitl_service.policy_engine import policy_engine
 from services.hitl_service.routers.helpers import (
     commit_or_return_duplicate,
@@ -32,6 +32,8 @@ from services.hitl_service.schemas import (
     HITLEnqueueRequest,
 )
 from shared.events import TOPIC_HITL_ACTION_DECIDED, TOPIC_HITL_ACTION_REQUESTED
+from shared.il_bills_guard import is_forbidden_payment
+from shared.schemas_phase42_il_bills import IL_BILL_PAYMENT_FORBIDDEN
 
 router = APIRouter()
 settings = get_hitl_settings()
@@ -52,10 +54,16 @@ def health() -> dict[str, Any]:
 async def enqueue_action(
     req: HITLEnqueueRequest,
     x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_user_role: str | None = Header(default=None, alias="X-User-Role"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> HITLActionResponse:
     from services.hitl_service import main as hitl_main
 
+    if is_forbidden_payment(req.action_type, req.payload):
+        raise HTTPException(status_code=403, detail=f"{IL_BILL_PAYMENT_FORBIDDEN}: '{req.action_type}' is forbidden.")
+    payload = {k: v for k, v in req.payload.items() if k != "_auth_role"}
+    if x_user_role and x_user_role.strip():
+        payload["_auth_role"] = x_user_role.strip().lower()
     tenant_id = resolve_tenant(x_tenant_id, req.tenant_id)
     idem_key = resolve_idempotency_key(idempotency_key, req.idempotency_key)
 
@@ -80,7 +88,7 @@ async def enqueue_action(
         )
 
     should_auto_execute = req.auto_approve or policy.auto_approved_by_preference
-    preview = build_dry_run_preview(req.action_type, req.payload)
+    preview = build_dry_run_preview(req.action_type, payload)
     action_id = str(uuid4())[:8]
 
     note = req.decision_note or (
@@ -88,7 +96,7 @@ async def enqueue_action(
     )
     record = PendingActionModel(
         action_id=action_id, tenant_id=tenant_id, agent_name=req.agent_name, action_type=req.action_type,
-        risk_level=policy.risk_level.value, summary=req.summary, payload=req.payload, dry_run_preview=preview,
+        risk_level=policy.risk_level.value, summary=req.summary, payload=payload, dry_run_preview=preview,
         decision_note=note if should_auto_execute else None,
         status=HITLActionStatus.APPROVED.value if should_auto_execute else HITLActionStatus.PENDING.value,
         idempotency_key=idem_key, ttl_seconds=policy.ttl_seconds, expires_at=policy.expires_at,

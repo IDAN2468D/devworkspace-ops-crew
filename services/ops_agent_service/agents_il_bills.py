@@ -13,6 +13,7 @@ from agno.models.google import Gemini
 
 from services.ops_agent_service.guardrails import UNTRUSTED_DATA_SYSTEM_RULE
 from shared import schemas_phase42_il_bills as s
+from shared.il_bills_guard import is_forbidden_payment
 
 NON_LEGAL_ADVICE_NOTICE = "הבהרה: מסמך זה אינו מהווה ייעוץ משפטי ואינו מחליף התייעצות עם עורך דין מוסמך."
 IL_BILLS_DOMAIN_KEYWORDS: tuple[str, ...] = (
@@ -42,7 +43,7 @@ def _finalize(act: str, raw: dict[str, Any]) -> str:
 
 def _run_il_bills(action: str, *, tenant_id: str = "default", **kwargs: Any) -> str:
     act = (action or "").strip().lower()
-    if act in s.FORBIDDEN_PAYMENT_ACTIONS:
+    if is_forbidden_payment(act, kwargs):
         return _error_json(403, s.IL_BILL_PAYMENT_FORBIDDEN, "Automatic payment is strictly disabled by policy.")
     tid = (tenant_id or "default").strip() or "default"
     payload: dict[str, Any] = {"action": act, "tenant_id": tid, "caller_role": "viewer", **{k: v for k, v in kwargs.items() if v is not None and v != ""}}

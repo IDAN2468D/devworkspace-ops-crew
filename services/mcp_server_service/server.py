@@ -2,6 +2,7 @@ import inspect
 import time
 from typing import Any
 
+import jwt
 from fastapi import FastAPI, HTTPException, Request, Response
 
 from services.mcp_server_service import elicitation_store as mcp_elicit
@@ -13,7 +14,7 @@ from services.mcp_server_service import tools_registry as mcp_tools
 from services.mcp_server_service.config import get_mcp_server_settings
 from services.mcp_server_service.resources import RESOURCE_REGISTRY
 from services.mcp_server_service.tools_registry import TOOL_REGISTRY
-from shared.auth_utils import DEFAULT_ROLE, DEFAULT_TENANT_ID, decode_jwt_token
+from shared.auth_utils import DEFAULT_ROLE, DEFAULT_TENANT_ID
 from shared.errors import register_error_handlers
 from shared.observability import register_observability
 from shared.rbac import check_mcp_tool_permission, check_permission, parse_role
@@ -35,9 +36,14 @@ def _verify_mcp_auth(request: Request, *, tool_name: str | None = None, argument
         auth_header = request.headers.get("authorization", "")
         if not auth_header.lower().startswith("bearer "):
             raise HTTPException(status_code=401, detail="Bearer JWT required for MCP Server")
-        claims = decode_jwt_token(auth_header[7:].strip(), settings.jwt_secret_key, settings.jwt_algorithm)
+        try:
+            claims = jwt.decode(auth_header[7:].strip(), settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        except jwt.PyJWTError as exc:
+            raise HTTPException(status_code=401, detail="Invalid or expired JWT token") from exc
+        tenant_id = str(claims.get("tenant_id") or "").strip()
+        if not tenant_id:
+            raise HTTPException(status_code=401, detail="JWT missing required tenant_id claim")
         role = parse_role(claims.get("role") or DEFAULT_ROLE).value
-        tenant_id = str(claims.get("tenant_id") or tenant_id)
         if tool_name is None and request.url.path not in ("/mcp", "/api/v1/mcp-server/rpc"):
             if not check_permission(role, request.method, request.url.path):
                 raise HTTPException(status_code=403, detail=f"Role '{role}' is forbidden from {request.method} {request.url.path}")
@@ -60,7 +66,7 @@ async def _invoke_tool(name: str, arguments: dict[str, Any], *, caller: str = "e
                 raise HTTPException(status_code=403, detail=f"Cross-tenant access denied for MCP tool '{name}'")
         if "tenant_id" not in call_kwargs or (name in _strict_tenant_tools and settings.auth_required):
             call_kwargs["tenant_id"] = tenant_id
-    if "caller_role" in params and "caller_role" not in call_kwargs:
+    if "caller_role" in params:
         call_kwargs["caller_role"] = role
     t0, status_label = time.perf_counter(), "ok"
     try:

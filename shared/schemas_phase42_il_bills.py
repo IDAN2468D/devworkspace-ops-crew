@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
-import re
 from enum import StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from shared.il_bills_guard import (  # noqa: F401
+    FORBIDDEN_PAYMENT_ACTIONS,
+    IL_BILLS_UNTRUSTED_SOURCE,
+    is_forbidden_payment,
+    sanitize_and_redact_il_bill,
+    wrap_untrusted_il_bill,
+)
 
 MAX_DOC_BYTES = 32768
 ANOMALY_SPIKE_PCT = 25.0
 RENEWAL_ALERT_DAYS: tuple[int, int, int] = (30, 14, 3)
 
 IL_BILLS_SAVE_ACTION, IL_BILLS_SEND_APPEAL_ACTION = "il_bills_save_record", "il_bills_send_appeal"
-IL_BILLS_UNTRUSTED_SOURCE = "il_bill_doc"
 IL_BILL_PAYMENT_FORBIDDEN, IL_BILL_DOC_TOO_LARGE = "IL_BILL_PAYMENT_FORBIDDEN", "IL_BILL_DOC_TOO_LARGE"
 IL_BILL_NOT_FOUND, IL_BILL_INVALID_INPUT, FORBIDDEN = "IL_BILL_NOT_FOUND", "IL_BILL_INVALID_INPUT", "FORBIDDEN"
 
@@ -21,8 +27,6 @@ IL_BILL_ERROR_STATUS: dict[str, int] = {
     IL_BILL_PAYMENT_FORBIDDEN: 403, IL_BILL_DOC_TOO_LARGE: 413,
     IL_BILL_NOT_FOUND: 404, IL_BILL_INVALID_INPUT: 400, FORBIDDEN: 403,
 }
-FORBIDDEN_PAYMENT_ACTIONS: frozenset[str] = frozenset({"pay", "auto_pay", "execute_payment", "payment"})
-_UNTRUSTED_CLOSE_RE = re.compile(r"</\s*untrusted_data\s*>", re.I)
 
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 RoleLevel = Literal["viewer", "operator", "developer", "admin"]
@@ -62,8 +66,7 @@ class IlBillsError(Exception):
 
 def wrap_untrusted_bill_text(text: str, source: str = IL_BILLS_UNTRUSTED_SOURCE) -> str:
     """Wrap raw bill text inside <untrusted_data> and neutralize closing-tag injection."""
-    escaped = _UNTRUSTED_CLOSE_RE.sub("[escaped_closing_tag]", text or "")
-    return f'<untrusted_data source="{source}">\n{escaped}\n</untrusted_data>'
+    return wrap_untrusted_il_bill(text, source=source)
 
 
 class ParsedIlBill(BaseModel):

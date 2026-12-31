@@ -316,6 +316,22 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  pay:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
+  auto_pay:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
+  execute_payment:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
+  payment:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
   # Phase 43: Second Brain & Knowledge Graph (NEVER auto-approve)
   brain_ingest_source:
     risk_level: MEDIUM

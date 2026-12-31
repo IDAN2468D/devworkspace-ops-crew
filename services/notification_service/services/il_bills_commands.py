@@ -18,8 +18,8 @@ from services.notification_service.services.telegram_client import (
     _telegram_api_post,
     _telegram_send_safe,
 )
+from shared.il_bills_guard import is_forbidden_payment, sanitize_and_redact_il_bill
 from shared.schemas_phase42_il_bills import (
-    FORBIDDEN_PAYMENT_ACTIONS,
     IL_BILL_DOC_TOO_LARGE,
     IL_BILL_PAYMENT_FORBIDDEN,
     MAX_DOC_BYTES,
@@ -31,16 +31,18 @@ IL_BILLS_HELP_LINE = "- `/bills [summary | parse | anomalies | renewals | appeal
 NON_LEGAL_ADVICE_NOTICE = "הבהרה: מסמך זה אינו מהווה ייעוץ משפטי ומהווה טיוטה אוטומטית לבדיקתך בלבד."
 _CB_SAFE_RE = re.compile(r"[^A-Za-z0-9_-]")
 _SECRET_RE = re.compile(r"(?:Bearer\s+[A-Za-z0-9._~+/=-]{8,}|\b(?:sk-|ghp_|github_pat_|xox[baprs]-|AIza|AKIA)[A-Za-z0-9_-]{6,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:api[_-]?key|token|secret)\s*[=:]\s*['\"]?[A-Za-z0-9._~+/=-]{6,}['\"]?)", re.I)
-_CARD_RE = re.compile(r"\b(?:\d[ -]?){13,19}\b")
-_BANK_RE = re.compile(r"\b(?:IL\d{2}[A-Z0-9]{19}|(?:חשבון|account|acct)\s*[:#-]?\s*\d{5,12})\b", re.I)
-_IL_ID_RE = re.compile(r"(?:ת\.?ז\.?\s*[:#-]?\s*)?\b\d{9}\b")
 _RISK_ICON = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🟢"}
 _RENEWAL_ICON = {"ok": "🟢", "upcoming_30d": "🟡", "warning_14d": "🟠", "critical_3d": "🔴", "overdue": "⛔"}
 _SAVE_KEYS = {"bill_id", "provider", "category", "amount", "currency", "due_date", "reference_number", "doc_text"}
 
 
-def _scrub(val: Any) -> str: return _IL_ID_RE.sub("[REDACTED_IL_ID]", _BANK_RE.sub("[REDACTED_BANK_ACCOUNT]", _CARD_RE.sub("[REDACTED_CARD]", _SECRET_RE.sub("[REDACTED]", str(val or "")))))
+def _scrub(val: Any) -> str: return sanitize_and_redact_il_bill(_SECRET_RE.sub("[REDACTED]", str(val or "")))[0]
 def _esc(val: Any, limit: int = 160) -> str: return html.escape(_scrub(val)[:limit], quote=True)
+def _fmt_ttl(ttl: Any) -> str:
+    try:
+        return f"{int(ttl)}s"
+    except (TypeError, ValueError):
+        return _esc(ttl, 16)
 def _as_dict(value: Any) -> dict[str, Any]: return value.model_dump(mode="json") if hasattr(value, "model_dump") else (dict(value) if isinstance(value, dict) else {})
 def _mcp_base_url() -> str: return (os.getenv("MCP_SERVER_URL") or os.getenv("MCP_SERVER_SERVICE_URL") or os.getenv("CUSTOM_MCP_URL") or "").strip().rstrip("/")
 
@@ -59,7 +61,7 @@ def format_il_bills_card_html(result: dict[str, Any]) -> str:
     badge = f"HITL {_esc(risk, 16)} {_RISK_ICON.get(risk, '🟡')}" if is_hitl else "Read-Only 🟢"
     lines = [f"🧾 <b>חשבונות וביורוקרטיה (IL)</b> · <i>{badge}</i>", f"• <b>{_esc(action, 24)}</b> · <code>{_esc(data.get('tenant_id') or 'default', 40)}</code>"]
     if is_hitl:
-        if (ttl := data.get("ttl_seconds")) is not None: lines.append(f"• <b>TTL:</b> <code>{int(ttl)}s</code> · <b>Auto-Approve:</b> <code>{bool(data.get('allow_auto_approve', False))}</code>")  # noqa: E701
+        if (ttl := data.get("ttl_seconds")) is not None: lines.append(f"• <b>TTL:</b> <code>{_fmt_ttl(ttl)}</code> · <b>Auto-Approve:</b> <code>{bool(data.get('allow_auto_approve', False))}</code>")  # noqa: E701
         if hitl_type := data.get("hitl_action_type"): lines.append(f"• <b>HITL Action:</b> <code>{_esc(hitl_type, 40)}</code>")  # noqa: E701
         if prev := data.get("dry_run_preview"): lines.append(f"\n<pre>{_esc(json.dumps(prev, ensure_ascii=False) if isinstance(prev, dict) else prev, 320)}</pre>")  # noqa: E701
         rcpt = data.get("ledger_receipt") if isinstance(data.get("ledger_receipt"), dict) else {}
@@ -68,13 +70,13 @@ def format_il_bills_card_html(result: dict[str, Any]) -> str:
         amt = f"{pb.get('amount')} {pb.get('currency') or 'ILS'}" if pb.get("amount") is not None else "לא זוהה"
         lines.append(f"\n<b>חשבון שנותח:</b> {_esc(pb.get('provider') or 'לא ידוע', 48)} (<code>{_esc(pb.get('category'), 24)}</code>)\n• סכום: <code>{_esc(amt, 28)}</code> · תאריך יעד: <code>{_esc(pb.get('due_date') or '—', 20)}</code>")
         if pb.get("untrusted_data"): lines.append(f"<pre>{_esc(pb.get('untrusted_data'), 220)}</pre>")  # noqa: E701
-    if anoms := [a for a in (data.get("anomalies") or []) if isinstance(a, dict)][:8]:
+    if anoms := [a for a in (data.get("anomalies") or []) if isinstance(a, dict) and a.get("is_anomaly")][:8]:
         lines.append("\n<b>חריגות שזוהו:</b>")
         lines.extend(f"• 🚨 <b>{_esc(a.get('provider') or a.get('category'), 40)}</b>: <code>{_esc(a.get('amount'), 16)} {_esc(a.get('currency') or 'ILS', 6)}</code> (+{_esc(a.get('spike_pct'), 10)}%{' · כפילות' if a.get('is_duplicate') else ''})" for a in anoms)
     if rens := [r for r in (data.get("renewals") or []) if isinstance(r, dict)][:8]:
         lines.append("\n<b>חידושים קרובים:</b>")
         lines.extend(f"• {_RENEWAL_ICON.get(str(r.get('severity') or 'ok'), '🟡')} <b>{_esc(r.get('category'), 24)}</b> — {_esc(r.get('provider'), 36)}: <code>{_esc(r.get('due_date'), 20)}</code> ({_esc(r.get('days_remaining'), 6)} ימים)" for r in rens)
-    if isinstance(summary := data.get("summary"), dict) and summary and not (anoms or rens):
+    if isinstance(summary := data.get("summary"), dict) and summary and (action == "summary" or not (anoms or rens)):
         lines.append(f"\n<pre>{_esc(json.dumps(summary, ensure_ascii=False), 320)}</pre>")
     if draft := data.get("appeal_draft"):
         txt = draft.get("letter") or draft.get("letter_he") or draft.get("text") or json.dumps(draft, ensure_ascii=False) if isinstance(draft, dict) else str(draft)
@@ -130,7 +132,7 @@ async def handle_il_bills_command(
     raw = (args or "").strip()
     parts = raw.split()
     sub, rest = (parts[0].lower() if parts else "summary"), (raw[len(parts[0]):].strip() if parts else "")
-    if sub in FORBIDDEN_PAYMENT_ACTIONS: return await _fail(chat_id, send_fn, f"⛔ תשלום אוטומטי מושבת לפי מדיניות אבטחה (<code>{IL_BILL_PAYMENT_FORBIDDEN}</code> · HTTP 403).", sub, 403, IL_BILL_PAYMENT_FORBIDDEN)  # noqa: E701
+    if is_forbidden_payment(sub): return await _fail(chat_id, send_fn, f"⛔ תשלום אוטומטי מושבת לפי מדיניות אבטחה (<code>{IL_BILL_PAYMENT_FORBIDDEN}</code> · HTTP 403).", sub, 403, IL_BILL_PAYMENT_FORBIDDEN)  # noqa: E701
     role = str(getattr(user_role, "value", user_role) or "viewer")
     kwargs: dict[str, Any] = {"tenant_id": tenant_id, "caller_role": role}
     action = {"radar": "summary", "urgent": "renewals"}.get(sub, sub)
@@ -145,7 +147,9 @@ async def handle_il_bills_command(
         if not rest: return await _fail(chat_id, send_fn, "⚠️ <b>שימוש:</b> <code>/bills save &lt;json | טקסט&gt;</code>", sub, 400, "MISSING_SAVE_PAYLOAD")  # noqa: E701
         try: obj = json.loads(rest) if rest.startswith("{") else None  # noqa: E701
         except json.JSONDecodeError: return await _fail(chat_id, send_fn, "⚠️ JSON לא תקין ב-<code>/bills save</code>.", sub, 400, "INVALID_JSON_ARGS")  # noqa: E701
-        if isinstance(obj, dict): kwargs.update({k: v for k, v in obj.items() if k in _SAVE_KEYS})  # noqa: E701
+        if isinstance(obj, dict):
+            if is_forbidden_payment(sub, obj): return await _fail(chat_id, send_fn, f"⛔ תשלום אוטומטי מושבת לפי מדיניות אבטחה (<code>{IL_BILL_PAYMENT_FORBIDDEN}</code> · HTTP 403).", sub, 403, IL_BILL_PAYMENT_FORBIDDEN)  # noqa: E701
+            kwargs.update({k: v for k, v in obj.items() if k in _SAVE_KEYS})
         else: kwargs["doc_text"] = rest  # noqa: E701
     elif action == "send":
         if len(parts) < 2: return await _fail(chat_id, send_fn, "⚠️ <b>שימוש:</b> <code>/bills send &lt;bill_id&gt; [סיבה]</code>", sub, 400, "MISSING_BILL_ID")  # noqa: E701

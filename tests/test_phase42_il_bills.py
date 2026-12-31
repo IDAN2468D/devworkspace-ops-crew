@@ -488,11 +488,377 @@ async def test_telegram_bills_commands_xss_and_callbacks(monkeypatch: pytest.Mon
     monkeypatch.setattr(notif_main, "_telegram_api_post", _fake_api)
     monkeypatch.setattr(tg_router, "_telegram_api_post", _fake_api)
     monkeypatch.setattr(bills_cmds, "_telegram_api_post", _fake_api)
-    for idx, data in enumerate(("bills_anomalies:all", "bills_renewals:all", "bills_appeal:b1"), start=1):
-        res_cb = await tg_router.telegram_callback({"callback_query": {"id": f"cb{idx}", "data": data, "from": {"id": 1}, "message": {"chat": {"id": 99}}}})
-        assert res_cb["ok"] is True
-    assert [m for m, _ in calls] == ["answerCallbackQuery", "sendMessage"] * 3
+    orig_chat_id = tg_router.settings.telegram_chat_id
+    tg_router.settings.telegram_chat_id = "99"
+    try:
+        for idx, data in enumerate(("bills_anomalies:all", "bills_renewals:all", "bills_appeal:b1"), start=1):
+            res_cb = await tg_router.telegram_callback({"callback_query": {"id": f"cb{idx}", "data": data, "from": {"id": 1}, "message": {"chat": {"id": 99}}}})
+            assert res_cb["ok"] is True
+        assert [m for m, _ in calls] == ["answerCallbackQuery", "sendMessage"] * 3
+    finally:
+        tg_router.settings.telegram_chat_id = orig_chat_id
 
     polling_src = Path("services/notification_service/routers/telegram_polling.py").read_text(encoding="utf-8")
     for prefix in ('"bills_anomalies:"', '"bills_renewals:"', '"bills_appeal:"'):
         assert prefix in polling_src
+
+
+@pytest.mark.asyncio
+async def test_telegram_bills_unauthorized_and_empty_chat_id_callbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.notification_service import main as notif_main
+    from services.notification_service.routers import telegram as tg_router
+    from services.notification_service.services import il_bills_commands as bills_cmds
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+    invoked: list[tuple[Any, ...]] = []
+
+    async def _fake_api(method: str, payload: dict[str, Any]) -> bool:
+        calls.append((method, payload))
+        return True
+
+    async def _spy_handle(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        invoked.append((args, kwargs))
+        return {"ok": True}
+
+    monkeypatch.setattr(notif_main, "_telegram_api_post", _fake_api)
+    monkeypatch.setattr(tg_router, "_telegram_api_post", _fake_api)
+    monkeypatch.setattr(bills_cmds, "_telegram_api_post", _fake_api)
+    monkeypatch.setattr(bills_cmds, "handle_il_bills_command", _spy_handle)
+
+    orig_chat_id = tg_router.settings.telegram_chat_id
+    try:
+        # Unauthorized chat.id when telegram_chat_id is configured
+        tg_router.settings.telegram_chat_id = "99"
+        res_unauth = await tg_router.telegram_callback({
+            "callback_query": {"id": "cb_u1", "data": "bills_anomalies:all", "from": {"id": 2}, "message": {"chat": {"id": 999}}}
+        })
+        assert res_unauth["ok"] is False and res_unauth["status_code"] == 403 and res_unauth["type"] == "unauthorized"
+        assert res_unauth["authorized"] is False
+        assert invoked == []
+        assert [m for m, _ in calls] == ["answerCallbackQuery"]
+        assert calls[-1][1].get("show_alert") is True
+
+        # Empty configured telegram_chat_id fails closed
+        calls.clear()
+        tg_router.settings.telegram_chat_id = ""
+        res_empty = await tg_router.telegram_callback({
+            "callback_query": {"id": "cb_u2", "data": "bills_appeal:b1", "from": {"id": 1}, "message": {"chat": {"id": 99}}}
+        })
+        assert res_empty["ok"] is False and res_empty["status_code"] == 403 and res_empty["type"] == "unauthorized"
+        assert res_empty["authorized"] is False
+        assert invoked == []
+        assert [m for m, _ in calls] == ["answerCallbackQuery"]
+        assert calls[-1][1].get("show_alert") is True
+    finally:
+        tg_router.settings.telegram_chat_id = orig_chat_id
+
+
+def test_hitl_http_payment_block_preview_redaction_and_role_spoof(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy import create_engine, func, select
+    from sqlalchemy.orm import sessionmaker
+
+    from services.hitl_service import db as hitl_db
+    from services.hitl_service import main as hitl_main
+    from services.hitl_service.db import PendingActionModel
+
+    db_file = tmp_path / "hitl_p42.db"
+    engine = create_engine(f"sqlite:///{db_file}", future=True, connect_args={"check_same_thread": False})
+    session_local = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    hitl_db.init_hitl_db(engine)
+    monkeypatch.setattr(hitl_db, "engine", engine)
+    monkeypatch.setattr(hitl_db, "SessionLocal", session_local)
+    monkeypatch.setattr(hitl_main, "get_hitl_session", lambda: session_local())
+    hitl_main.event_bus.published_events.clear()
+    hitl_main.event_bus._local_subscribers.clear()
+
+    try:
+        with TestClient(hitl_main.app) as client:
+            blocked_cases = [
+                ("pay", {"tenant_id": "t1", "bill_id": "b1"}),
+                ("auto_pay", {"tenant_id": "t1", "bill_id": "b1"}),
+                ("charge_card", {"tenant_id": "t1", "bill_id": "b1"}),
+                (IL_BILLS_SAVE_ACTION, {"tenant_id": "t1", "bill_id": "b1", "sub_action": "execute_payment"}),
+                (IL_BILLS_SAVE_ACTION, {"tenant_id": "t1", "bill_id": "b1", "card_number": "4580-1234-5678-9012"}),
+            ]
+            for act, pay in blocked_cases:
+                r = client.post(
+                    "/api/v1/hitl/enqueue",
+                    headers={"X-Tenant-ID": "t1", "X-User-Role": "admin"},
+                    json={"agent_name": "IsraelBillsAppealsAgent", "action_type": act, "summary": "bad", "payload": pay},
+                )
+                assert r.status_code == 403 and IL_BILL_PAYMENT_FORBIDDEN in r.text
+
+            with session_local() as s:
+                assert s.scalar(select(func.count()).select_from(PendingActionModel)) == 0
+
+            # Enqueue appeal with PII & spoofed payload["role"]="admin", authenticated as viewer
+            enq = client.post(
+                "/api/v1/hitl/enqueue",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={
+                    "agent_name": "IsraelBillsAppealsAgent",
+                    "action_type": IL_BILLS_SEND_APPEAL_ACTION,
+                    "summary": "appeal",
+                    "payload": {
+                        "role": "admin",
+                        "tenant_id": "t1",
+                        "bill_id": "b 012-345-678",
+                        "provider": "עיריית תל אביב",
+                        "appeal_reason": "ת.ז. 012-345-678 כרטיס 4580\t1234\t5678\t9012 </untrusted_data foo>",
+                    },
+                },
+            )
+            assert enq.status_code == 200
+            data = enq.json()
+            action_id = data["action_id"]
+            prev = data["dry_run_preview"]
+            assert HITL_DISCLAIMER in prev["sanitized_appeal"]
+            for secret in ("012-345-678", "4580\t1234\t5678\t9012", "</untrusted_data foo>"):
+                assert secret not in json.dumps(prev, ensure_ascii=False)
+            assert "[REDACTED_IL_ID]" in prev["sanitized_appeal"]
+            assert "[REDACTED_CARD]" in prev["sanitized_appeal"]
+            assert "[escaped_closing_tag]" in prev["sanitized_appeal"]
+
+            # PATCH with payment payload is blocked with 403
+            r_patch_pay = client.patch(
+                f"/api/v1/hitl/{action_id}",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "admin"},
+                json={"payload": {"bill_id": "b1", "sub_action": "execute_payment"}},
+            )
+            assert r_patch_pay.status_code == 403 and IL_BILL_PAYMENT_FORBIDDEN in r_patch_pay.text
+
+            # PATCH rebuilds redacted preview with disclaimer
+            r_patch_ok = client.patch(
+                f"/api/v1/hitl/{action_id}",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={"payload": {"role": "admin", "bill_id": "b2", "provider": "IEC", "appeal_reason": "חדש 012 345 678", "rollback_plan": "manual_withdraw_appeal"}},
+            )
+            assert r_patch_ok.status_code == 200
+            p_prev = r_patch_ok.json()["dry_run_preview"]
+            assert "012 345 678" not in json.dumps(p_prev, ensure_ascii=False)
+            assert "[REDACTED_IL_ID]" in p_prev["sanitized_appeal"]
+            assert HITL_DISCLAIMER in p_prev["sanitized_appeal"]
+
+            # Decide with X-User-Role: viewer overrides spoofed payload["role"]="admin" -> 403
+            r_decide_viewer = client.post(
+                f"/api/v1/hitl/{action_id}/decide",
+                headers={"X-Tenant-ID": "t1", "X-User-Role": "viewer"},
+                json={"approve": True, "note": "try spoof"},
+            )
+            assert r_decide_viewer.status_code == 403
+    finally:
+        engine.dispose()
+
+
+def test_shared_rbac_matrix_and_parse_role_defaults() -> None:
+    from shared.rbac import check_mcp_tool_permission, check_tool_rbac, parse_role
+    from shared.rbac_matrix import Role
+
+    assert parse_role("operator") == Role.OPERATOR
+    assert parse_role("nonexistent_role") == Role.VIEWER
+    assert parse_role(None) == Role.VIEWER
+
+    assert check_mcp_tool_permission("viewer", "il_gov_bills_ops") is True
+    ok_v, _ = check_tool_rbac("viewer", "il_gov_bills_ops", trigger_source="user")
+    assert ok_v is True
+    ok_wh, reason_wh = check_tool_rbac("admin", "il_gov_bills_ops", trigger_source="webhook")
+    assert ok_wh is False and "webhook_requires_hitl" in reason_wh
+
+    ok_save_wh, reason_save_wh = check_tool_rbac("admin", IL_BILLS_SAVE_ACTION, trigger_source="webhook")
+    assert ok_save_wh is False and "webhook_requires_hitl" in reason_save_wh
+
+    assert check_mcp_tool_permission("developer", IL_BILLS_SEND_APPEAL_ACTION) is False
+    assert check_mcp_tool_permission("operator", IL_BILLS_SEND_APPEAL_ACTION) is False
+    assert check_mcp_tool_permission("viewer", IL_BILLS_SEND_APPEAL_ACTION) is False
+    assert check_mcp_tool_permission("admin", IL_BILLS_SEND_APPEAL_ACTION) is True
+    ok_send_wh, reason_send_wh = check_tool_rbac("admin", IL_BILLS_SEND_APPEAL_ACTION, trigger_source="webhook")
+    assert ok_send_wh is False and "webhook_requires_hitl" in reason_send_wh
+
+
+@pytest.mark.asyncio
+async def test_no_auto_payment_guard_across_surfaces() -> None:
+    from shared.il_bills_guard import is_forbidden_payment
+
+    actions = ("pay_now", "exec_pay", "autopay", "paybill", "debit", "charge_card", "settle")
+    payload_cases = (
+        {"card_number": "4580-1234-5678-9012"},
+        {"cvv": "123"},
+        {"pan": "4580123456789012"},
+    )
+    store = IlBillsStore(":memory:")
+
+    for act in actions:
+        assert is_forbidden_payment(act) is True
+        r_mcp = il_gov_bills_ops(action=act, tenant_id="acme", caller_role="admin", store=store)
+        assert r_mcp["ok"] is False and r_mcp["status_code"] == 403 and r_mcp["error_code"] == IL_BILL_PAYMENT_FORBIDDEN
+        r_agent = json.loads(_run_il_bills(act, tenant_id="acme"))
+        assert r_agent["ok"] is False and r_agent["status_code"] == 403 and r_agent["error_code"] == IL_BILL_PAYMENT_FORBIDDEN
+        r_tg = await handle_il_bills_command("c1", f"{act} b1", user_role="admin", send_fn=lambda *a, **kw: _noop_async())
+        assert r_tg["ok"] is False and r_tg["status_code"] == 403 and r_tg["error_code"] == IL_BILL_PAYMENT_FORBIDDEN
+
+    for pay_kw in payload_cases:
+        assert is_forbidden_payment("save", pay_kw) is True
+        r_mcp = il_gov_bills_ops(action="save", tenant_id="acme", caller_role="admin", store=store, **pay_kw)
+        assert r_mcp["ok"] is False and r_mcp["status_code"] == 403 and r_mcp["error_code"] == IL_BILL_PAYMENT_FORBIDDEN
+        r_agent = json.loads(_run_il_bills("save", tenant_id="acme", **pay_kw))
+        assert r_agent["ok"] is False and r_agent["status_code"] == 403 and r_agent["error_code"] == IL_BILL_PAYMENT_FORBIDDEN
+        r_tg = await handle_il_bills_command("c1", f"save {json.dumps(pay_kw)}", user_role="admin", send_fn=lambda *a, **kw: _noop_async())
+        assert r_tg["ok"] is False and r_tg["status_code"] == 403 and r_tg["error_code"] == IL_BILL_PAYMENT_FORBIDDEN
+
+
+async def _noop_async() -> None:
+    return None
+
+
+def test_il_pii_redaction_closing_tags_metadata_and_hitl_doc_limit() -> None:
+    from shared.il_bills_guard import sanitize_and_redact_il_bill, wrap_untrusted_il_bill
+
+    for il_id in ("012-345-678", "012 345 678", "01234567-8"):
+        cleaned, tags = sanitize_and_redact_il_bill(f"ID {il_id}")
+        assert il_id not in cleaned and "[REDACTED_IL_ID]" in cleaned and "IL_ID" in tags
+
+    adj_clean, adj_tags = sanitize_and_redact_il_bill("12-345-6789 4580 1234 5678 9012")
+    assert adj_clean == "[REDACTED_IL_ID] [REDACTED_CARD]"
+    assert "IL_ID" in adj_tags and "CARD" in adj_tags
+
+    iban_clean, iban_tags = sanitize_and_redact_il_bill("IL62 0108 0000 0009 9999 999")
+    assert "IL62" not in iban_clean and "[REDACTED_BANK_ACCOUNT]" in iban_clean and "BANK_ACCOUNT" in iban_tags
+
+    tab_clean, tab_tags = sanitize_and_redact_il_bill("card 4580\t1234\t5678\t9012")
+    assert "4580\t1234" not in tab_clean and "[REDACTED_CARD]" in tab_clean and "CARD" in tab_tags
+
+    amex_clean, amex_tags = sanitize_and_redact_il_bill("amex 3782-822463-10005")
+    assert "3782-822463-10005" not in amex_clean and "[REDACTED_CARD]" in amex_clean and "CARD" in amex_tags
+
+    for bypass in ("< /untrusted_data>", "</untrusted_data\x00>", "</untrusted_data foo>"):
+        cleaned, tags = sanitize_and_redact_il_bill(f"before {bypass} after")
+        assert "[escaped_closing_tag]" in cleaned and "CLOSING_TAG" in tags
+        wrapped = wrap_untrusted_il_bill(bypass)
+        assert wrapped.count("</untrusted_data>") == 1
+
+    # Metadata redaction on save_record
+    store = IlBillsStore(":memory:")
+    saved = store.save_record(
+        "acme",
+        {
+            "bill_id": "id 012-345-678",
+            "provider": "IEC 4580-1234-5678-9012",
+            "reference_number": "ref 01234567-8",
+            "due_date": "2027-01-10 012 345 678",
+            "period": "IL62 0108 0000 0009 9999 999",
+            "status": "open </untrusted_data foo>",
+            "untrusted_data": "note 012-345-678",
+        },
+    )
+    for field in ("bill_id", "provider", "reference_number", "due_date", "period", "status", "untrusted_data"):
+        for secret in ("012-345-678", "4580-1234-5678-9012", "01234567-8", "012 345 678", "IL62", "</untrusted_data foo>"):
+            assert secret not in str(saved[field])
+
+    # Metadata redaction on draft_appeal_letter
+    draft = draft_appeal_letter(
+        bill_id="012-345-678",
+        provider="ספק 012 345 678",
+        due_date="2027-01-15 01234567-8",
+        reference_number="IL62 0108 0000 0009 9999 999",
+        appeal_reason="סיבה",
+        tenant_id="acme",
+    )
+    for secret in ("012-345-678", "012 345 678", "01234567-8", "IL62"):
+        assert secret not in draft["letter"]
+
+    # MAX_DOC_BYTES UTF-8 enforcement in handlers_phase42 (preview + execute)
+    oversized_he = "א" * (MAX_DOC_BYTES // 2 + 1)
+    for act in (IL_BILLS_SAVE_ACTION, IL_BILLS_SEND_APPEAL_ACTION):
+        with pytest.raises(HTTPException) as exc:
+            build_phase42_dry_run_preview(act, {"tenant_id": "t1", "bill_id": "b1", "doc_text": oversized_he})
+        assert exc.value.status_code == 413 and IL_BILL_DOC_TOO_LARGE in str(exc.value.detail)
+    with pytest.raises(HTTPException) as exec_save_exc:
+        execute_il_bills_save_record({"role": "operator", "tenant_id": "t1", "bill_id": "b1", "doc_text": oversized_he, "dry_run_preview": "ok"})
+    assert exec_save_exc.value.status_code == 413 and IL_BILL_DOC_TOO_LARGE in str(exec_save_exc.value.detail)
+    with pytest.raises(HTTPException) as exec_send_exc:
+        execute_il_bills_send_appeal({"role": "admin", "tenant_id": "t1", "bill_id": "b1", "doc_text": oversized_he, "dry_run_preview": "ok"})
+    assert exec_send_exc.value.status_code == 413 and IL_BILL_DOC_TOO_LARGE in str(exec_send_exc.value.detail)
+
+
+def test_parser_date_vs_amount_bare_ref_renewal_boundaries_and_prompt_routing() -> None:
+    sample = 'תאריך הפקה: 01/12/2026\nמועד אחרון לתשלום: 15/01/2027\nסכום לתשלום: 350 ש"ח\nחשבונית: 99887766'
+    bill = parse_il_bill(sample, tenant_id="acme")
+    assert bill.amount == pytest.approx(350.0)
+    assert bill.amount != pytest.approx(15.0)
+    assert bill.due_date == "2027-01-15"
+    assert bill.reference_number == "99887766"
+
+    store = IlBillsStore(":memory:")
+    parsed_res = il_gov_bills_ops(action="parse", doc_text=sample, tenant_id="acme", store=store)
+    assert parsed_res["ok"] is True and parsed_res["executed_write"] is False
+
+    base = date(2026, 12, 30)
+    store.save_renewal("acme", {"bill_id": "r_0", "provider": "משרד התחבורה", "category": "car_test", "due_date": base.isoformat()})
+    store.save_renewal("acme", {"bill_id": "r_15", "provider": "הראל", "category": "car_insurance", "due_date": (base + timedelta(days=15)).isoformat()})
+    by_id = {it.bill_id: it for it in list_renewals("acme", store=store, today=base, seed_defaults=False)}
+    assert by_id["r_0"].days_remaining == 0 and by_id["r_0"].severity == RenewalSeverity.CRITICAL_3D and by_id["r_0"].urgent is True
+    assert by_id["r_15"].days_remaining == 15 and by_id["r_15"].severity == RenewalSeverity.UPCOMING_30D and by_id["r_15"].urgent is False
+
+    domains = classify_domains("קיבלתי דוח חניה וחשבון ארנונה חריג תנסח לי ערעור")
+    assert "il_bills_ops" in domains
+
+
+def test_telegram_card_anomaly_filter_summary_with_renewals_and_ttl() -> None:
+    card = format_il_bills_card_html({
+        "action": "summary",
+        "tenant_id": "acme",
+        "anomalies": [
+            {"provider": "NormalCo", "category": "water", "amount": 100.0, "spike_pct": 5.0, "is_anomaly": False},
+        ],
+        "renewals": [
+            {"provider": "משרד התחבורה", "category": "car_test", "due_date": "2027-01-02", "days_remaining": 3, "severity": "critical_3d"},
+        ],
+        "summary": {"records_count": 4, "anomalies_count": 0, "renewals_count": 1},
+    })
+    assert "NormalCo" not in card
+    assert "🚨" not in card
+    assert "records_count" in card and "renewals_count" in card
+
+    hitl_card = format_il_bills_card_html({
+        "action": "send",
+        "tenant_id": "acme",
+        "risk_level": "CRITICAL",
+        "ttl_seconds": "not-a-number",
+        "hitl_action_type": IL_BILLS_SEND_APPEAL_ACTION,
+    })
+    assert "not-a-number" in hitl_card
+
+
+def test_mcp_server_jwt_tenant_required_and_caller_role_anti_spoofing(monkeypatch: pytest.MonkeyPatch) -> None:
+    import jwt
+
+    from services.mcp_server_service import server as mcp_server
+
+    monkeypatch.setattr(mcp_server.settings, "auth_required", True)
+    client = TestClient(mcp_server.app)
+
+    # JWT missing tenant_id claim rejected with 401 even if X-Tenant-ID header is set
+    no_tenant_tok = jwt.encode(
+        {"sub": "u1", "role": "viewer"},
+        mcp_server.settings.jwt_secret_key,
+        algorithm=mcp_server.settings.jwt_algorithm,
+    )
+    r_401 = client.post(
+        "/api/v1/mcp-server/tools/il_gov_bills_ops",
+        headers={"Authorization": f"Bearer {no_tenant_tok}", "X-Tenant-ID": "acme"},
+        json={"action": "summary"},
+    )
+    assert r_401.status_code == 401 and "tenant_id" in r_401.text
+
+    # Body caller_role="admin" cannot spoof JWT role="viewer"
+    viewer_tok = jwt.encode(
+        {"sub": "u2", "role": "viewer", "tenant_id": "acme"},
+        mcp_server.settings.jwt_secret_key,
+        algorithm=mcp_server.settings.jwt_algorithm,
+    )
+    r_403 = client.post(
+        "/api/v1/mcp-server/tools/il_gov_bills_ops",
+        headers={"Authorization": f"Bearer {viewer_tok}"},
+        json={"action": "send", "bill_id": "b1", "caller_role": "admin", "tenant_id": "acme"},
+    )
+    assert r_403.status_code == 403
