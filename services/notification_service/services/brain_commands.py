@@ -30,7 +30,7 @@ _RISK_ICON = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🟢
 _ERR_HE = {sb.BRAIN_SOURCE_DENIED: "מקור נדחה לפי מדיניות אבטחה (נדרש HTTPS ציבורי ללא כתובות פנימיות/SSRF).", sb.BRAIN_DEPTH_EXCEEDED: f"עומק החיפוש חורג מהמגבלה המותרת (MAX_DEPTH={sb.MAX_DEPTH}).", sb.FORBIDDEN: "אין לך הרשאה לביצוע פעולה זו (בדיקת RBAC נכשלה).", sb.BRAIN_NOT_FOUND: "הצומת או הישות המבוקשים לא נמצאו בגרף של הטנאנט."}
 
 
-def _scrub(val: Any) -> str: return sanitize_and_redact_brain_text(_SECRET_RE.sub("[REDACTED]", str(val or "")))[0]
+def _scrub(val: Any) -> str: return sanitize_and_redact_brain_text(_SECRET_RE.sub("[REDACTED]", "" if val is None else str(val)))[0]
 def _esc(val: Any, limit: int = 160) -> str: return html.escape(_scrub(val)[:limit], quote=True)
 def _safe_status(val: Any, default: int = 400) -> int:
     if isinstance(val, bool) or val is None: return default  # noqa: E701
@@ -46,6 +46,20 @@ def _error_card(code: str, status: Any, detail: str = "") -> str: return f"⛔ {
 def _build_brain_markup(query_hint: str = "") -> dict[str, Any]:
     tok = _CB_SAFE_RE.sub("", (query_hint or "all").lower())[:28] or "all"
     return {"inline_keyboard": [[{"text": t, "callback_data": cb[:64]} for t, cb in (("🧠 סיכום", "brain_digest:7"), ("⚠️ סתירות", "brain_contra:all"), ("🔍 שאילתה", f"brain_query:{tok}"))]]}
+
+
+def _format_brain_digest(digest: dict[str, Any]) -> list[str]:
+    days, nodes_n = _esc(digest.get("days", 7), 8), _esc(digest.get("node_count", 0), 8)
+    edges_n, contras_n = _esc(digest.get("edge_count", 0), 8), _esc(digest.get("contradictions_count", 0), 8)
+    out = ["\n<b>סיכום תקופתי:</b>", f"• טווח: <code>{days}</code> ימים · צמתים: <code>{nodes_n}</code> · קשרים: <code>{edges_n}</code> · סתירות: <code>{contras_n}</code>"]
+    if hubs := [h for h in (digest.get("top_hubs") or [])][:3]:
+        out.append("• <b>צמתים מרכזיים:</b> " + ", ".join(_esc(h.get("label") or h.get("node_id") if isinstance(h, dict) else h, 28) for h in hubs))
+    if recent := [r for r in (digest.get("recent_additions") or [])][:3]:
+        out.append("• <b>תוספות אחרונות:</b> " + ", ".join(_esc(r.get("label") or r.get("node_id") if isinstance(r, dict) else r, 28) for r in recent))
+    if digest.get("truncated"): out.append("• <i>תוצאות חלקיות — הוצגו הפריטים הראשונים.</i>")  # noqa: E701
+    if not digest.get("node_count") and not digest.get("edge_count"):
+        out.append("• <i>הגרף ריק עדיין — הוסף מקור עם <code>/brain ingest &lt;https_url&gt; [טקסט]</code></i>")
+    return out
 
 
 def format_brain_card_html(result: dict[str, Any]) -> str:
@@ -72,7 +86,10 @@ def format_brain_card_html(result: dict[str, Any]) -> str:
         lines.extend(["\n<b>קשרים:</b>", *(f"• <code>{_esc(e.get('source_node_id'), 24)}</code> —[{_esc(e.get('relation'), 24)}]→ <code>{_esc(e.get('target_node_id'), 24)}</code>" for e in edges)])
     if contras := list(data.get("contradictions") or [])[:8]:
         lines.extend([f"\n<b>סתירות בגרף ({len(contras)}):</b>", *(f"• ⚠️ {_esc(json.dumps(c, ensure_ascii=False) if isinstance(c, dict) else c, 140)}" for c in contras)])
-    if isinstance(digest := data.get("digest"), dict) and digest: lines.append(f"\n<b>סיכום תקופתי:</b>\n<pre>{_esc(json.dumps(digest, ensure_ascii=False), 320)}</pre>")  # noqa: E701
+    elif action == "contradictions" and not is_hitl: lines.append("\n✅ <i>לא נמצאו סתירות בגרף.</i>")  # noqa: E701
+    if isinstance(digest := data.get("digest"), dict) and digest: lines.extend(_format_brain_digest(digest))  # noqa: E701
+    elif action == "query" and not is_hitl and not (nodes or edges or path):
+        lines.append("\n<i>לא נמצאו צמתים או קשרים תואמים — נסה <code>/brain ingest &lt;https_url&gt; [טקסט]</code>.</i>")
     if untrusted := str(data.get("untrusted_data") or "").strip(): lines.append(f"\n<pre>{_esc(untrusted, 240)}</pre>")  # noqa: E701
     if masked := data.get("masked_entities"): lines.append(f"🧹 <i>צונזרו {len(masked)} פריטי PII/סודות.</i>")  # noqa: E701
     if msg := str(data.get("message") or "").strip(): lines.append(f"ℹ️ {_esc(msg, 180)}")  # noqa: E701
