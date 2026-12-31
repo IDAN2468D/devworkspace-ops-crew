@@ -11,13 +11,33 @@ from services.ops_agent_service.agents_browser_use import (
     BROWSER_OPS_DOMAIN_KEYWORDS,
     build_browser_domain_agents,
 )
+from services.ops_agent_service.agents_career import (
+    CAREER_DOMAIN_KEYWORDS,
+    build_career_domain_agents,
+)
+from services.ops_agent_service.agents_contract import (
+    CONTRACT_DOMAIN_KEYWORDS,
+    build_contract_domain_agents,
+)
 from services.ops_agent_service.agents_crm_ops import (
     CRM_OPS_DOMAIN_KEYWORDS,
     build_crm_domain_agents,
 )
+from services.ops_agent_service.agents_deals_il import (
+    DEALS_IL_DOMAIN_KEYWORDS,
+    build_deals_il_domain_agents,
+)
+from services.ops_agent_service.agents_documents import (
+    DOCUMENTS_DOMAIN_KEYWORDS,
+    build_documents_domain_agents,
+)
 from services.ops_agent_service.agents_il_bills import (
     IL_BILLS_DOMAIN_KEYWORDS,
     build_il_bills_domain_agents,
+)
+from services.ops_agent_service.agents_israel_lifeops import (
+    ISRAEL_LIFEOPS_DOMAIN_KEYWORDS,
+    build_israel_lifeops_domain_agents,
 )
 from services.ops_agent_service.agents_k8s_ops import (
     K8S_OPS_DOMAIN_KEYWORDS,
@@ -34,6 +54,10 @@ from services.ops_agent_service.agents_meeting_autopilot import (
 from services.ops_agent_service.agents_pc_autopilot import (
     PC_AUTOPILOT_DOMAIN_KEYWORDS,
     build_pc_autopilot_domain_agents,
+)
+from services.ops_agent_service.agents_pc_ops import (
+    PC_OPS_DOMAIN_KEYWORDS,
+    build_pc_ops_domain_agents,
 )
 from services.ops_agent_service.agents_second_brain import (
     SECOND_BRAIN_DOMAIN_KEYWORDS,
@@ -67,6 +91,26 @@ PHASE35_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 
+EXTENSION_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "career": CAREER_DOMAIN_KEYWORDS,
+    "pc_ops": PC_OPS_DOMAIN_KEYWORDS,
+    "documents": (*DOCUMENTS_DOMAIN_KEYWORDS, *CONTRACT_DOMAIN_KEYWORDS),
+    "israel_lifeops": (*ISRAEL_LIFEOPS_DOMAIN_KEYWORDS, *DEALS_IL_DOMAIN_KEYWORDS),
+}
+
+
+def build_extension_domain_agents(domain: str, make_model: Callable[[], Gemini]) -> list[Agent]:
+    """Return Phase 18-34 specialist domain agents matching the selected domain."""
+    return [
+        *build_pc_ops_domain_agents(domain, make_model),
+        *build_documents_domain_agents(domain, make_model),
+        *build_israel_lifeops_domain_agents(domain, make_model),
+        *build_deals_il_domain_agents(domain, make_model),
+        *build_contract_domain_agents(domain, make_model),
+        *build_career_domain_agents(domain, make_model),
+    ]
+
+
 def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -> list[Agent]:
     """Return Phase 35-43 specialist agents (#40-#50) matching the selected domain."""
     return [
@@ -84,4 +128,9 @@ def build_phase35_domain_agents(domain: str, make_model: Callable[[], Gemini]) -
     ]
 
 
-__all__ = ["PHASE35_DOMAIN_KEYWORDS", "build_phase35_domain_agents"]
+__all__ = [
+    "EXTENSION_DOMAIN_KEYWORDS",
+    "PHASE35_DOMAIN_KEYWORDS",
+    "build_extension_domain_agents",
+    "build_phase35_domain_agents",
+]

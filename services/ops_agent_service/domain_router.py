@@ -10,35 +10,11 @@ from agno.models.google import Gemini
 
 from services.ops_agent_service import domain_router_phase35 as _dr35
 from services.ops_agent_service.agents_business import build_business_agents
-from services.ops_agent_service.agents_career import (
-    CAREER_DOMAIN_KEYWORDS,
-    build_career_domain_agents,
-)
-from services.ops_agent_service.agents_contract import (
-    CONTRACT_DOMAIN_KEYWORDS,
-    build_contract_domain_agents,
-)
 from services.ops_agent_service.agents_core import build_core_agents
 from services.ops_agent_service.agents_creative_sales import build_creative_sales_agents
-from services.ops_agent_service.agents_deals_il import (
-    DEALS_IL_DOMAIN_KEYWORDS,
-    build_deals_il_domain_agents,
-)
-from services.ops_agent_service.agents_documents import (
-    DOCUMENTS_DOMAIN_KEYWORDS,
-    build_documents_domain_agents,
-)
 from services.ops_agent_service.agents_finance_markets import build_finance_markets_agents
 from services.ops_agent_service.agents_governance import build_governance_agents
-from services.ops_agent_service.agents_israel_lifeops import (
-    ISRAEL_LIFEOPS_DOMAIN_KEYWORDS,
-    build_israel_lifeops_domain_agents,
-)
 from services.ops_agent_service.agents_lifestyle import build_lifestyle_agents
-from services.ops_agent_service.agents_pc_ops import (
-    PC_OPS_DOMAIN_KEYWORDS,
-    build_pc_ops_domain_agents,
-)
 from services.ops_agent_service.agents_personal import build_personal_agents
 from services.ops_agent_service.agents_phase14 import (
     PHASE14_DOMAIN_KEYWORDS,
@@ -85,7 +61,7 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
         "homeassistant", "briefing", "chief of staff", "habit", "task", "reminder",
         "rss", "youtube", "transcript",
         "משימות", "משימה", "תזכורת", "בית חכם", "למידה", "לימודים", "בריף",
-        "בוקר", "אישי", "לו\"ז", "תמלול", *CAREER_DOMAIN_KEYWORDS,
+        "בוקר", "אישי", "לו\"ז", "תמלול", *_dr35.EXTENSION_DOMAIN_KEYWORDS["career"],
     ),
     "business_sales": (
         "crm", "lead", "deal", "sales", "hubspot", "airtable", "invoice", "receipt",
@@ -108,11 +84,15 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
         "מניה", "מניות", "תיק", "שוק ההון", "דולר", "שקל", "תקציב", "הוצאות",
         "תזרים", "פיננסים", "השקעות", "שער",
     ),
-    "pc_ops": PC_OPS_DOMAIN_KEYWORDS,
-    "documents": (*DOCUMENTS_DOMAIN_KEYWORDS, *CONTRACT_DOMAIN_KEYWORDS),
-    "israel_lifeops": (*ISRAEL_LIFEOPS_DOMAIN_KEYWORDS, *DEALS_IL_DOMAIN_KEYWORDS),
-    "browser_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["browser_ops"], "k8s_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["k8s_ops"],
-    "crm_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["crm_ops"], "mcp_broker": _dr35.PHASE35_DOMAIN_KEYWORDS["mcp_broker"], "il_bills_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["il_bills_ops"], "second_brain": _dr35.PHASE35_DOMAIN_KEYWORDS["second_brain"],
+    "pc_ops": _dr35.EXTENSION_DOMAIN_KEYWORDS["pc_ops"],
+    "documents": _dr35.EXTENSION_DOMAIN_KEYWORDS["documents"],
+    "israel_lifeops": _dr35.EXTENSION_DOMAIN_KEYWORDS["israel_lifeops"],
+    "browser_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["browser_ops"],
+    "k8s_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["k8s_ops"],
+    "crm_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["crm_ops"],
+    "mcp_broker": _dr35.PHASE35_DOMAIN_KEYWORDS["mcp_broker"],
+    "il_bills_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["il_bills_ops"],
+    "second_brain": _dr35.PHASE35_DOMAIN_KEYWORDS["second_brain"],
 }
 
 
@@ -188,12 +168,7 @@ def build_domain_members(
             _add(build_lifestyle_agents(make_model(), mcp_bundle))
         elif domain == "finance":
             _add(build_finance_markets_agents(make_model(), mcp_bundle))
-        _add(build_pc_ops_domain_agents(domain, make_model))
-        _add(build_documents_domain_agents(domain, make_model))
-        _add(build_israel_lifeops_domain_agents(domain, make_model))
-        _add(build_deals_il_domain_agents(domain, make_model))
-        _add(build_contract_domain_agents(domain, make_model))
-        _add(build_career_domain_agents(domain, make_model))
+        _add(_dr35.build_extension_domain_agents(domain, make_model))
         _add(build_phase14_domain_agents(domain, make_model, mcp_bundle))
         _add(_dr35.build_phase35_domain_agents(domain, make_model))
 
