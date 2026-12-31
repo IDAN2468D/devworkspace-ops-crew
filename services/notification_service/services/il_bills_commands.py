@@ -36,7 +36,7 @@ _RENEWAL_ICON = {"ok": "🟢", "upcoming_30d": "🟡", "warning_14d": "🟠", "c
 _SAVE_KEYS = {"bill_id", "provider", "category", "amount", "currency", "due_date", "reference_number", "doc_text"}
 
 
-def _scrub(val: Any) -> str: return sanitize_and_redact_il_bill(_SECRET_RE.sub("[REDACTED]", str(val or "")))[0]
+def _scrub(val: Any) -> str: return sanitize_and_redact_il_bill(_SECRET_RE.sub("[REDACTED]", "" if val is None else str(val)))[0]
 def _esc(val: Any, limit: int = 160) -> str: return html.escape(_scrub(val)[:limit], quote=True)
 def _fmt_ttl(ttl: Any) -> str:
     try:
@@ -50,6 +50,17 @@ def _mcp_base_url() -> str: return (os.getenv("MCP_SERVER_URL") or os.getenv("MC
 def _build_il_bills_markup(bill_id: str = "") -> dict[str, Any]:
     bid = _CB_SAFE_RE.sub("", (bill_id or "all").lower())[:28] or "all"
     return {"inline_keyboard": [[{"text": t, "callback_data": f"{p}:{bid}"[:64]} for t, p in (("🚨 חריגות", "bills_anomalies"), ("📅 חידושים", "bills_renewals"), ("📝 ערעור", "bills_appeal"))]]}
+
+
+def _format_bills_summary(summary: dict[str, Any]) -> list[str]:
+    parts: list[str] = []
+    if (rec := summary.get("total_records", summary.get("records_count"))) is not None: parts.append(f"חשבונות: <code>{_esc(rec, 8)}</code>")  # noqa: E701
+    if (chk := summary.get("checked")) is not None: parts.append(f"נבדקו: <code>{_esc(chk, 8)}</code>")  # noqa: E701
+    if (anom := summary.get("anomalies_count")) is not None: parts.append(f"חריגות: <code>{_esc(anom, 8)}</code>")  # noqa: E701
+    if (dup := summary.get("duplicates_count")) is not None: parts.append(f"כפילויות: <code>{_esc(dup, 8)}</code>")  # noqa: E701
+    if (ren := summary.get("total_renewals", summary.get("renewals_count", summary.get("total")))) is not None: parts.append(f"חידושים: <code>{_esc(ren, 8)}</code>")  # noqa: E701
+    if (urg := summary.get("urgent_renewals_count", summary.get("urgent_count"))) is not None: parts.append(f"דחופים: <code>{_esc(urg, 8)}</code>")  # noqa: E701
+    return ["\n<b>סיכום:</b>", "• " + " · ".join(parts)] if parts else [f"\n<pre>{_esc(json.dumps(summary, ensure_ascii=False), 320)}</pre>"]
 
 
 def format_il_bills_card_html(result: dict[str, Any]) -> str:
@@ -73,11 +84,14 @@ def format_il_bills_card_html(result: dict[str, Any]) -> str:
     if anoms := [a for a in (data.get("anomalies") or []) if isinstance(a, dict) and a.get("is_anomaly")][:8]:
         lines.append("\n<b>חריגות שזוהו:</b>")
         lines.extend(f"• 🚨 <b>{_esc(a.get('provider') or a.get('category'), 40)}</b>: <code>{_esc(a.get('amount'), 16)} {_esc(a.get('currency') or 'ILS', 6)}</code> (+{_esc(a.get('spike_pct'), 10)}%{' · כפילות' if a.get('is_duplicate') else ''})" for a in anoms)
+    elif action == "anomalies" and not is_hitl: lines.append("\n✅ <i>לא נמצאו חריגות או כפילויות חיוב.</i>")  # noqa: E701
     if rens := [r for r in (data.get("renewals") or []) if isinstance(r, dict)][:8]:
         lines.append("\n<b>חידושים קרובים:</b>")
         lines.extend(f"• {_RENEWAL_ICON.get(str(r.get('severity') or 'ok'), '🟡')} <b>{_esc(r.get('category'), 24)}</b> — {_esc(r.get('provider'), 36)}: <code>{_esc(r.get('due_date'), 20)}</code> ({_esc(r.get('days_remaining'), 6)} ימים)" for r in rens)
     if isinstance(summary := data.get("summary"), dict) and summary and (action == "summary" or not (anoms or rens)):
-        lines.append(f"\n<pre>{_esc(json.dumps(summary, ensure_ascii=False), 320)}</pre>")
+        lines.extend(_format_bills_summary(summary))
+        if summary.get("total_records", summary.get("records_count")) == 0 and not (anoms or rens):
+            lines.append("• <i>אין חשבונות שמורים עדיין — שלח <code>/bills parse &lt;טקסט חשבון&gt;</code>.</i>")
     if draft := data.get("appeal_draft"):
         txt = draft.get("letter") or draft.get("letter_he") or draft.get("text") or json.dumps(draft, ensure_ascii=False) if isinstance(draft, dict) else str(draft)
         lines.append(f"\n<b>טיוטת ערעור (מצונזרת):</b>\n<pre>{_esc(txt, 500)}</pre>")

@@ -817,7 +817,16 @@ def test_telegram_card_anomaly_filter_summary_with_renewals_and_ttl() -> None:
     })
     assert "NormalCo" not in card
     assert "🚨" not in card
-    assert "records_count" in card and "renewals_count" in card
+    assert "חשבונות: <code>4</code>" in card and "חידושים: <code>1</code>" in card
+    assert "{" not in card
+
+    empty_anom = format_il_bills_card_html({"action": "anomalies", "tenant_id": "acme", "anomalies": []})
+    assert "לא נמצאו חריגות" in empty_anom
+
+    from services.notification_service.services.telegram_bot_menu import get_telegram_bot_commands
+
+    menu_cmds = {item["command"] for item in get_telegram_bot_commands()}
+    assert {"bills", "brain"} <= menu_cmds
 
     hitl_card = format_il_bills_card_html({
         "action": "send",

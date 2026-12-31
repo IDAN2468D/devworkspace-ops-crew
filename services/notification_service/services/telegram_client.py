@@ -97,22 +97,10 @@ async def _telegram_send_photo(
 
 async def _register_telegram_bot_commands() -> None:
     """Register bot slash-command menu in Telegram mobile/desktop UI."""
-    commands = [
-        {"command": "help", "description": "מדריך שימוש ופקודות הבוט"},
-        {"command": "task", "description": "הרצת משימה מיידית בביצוע אוטומטי"},
-        {"command": "schedule", "description": "יצירת משימה מתוזמנת (שעה / דקות / Cron)"},
-        {"command": "jobs", "description": "רשימת כל המשימות המתוזמנות"},
-        {"command": "trigger", "description": "הפעלה מיידית של משימה מתוזמנת לפי מזהה"},
-        {"command": "deletejob", "description": "מחיקת משימה מתוזמנת לפי מזהה"},
-        {"command": "pending", "description": "צפייה בפעולות ממתינות בתור HITL"},
-        {"command": "call", "description": "🎙️ שיחה קולית ליצירת משימות"},
-        {"command": "avatar", "description": "פתיחת אוואטר מדבר חי (Simli Mini App)"},
-        {"command": "voice", "description": "הפעלה/כיבוי של מענה קולי אוטומטי בטלגרם"},
-        {"command": "email", "description": "הפעלה/כיבוי של התראות מייל אוטומטיות על פעולות"},
-        {"command": "clear", "description": "ניקוי זיכרון השיחה של הצ'אט"},
-    ]
+    from services.notification_service.services.telegram_bot_menu import get_telegram_bot_commands
+
     api_post = resolve_hook("_telegram_api_post", _telegram_api_post)
-    await api_post("setMyCommands", {"commands": commands})
+    await api_post("setMyCommands", {"commands": get_telegram_bot_commands()})
 
 
 def _is_authorized_telegram_chat(chat_id: str) -> bool:

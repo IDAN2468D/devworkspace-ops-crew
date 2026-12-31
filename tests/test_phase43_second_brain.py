@@ -902,3 +902,17 @@ def test_telegram_brain_card_safety_and_exact_prompt_routing() -> None:
 
     domains = classify_domains("איך מה ששמרתי על Zero-Trust קשור לפרויקטים שלי בגרף הידע?")
     assert "second_brain" in domains
+
+    digest_card = format_brain_card_html({
+        "action": "digest",
+        "tenant_id": "default",
+        "digest": {"days": 7, "node_count": 0, "edge_count": 0, "contradictions_count": 0, "top_hubs": [], "recent_additions": [], "truncated": False},
+    })
+    assert "צמתים: <code>0</code>" in digest_card and "קשרים: <code>0</code>" in digest_card
+    assert "/brain ingest" in digest_card and "{" not in digest_card
+
+    query_empty = format_brain_card_html({"action": "query", "tenant_id": "default", "nodes": [], "edges": []})
+    assert "לא נמצאו צמתים" in query_empty
+
+    contra_empty = format_brain_card_html({"action": "contradictions", "tenant_id": "default", "contradictions": []})
+    assert "לא נמצאו סתירות" in contra_empty
