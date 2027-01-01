@@ -1,0 +1,197 @@
+# Phase 39: cross-namespace least-privilege Roles/RoleBindings for the
+# k8s-ops ServiceAccounts (defined in infra/k8s/base/rbac-k8s-ops.yaml).
+# Kept outside base: base's namespace transformer would rewrite every
+# Role/RoleBinding into devworkspace-ops-crew and collide. Included via
+# infra/k8s/rbac/kustomization.yaml from the local/prod overlays.
+---
+# Namespace: socialflow
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-readonly
+  namespace: socialflow
+  labels:
+    app.kubernetes.io/component: k8s-ops-readonly
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-readonly
+  namespace: socialflow
+  labels:
+    app.kubernetes.io/component: k8s-ops-readonly
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-readonly
+    namespace: devworkspace-ops-crew
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-readonly
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-mutator
+  namespace: socialflow
+  labels:
+    app.kubernetes.io/component: k8s-ops-mutator
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-mutator
+  namespace: socialflow
+  labels:
+    app.kubernetes.io/component: k8s-ops-mutator
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-mutator
+    namespace: devworkspace-ops-crew
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-mutator
+---
+# Namespace: wanderlust
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-readonly
+  namespace: wanderlust
+  labels:
+    app.kubernetes.io/component: k8s-ops-readonly
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-readonly
+  namespace: wanderlust
+  labels:
+    app.kubernetes.io/component: k8s-ops-readonly
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-readonly
+    namespace: devworkspace-ops-crew
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-readonly
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-mutator
+  namespace: wanderlust
+  labels:
+    app.kubernetes.io/component: k8s-ops-mutator
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-mutator
+  namespace: wanderlust
+  labels:
+    app.kubernetes.io/component: k8s-ops-mutator
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-mutator
+    namespace: devworkspace-ops-crew
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-mutator
+---
+# Namespace: default
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-readonly
+  namespace: default
+  labels:
+    app.kubernetes.io/component: k8s-ops-readonly
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-readonly
+  namespace: default
+  labels:
+    app.kubernetes.io/component: k8s-ops-readonly
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-readonly
+    namespace: devworkspace-ops-crew
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-readonly
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-mutator
+  namespace: default
+  labels:
+    app.kubernetes.io/component: k8s-ops-mutator
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-mutator
+  namespace: default
+  labels:
+    app.kubernetes.io/component: k8s-ops-mutator
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-mutator
+    namespace: devworkspace-ops-crew
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-mutator

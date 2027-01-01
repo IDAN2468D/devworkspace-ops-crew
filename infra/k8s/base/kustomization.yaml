@@ -5,6 +5,7 @@ namespace: devworkspace-ops-crew
 
 resources:
   - namespace.yaml
+  - rbac-k8s-ops.yaml
   - configmap.yaml
   - infra/postgres.yaml
   - infra/mongodb.yaml

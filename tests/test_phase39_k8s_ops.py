@@ -68,6 +68,9 @@ from shared.schemas_phase39_k8s import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RBAC_YAML_PATH = REPO_ROOT / "infra" / "k8s" / "base" / "rbac-k8s-ops.yaml"
+RBAC_CROSS_NS_YAML_PATH = (
+    REPO_ROOT / "infra" / "k8s" / "rbac" / "rbac-cross-namespace.yaml"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -439,8 +442,13 @@ async def test_telegram_k8s_commands_html_xss_highlight_and_buttons() -> None:
 
 
 def test_rbac_k8s_ops_yaml_least_privilege_audit() -> None:
-    assert RBAC_YAML_PATH.exists()
-    docs = [d for d in yaml.safe_load_all(RBAC_YAML_PATH.read_text(encoding="utf-8")) if d]
+    assert RBAC_YAML_PATH.exists() and RBAC_CROSS_NS_YAML_PATH.exists()
+    docs = [
+        d
+        for path in (RBAC_YAML_PATH, RBAC_CROSS_NS_YAML_PATH)
+        for d in yaml.safe_load_all(path.read_text(encoding="utf-8"))
+        if d
+    ]
     sas = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "ServiceAccount"}
     assert set(sas) == {"k8s-ops-readonly", "k8s-ops-mutator"}
 
@@ -477,6 +485,16 @@ def test_rbac_k8s_ops_yaml_least_privilege_audit() -> None:
     assert ro_namespaces == ALLOWED_NAMESPACES
     assert mut_namespaces == ALLOWED_NAMESPACES
     assert {b["metadata"]["namespace"] for b in bindings} == ALLOWED_NAMESPACES
+
+    base_kustomization = (
+        REPO_ROOT / "infra" / "k8s" / "base" / "kustomization.yaml"
+    ).read_text(encoding="utf-8")
+    assert "rbac-k8s-ops.yaml" in base_kustomization
+    for overlay in ("local", "prod"):
+        overlay_kustomization = (
+            REPO_ROOT / "infra" / "k8s" / "overlays" / overlay / "kustomization.yaml"
+        ).read_text(encoding="utf-8")
+        assert "../../rbac" in overlay_kustomization
 
 
 def test_shared_rbac_and_mcp_http_viewer_access() -> None:

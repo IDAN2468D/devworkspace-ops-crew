@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - ../../rbac
   - hpa.yaml
   - pdb.yaml
   - network-policy.yaml
