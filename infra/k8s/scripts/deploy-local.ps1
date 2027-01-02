@@ -35,7 +35,8 @@ $Services = @(
     "memory_consolidation_service",
     "israel_lifeops_service",
     "billing_service",
-    "oref_alerts_service"
+    "oref_alerts_service",
+    "crm_service"
 )
 
 Write-Host "==> Verifying Kubernetes cluster connectivity..." -ForegroundColor Cyan
