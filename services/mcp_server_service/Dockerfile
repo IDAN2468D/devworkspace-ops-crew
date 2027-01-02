@@ -53,6 +53,7 @@ COPY services/auth_service/tenant_models.py ./services/auth_service/tenant_model
 COPY services/auth_service/vault_crypto.py ./services/auth_service/vault_crypto.py
 COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
 COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py
+COPY services/oref_alerts_service/__init__.py services/oref_alerts_service/v3_corridor.py ./services/oref_alerts_service/
 COPY services/mcp_server_service ./services/mcp_server_service
 
 RUN mkdir -p /app/data
