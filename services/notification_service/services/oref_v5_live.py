@@ -147,24 +147,37 @@ def parse_and_eval_route(toks: list[str], *, shelters: list[dict[str, Any]] | No
 
 
 async def fetch_and_eval_route(toks: list[str], *, lifeops_url: str | None = None, transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
-    """Enrich `/oref route` with israel-lifeops-service shelters when reachable, else cached."""
+    """Enrich `/oref route` with the 14,979-shelter national DB (plus fallback cached list)."""
     heading, origin, max_dist_m, label = _parse_route_params(toks)
-    base_pool = [*(dict(s) for s in DEFAULT_OFFLINE_SHELTERS), *(dict(s) for s in _EXTRA_CACHED_SHELTERS)]
-    seen = {str(s.get("id")) for s in base_pool}
+    base_pool: list[dict[str, Any]] = []
+    seen: set[str] = set()
     live_mode = "offline_cached"
+    root = (lifeops_url or _lifeops_base_url()).rstrip("/")
     try:
-        async with httpx.AsyncClient(timeout=2.0, transport=transport) as client:
-            resp = await client.get(f"{(lifeops_url or _lifeops_base_url()).rstrip('/')}/api/v1/lifeops/shelters", params={"lat": origin["lat"], "lng": origin["lng"], "limit": 10})
-            resp.raise_for_status()
-            payload = resp.json()
-            for sh in payload.get("shelters") or []:
-                if isinstance(sh, dict) and sh.get("lat") is not None and sh.get("lng") is not None and str(sh.get("id")) not in seen:
-                    base_pool.append(sh)
-                    seen.add(str(sh.get("id")))
-            if payload.get("mode") == "live":
-                live_mode = "live_shelters"
+        async with httpx.AsyncClient(timeout=2.5, transport=transport) as client:
+            r_nat = await client.get(f"{root}/api/v1/lifeops/shelters/national", params={"lat": origin["lat"], "lng": origin["lng"], "city": label, "limit": 40, "radius_m": max_dist_m})
+            if r_nat.status_code == 200:
+                p_nat = r_nat.json()
+                for sh in p_nat.get("shelters") or []:
+                    if isinstance(sh, dict) and sh.get("lat") is not None and sh.get("lng") is not None and str(sh.get("id")) not in seen:
+                        base_pool.append(sh)
+                        seen.add(str(sh.get("id")))
+                if base_pool:
+                    live_mode = f"national_db ({int(p_nat.get('dataset_total') or len(base_pool))})"
+            if not base_pool:
+                resp = await client.get(f"{root}/api/v1/lifeops/shelters", params={"lat": origin["lat"], "lng": origin["lng"], "limit": 10})
+                resp.raise_for_status()
+                payload = resp.json()
+                for sh in payload.get("shelters") or []:
+                    if isinstance(sh, dict) and sh.get("lat") is not None and sh.get("lng") is not None and str(sh.get("id")) not in seen:
+                        base_pool.append(sh)
+                        seen.add(str(sh.get("id")))
+                if payload.get("mode") == "live":
+                    live_mode = "live_shelters"
     except Exception as exc:
         logger.debug("Shelter enrichment fallback (%s)", type(exc).__name__)
+    if not base_pool:
+        base_pool = [*(dict(s) for s in DEFAULT_OFFLINE_SHELTERS), *(dict(s) for s in _EXTRA_CACHED_SHELTERS)]
     res = evaluate_route_shields(heading_deg=heading, waypoints=[origin], shelters=base_pool, origin=origin, max_distance_m=max_dist_m)
     res.update({"max_distance_m": max_dist_m, "origin_label": label, "mode": live_mode})
     return res
