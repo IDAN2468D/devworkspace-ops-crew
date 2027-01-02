@@ -50,6 +50,8 @@ async def test_route_card_includes_waze_maps_and_location_pin_routes() -> None:
     assert rt["ok"] and rt["reply_markup"]["inline_keyboard"][0][0]["url"].startswith("https://waze.com/")
 
     def _lifeops(_req: httpx.Request) -> httpx.Response:
+        if "/shelters/national" in str(_req.url):
+            return httpx.Response(404)
         return httpx.Response(200, json={"ok": True, "mode": "live", "shelters": [{"id": "dgov-1", "name": "מקלט באר שבע ג/2", "city": "באר שבע", "lat": 31.259, "lng": 34.808, "accessible": True}]})
 
     loc_msg = {"chat": {"id": 99887766}, "from": {"id": 1, "is_bot": False}, "location": {"latitude": 31.253, "longitude": 34.791, "heading": 45}}
