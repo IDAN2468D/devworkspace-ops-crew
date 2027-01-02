@@ -16,7 +16,7 @@ from services.israel_lifeops_service.shelters_il import (
 from shared.oref_map_coords import resolve_city_coords
 from shared.schemas_phase45_oref import SAFETY_DISCLAIMER
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "israel_shelters_il.csv"
+DATA_PATH = Path(__file__).resolve().parent / "assets" / "israel_shelters_il.csv"
 DATASET_ATTRIBUTION = "dev-symbol/Israel-Shelters-Databas (MIT)"
 MAX_NATIONAL_LIMIT = 50
 MAX_NATIONAL_RADIUS_M = 50_000.0
