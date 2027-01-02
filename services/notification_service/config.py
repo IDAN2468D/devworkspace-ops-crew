@@ -67,6 +67,9 @@ class NotificationSettings(BaseSettings):
     oref_shelter_macro_enabled: bool = False
     oref_map_font_path: str = ""
     oref_countdown_edit_interval_seconds: int = 15
+    oref_video_alerts_enabled: bool = False
+    oref_sim_video_path: str = "/app/assets/oref_interception_sim.mp4"
+    oref_video_cooldown_seconds: int = 120
 
 
 @lru_cache
