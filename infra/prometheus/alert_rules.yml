@@ -231,3 +231,63 @@ groups:
         annotations:
           summary: "Continuous Red-Team Fuzzer detected a guardrail bypass"
           description: "{{ $value }} adversarial variant(s) bypassed AgentGuardrails in the last 24h."
+
+      - alert: OrefPollerDegraded
+        expr: max(oref_poller_degraded) == 1
+        for: 2m
+        labels:
+          severity: critical
+          component: oref-alerts-service
+        annotations:
+          summary: "Pikud HaOref poller entered degraded state"
+          description: "oref-alerts-service cannot reach www.oref.org.il (check Israeli IP / WAF / network)."
+
+      - alert: OrefPollerStale
+        expr: max(oref_last_poll_age_seconds) > 15
+        for: 1m
+        labels:
+          severity: critical
+          component: oref-alerts-service
+        annotations:
+          summary: "Pikud HaOref poller stopped updating"
+          description: "Last completed poll was {{ $value | printf \"%.1f\" }}s ago."
+
+      - alert: OrefUpstreamErrorsSpike
+        expr: sum(increase(oref_upstream_errors_total[5m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+          component: oref-alerts-service
+        annotations:
+          summary: "Elevated Pikud HaOref upstream fetch errors"
+          description: "{{ $value }} upstream error(s) recorded in the last 5 minutes."
+
+      - alert: OrefPollerDegradedOver60s
+        expr: max(oref_degraded_duration_seconds) > 60
+        for: 15s
+        labels:
+          severity: critical
+          component: oref-alerts-service
+        annotations:
+          summary: "Pikud HaOref poller degraded for over 60 seconds"
+          description: "oref-alerts-service has remained in degraded state for {{ $value | printf \"%.1f\" }}s."
+
+      - alert: OrefKafkaPublishFailures
+        expr: sum(increase(oref_kafka_publish_failures_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: oref-alerts-service
+        annotations:
+          summary: "Pikud HaOref Kafka publish failures detected"
+          description: "{{ $value }} Kafka publish failure(s) occurred in oref-alerts-service over the last 5 minutes."
+
+      - alert: OrefHAWebhookFailures
+        expr: sum(increase(oref_ha_webhook_total{result="error"}[10m])) > 2
+        for: 2m
+        labels:
+          severity: warning
+          component: notification-service
+        annotations:
+          summary: "Elevated Pikud HaOref Home Assistant webhook failures"
+          description: "{{ $value }} HA webhook delivery failure(s) recorded in the last 10 minutes."

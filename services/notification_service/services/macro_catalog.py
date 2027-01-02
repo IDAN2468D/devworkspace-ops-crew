@@ -62,6 +62,13 @@ DEFAULT_MACROS: dict[str, MacroDefinition] = {
             MacroStepSpec(kind="phone_open", target="youtube", label="פתיחת YouTube באנדרואיד"),
         ],
     ),
+    "shelter": MacroDefinition(
+        name="shelter",
+        description="שגרת מרחב מוגן (opt-in): השתקת מדיה, השהיית focus_guard והתראת desktop",
+        steps=[
+            MacroStepSpec(kind="shelter_routine", target="shelter", label="הפעלת שגרת מרחב מוגן"),
+        ],
+    ),
 }
 
 
@@ -115,7 +122,7 @@ def load_macro_catalog(raw_json: str = "") -> dict[str, MacroDefinition]:
 
 def classify_step_risk(step: MacroStepSpec) -> tuple[Literal["READ_ONLY", "MEDIUM"], bool]:
     """Return (risk_level, requires_hitl) for a macro step."""
-    if step.kind == "pc_open":
+    if step.kind in ("pc_open", "shelter_routine"):
         return "MEDIUM", True
     if step.kind == "phone_open":
         return "MEDIUM", False

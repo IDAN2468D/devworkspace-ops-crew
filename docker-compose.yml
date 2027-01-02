@@ -195,6 +195,8 @@ services:
       PC_GUI_MAX_WIDTH: ${PC_GUI_MAX_WIDTH:-1280}
       PC_GUI_MAX_HEIGHT: ${PC_GUI_MAX_HEIGHT:-720}
       PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
+      OREF_ALERTS_SERVICE_URL: http://oref-alerts-service:8017
+      OREF_ALERTS_TIMEOUT_SECONDS: ${OREF_ALERTS_TIMEOUT_SECONDS:-5.0}
     ports:
       - "8002:8002"
     volumes:
@@ -414,6 +416,14 @@ services:
       MCP_NOTEBOOKLM_URL: ${MCP_NOTEBOOKLM_URL:-}
       MCP_EXA_URL: ${MCP_EXA_URL:-}
       MCP_CALCOM_URL: ${MCP_CALCOM_URL:-https://mcp.cal.com}
+      OREF_ALERTS_SERVICE_URL: http://oref-alerts-service:8017
+      OREF_WEBHOOK_ENABLED: ${OREF_WEBHOOK_ENABLED:-false}
+      OREF_WEBHOOK_URL: ${OREF_WEBHOOK_URL:-}
+      OREF_WEBHOOK_TOKEN: ${OREF_WEBHOOK_TOKEN:-}
+      OREF_WEBHOOK_ALLOWLIST: ${OREF_WEBHOOK_ALLOWLIST:-}
+      OREF_SHELTER_MACRO_ENABLED: ${OREF_SHELTER_MACRO_ENABLED:-false}
+      OREF_MAP_FONT_PATH: ${OREF_MAP_FONT_PATH:-}
+      OREF_COUNTDOWN_EDIT_INTERVAL_SECONDS: ${OREF_COUNTDOWN_EDIT_INTERVAL_SECONDS:-15}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -478,6 +488,8 @@ services:
       PC_GUI_OFFLINE_MOCK: ${PC_GUI_OFFLINE_MOCK:-true}
       ISRAEL_LIFEOPS_ENABLED: ${ISRAEL_LIFEOPS_ENABLED:-true}
       ISRAEL_LIFEOPS_SERVICE_URL: http://israel-lifeops-service:8013
+      OREF_ALERTS_ENABLED: ${OREF_ALERTS_ENABLED:-true}
+      OREF_ALERTS_SERVICE_URL: http://oref-alerts-service:8017
       OFFLINE_FALLBACK: ${OFFLINE_FALLBACK:-true}
       MCP_NOTEBOOKLM_URL: ${MCP_NOTEBOOKLM_URL:-}
       MCP_EXA_URL: ${MCP_EXA_URL:-}
@@ -642,6 +654,10 @@ services:
       IL_ONTOPO_API_KEY: ${IL_ONTOPO_API_KEY:-}
       IL_PRICES_API_URL: ${IL_PRICES_API_URL:-}
       IL_PRICES_API_KEY: ${IL_PRICES_API_KEY:-}
+      IL_SHELTERS_LIVE_ENABLED: ${IL_SHELTERS_LIVE_ENABLED:-false}
+      IL_SHELTERS_API_URL: ${IL_SHELTERS_API_URL:-https://data.gov.il/api/3/action/datastore_search}
+      IL_SHELTERS_ALLOWED_HOSTS: ${IL_SHELTERS_ALLOWED_HOSTS:-data.gov.il}
+      IL_SHELTERS_RESOURCE_ID: ${IL_SHELTERS_RESOURCE_ID:-}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
@@ -699,6 +715,8 @@ services:
       AUDIT_SERVICE_URL: http://audit-service:8009
       WEBHOOK_INGESTION_SERVICE_URL: http://webhook-ingestion-service:8010
       WEBHOOK_PROXY_ENABLED: ${WEBHOOK_PROXY_ENABLED:-false}
+      OREF_ALERTS_ENABLED: ${OREF_ALERTS_ENABLED:-true}
+      OREF_ALERTS_SERVICE_URL: http://oref-alerts-service:8017
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_ENABLED: "true"
@@ -808,6 +826,49 @@ services:
       kafka:
         condition: service_healthy
 
+  oref-alerts-service:
+    build:
+      context: .
+      dockerfile: services/oref_alerts_service/Dockerfile
+    container_name: devworkspace-oref-alerts-service
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OREF_SERVICE_PORT: "${OREF_SERVICE_PORT:-8017}"
+      OREF_LIVE_ENABLED: ${OREF_LIVE_ENABLED:-false}
+      OREF_OFFLINE_FALLBACK: ${OREF_OFFLINE_FALLBACK:-true}
+      OREF_AUTO_POLL: ${OREF_AUTO_POLL:-true}
+      OREF_POLL_INTERVAL_SECONDS: ${OREF_POLL_INTERVAL_SECONDS:-1.0}
+      OREF_HTTP_TIMEOUT_SECONDS: ${OREF_HTTP_TIMEOUT_SECONDS:-5.0}
+      OREF_TARGET_CITIES: ${OREF_TARGET_CITIES:-*}
+      OREF_NOTIFY_ENABLED: ${OREF_NOTIFY_ENABLED:-false}
+      NOTIFICATION_SERVICE_URL: http://notification-service:8007
+      OREF_STATE_DB_PATH: /app/data/oref_alerts.db
+      OREF_DATABASE_URL: ${OREF_DATABASE_URL:-}
+      OREF_DB_QUERY_TIMEOUT_SECONDS: ${OREF_DB_QUERY_TIMEOUT_SECONDS:-5.0}
+      OREF_HISTORY_LIMIT: ${OREF_HISTORY_LIMIT:-100}
+      OREF_DEBOUNCE_SECONDS: ${OREF_DEBOUNCE_SECONDS:-7}
+      OREF_DEGRADED_ALERT_SECONDS: ${OREF_DEGRADED_ALERT_SECONDS:-60}
+      OREF_DEGRADED_COOLDOWN_SECONDS: ${OREF_DEGRADED_COOLDOWN_SECONDS:-900}
+      OREF_DIRECT_NOTIFY_FALLBACK: ${OREF_DIRECT_NOTIFY_FALLBACK:-true}
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8017:8017"
+    volumes:
+      - oref_alerts_data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8017/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      kafka:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   mongo_data:
@@ -816,3 +877,4 @@ volumes:
   voice_tasks_data:
   chroma_memory_data:
   billing_data:
+  oref_alerts_data:

@@ -11,6 +11,7 @@
   <script src="command_center.js?v=phase25" defer></script>
   <script src="command_center_live.js?v=phase25" defer></script>
   <script src="memory_conflicts.js?v=phase26" defer></script>
+  <script src="oref_panel.js?v=phase45" defer></script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -95,6 +96,30 @@
         </div>
         <ul id="ccMacrosList" class="event-timeline"></ul>
       </div>
+    </section>
+
+    <section class="glass-card oref-panel" id="orefPanel" aria-label="פאנל התראות פיקוד העורף">
+      <div class="panel-head">
+        <h2>התראות פיקוד העורף • Pikud HaOref Live</h2>
+        <div class="header-actions">
+          <span id="orefPollerBadge" class="cc-badge oref-state-idle">טוען...</span>
+          <span id="orefSseBadge" class="cc-badge cc-offline">מתחבר...</span>
+          <span class="count-pill" title="התראות פעילות">פעילות: <span id="orefActiveCount">0</span></span>
+        </div>
+      </div>
+      <div id="orefCategories" class="oref-categories" aria-label="התפלגות קטגוריות איום">
+        <span class="oref-cat-chip oref-cat-empty">ממתין לנתוני דוגם...</span>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-head">
+          <span>אירועים והתראות אחרונות (Masked Metadata)</span>
+          <span class="mono-meta">oref_status / triggered / cleared</span>
+        </div>
+        <ul id="orefEventsList" class="event-timeline">
+          <li class="empty-note">ממתין לנתוני פיקוד העורף מזרם ה-SSE...</li>
+        </ul>
+      </div>
+      <p id="orefDisclaimer" class="oref-disclaimer">התראות אלו נאספות מ-API לא-רשמי ואינן תחליף למערכת ההתרעה הרשמית של פיקוד העורף.</p>
     </section>
 
     <section class="glass-card stream-panel" aria-label="הפעלת זרם AG-UI">

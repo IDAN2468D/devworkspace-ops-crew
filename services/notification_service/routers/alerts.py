@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 from services.notification_service.channels import NotificationRecord
 from services.notification_service.routers.telegram import is_telegram_polling_active
 from services.notification_service.services.dispatcher import dispatcher, settings
+from services.notification_service.services.oref_map import send_telegram_oref_map
+from services.notification_service.voice_reply import send_telegram_voice_reply
 
 router = APIRouter(tags=["Alerts"])
 
@@ -21,6 +23,9 @@ class TestNotificationRequest(BaseModel):
     channels: list[str] | None = None
     dry_run_preview: str | dict[str, Any] | None = None
     debounce_key: str | None = None
+    voice_text: str | None = None
+    map_cities: list[str] | None = None
+    chat_id: str | None = None
 
 
 @router.get("/health")
@@ -64,7 +69,15 @@ async def send_test_notification(req: TestNotificationRequest) -> dict[str, Any]
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {
+    resp: dict[str, Any] = {
         "dispatched": len(records),
         "records": [r.model_dump(mode="json") for r in records],
     }
+    if req.voice_text and req.voice_text.strip():
+        target_chat = (req.chat_id or settings.telegram_chat_id or "").strip()
+        resp["voice"] = await send_telegram_voice_reply(target_chat, req.voice_text.strip(), settings)
+    if req.map_cities:
+        target_chat = (req.chat_id or settings.telegram_chat_id or "").strip()
+        cap = f"🗺️ <b>{req.title or 'מפת התרעה'}</b>\nיישובים: {', '.join(req.map_cities[:12])}"
+        resp["map"] = await send_telegram_oref_map(target_chat, settings, alert_cities=req.map_cities, caption=cap)
+    return resp

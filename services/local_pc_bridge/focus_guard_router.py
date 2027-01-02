@@ -40,15 +40,20 @@ class FocusSessionManager:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._state = FocusSessionState()
+        self._paused: bool = False
+        self._paused_at: datetime | None = None
 
     def _refresh_locked(self) -> None:
         if not self._state.active or self._state.ends_at is None:
             self._state.remaining_seconds = 0
             return
+        if self._paused:
+            return
         remaining = int((self._state.ends_at - datetime.now(UTC)).total_seconds())
         if remaining <= 0:
             self._state.active = False
             self._state.remaining_seconds = 0
+            self._paused, self._paused_at = False, None
         else:
             self._state.remaining_seconds = remaining
 
@@ -75,6 +80,7 @@ class FocusSessionManager:
         session_id = f"focus-{uuid4().hex[:8]}"
         ends_at = now + timedelta(minutes=req.duration_minutes)
         with self._lock:
+            self._paused, self._paused_at = False, None
             self._state = FocusSessionState(
                 ok=True,
                 active=True,
@@ -113,13 +119,44 @@ class FocusSessionManager:
     def record_muted(self) -> None:
         with self._lock:
             self._refresh_locked()
-            if self._state.active and self._state.muted_non_critical:
+            if self._state.active and not self._paused and self._state.muted_non_critical:
                 self._state.muted_count += 1
+
+    def pause(self, *, reason: str = "shelter_routine") -> dict[str, Any]:
+        """Safely pause an active focus session while preserving remaining time."""
+        with self._lock:
+            self._refresh_locked()
+            if not self._state.active:
+                return {"ok": True, "paused": False, "active": False, "reason": "no_active_session", "remaining_seconds": 0}
+            already = self._paused
+            if not already:
+                self._paused, self._paused_at = True, datetime.now(UTC)
+            logger.info("topic=%s event=pause session=%s reason=%s", TOPIC_PC_FOCUS_SESSION, self._state.session_id, reason)
+            return {"ok": True, "paused": True, "active": True, "already_paused": already, "reason": reason,
+                    "session_id": self._state.session_id, "remaining_seconds": self._state.remaining_seconds}
+
+    def resume(self) -> dict[str, Any]:
+        """Safely resume a paused focus session and extend ends_at by pause duration."""
+        with self._lock:
+            if not self._state.active:
+                self._paused, self._paused_at = False, None
+                return {"ok": True, "paused": False, "active": False, "reason": "no_active_session", "remaining_seconds": 0}
+            if not self._paused:
+                self._refresh_locked()
+                return {"ok": True, "paused": False, "active": True, "already_running": True,
+                        "session_id": self._state.session_id, "remaining_seconds": self._state.remaining_seconds}
+            if self._paused_at is not None and self._state.ends_at is not None:
+                self._state.ends_at = self._state.ends_at + max(timedelta(0), datetime.now(UTC) - self._paused_at)
+            self._paused, self._paused_at = False, None
+            self._refresh_locked()
+            return {"ok": True, "paused": False, "active": self._state.active, "already_running": False,
+                    "session_id": self._state.session_id, "remaining_seconds": self._state.remaining_seconds}
 
     def stop(self, *, tenant_id: str = "default") -> tuple[FocusSessionState, FocusSummary]:
         with self._lock:
             self._refresh_locked()
             prev = self._state.model_copy(deep=True)
+            self._paused, self._paused_at = False, None
             self._state = FocusSessionState(ok=True, active=False, tenant_id=tenant_id)
         summary = FocusSummary(
             event_type="stop",
@@ -136,6 +173,7 @@ class FocusSessionManager:
 
     def reset(self) -> None:
         with self._lock:
+            self._paused, self._paused_at = False, None
             self._state = FocusSessionState()
 
 

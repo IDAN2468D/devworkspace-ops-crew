@@ -58,6 +58,16 @@ class NotificationSettings(BaseSettings):
     macro_enabled: bool = True
     macro_catalog_json: str = ""
 
+    # Phase 45: Pikud HaOref Alerts v2 (Kafka consumer, opt-in HA webhook & shelter macro)
+    oref_alerts_service_url: str = "http://oref-alerts-service:8017"
+    oref_webhook_enabled: bool = False
+    oref_webhook_url: str = ""
+    oref_webhook_token: str = ""
+    oref_webhook_allowlist: str = ""
+    oref_shelter_macro_enabled: bool = False
+    oref_map_font_path: str = ""
+    oref_countdown_edit_interval_seconds: int = 15
+
 
 @lru_cache
 def get_notification_settings() -> NotificationSettings:

@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MacroStepKind = Literal["pc_open", "pc_status", "phone_open", "weather", "il_transit"]
+MacroStepKind = Literal["pc_open", "pc_status", "phone_open", "weather", "il_transit", "shelter_routine"]
 MacroStepStatus = Literal["dry_run", "ok", "pending_hitl", "blocked", "failed"]
 
 

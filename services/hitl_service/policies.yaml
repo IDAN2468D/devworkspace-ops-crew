@@ -345,4 +345,13 @@ actions:
     risk_level: CRITICAL
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 45: Pikud HaOref Alerts v2 subscription gates (NEVER auto-approve)
+  oref_subscribe_city:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  oref_unsubscribe_city:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
 

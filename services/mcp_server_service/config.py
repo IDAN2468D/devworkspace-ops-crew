@@ -47,6 +47,11 @@ class MCPServerSettings(BaseSettings):
     pc_bridge_secret: str = ""
     pc_bridge_timeout_seconds: float = 10.0
 
+    # Phase 44: Pikud HaOref Alerts MCP & Poller service
+    oref_alerts_enabled: bool = True
+    oref_alerts_service_url: str = "http://oref-alerts-service:8017"
+    oref_alerts_timeout_seconds: float = 5.0
+
 
 @lru_cache
 def get_mcp_server_settings() -> MCPServerSettings:

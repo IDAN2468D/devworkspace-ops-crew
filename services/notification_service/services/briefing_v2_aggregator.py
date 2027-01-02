@@ -14,6 +14,9 @@ from services.mcp_server_service.tools_pc_bridge import InMemoryPCBridgeClient, 
 from services.notification_service.services.dispatcher import settings
 from services.notification_service.services.il_commands import _post_or_fallback
 from services.notification_service.services.memory_commands import _fetch_facts_list
+from services.notification_service.services.oref_briefing_provider import (
+    fetch_oref_briefing_summary,
+)
 from services.notification_service.voice_summarizer import summarize_for_hebrew_voice
 from shared.schemas_briefing_v2 import BriefingMode, BriefingSection, ProactiveBriefingReport
 from shared.weather_client import fetch_tomorrow_io_summary, read_weather_env
@@ -93,19 +96,24 @@ async def _default_packages_provider() -> str:
     return "אין חבילות פעילות במעקב כרגע (Read-Only)"
 
 
-def _build_default_providers(mode: BriefingMode, city: str) -> list[tuple[str, str, SourceProvider]]:
-    if mode == "drive":
-        return [
+def _build_default_providers(mode: BriefingMode, city: str, *, include_oref: bool = True) -> list[tuple[str, str, SourceProvider]]:
+    base: list[tuple[str, str, SourceProvider]] = (
+        [
             ("weather", "תנאי דרך ומזג אוויר", lambda: _default_weather_provider(city)),
             ("il_transit", "תחבורה ציבורית", lambda: _default_transit_provider(city)),
             ("il_packages", "חבילות פעילות", _default_packages_provider),
         ]
-    return [
-        ("weather", "מזג אוויר", lambda: _default_weather_provider(city)),
-        ("memory", "תזכורות וזיכרון", _default_memory_provider),
-        ("pc_status", "בריאות מחשב", _default_pc_status_provider),
-        ("pending_hitl", "תור אישורים (HITL)", _default_pending_hitl_provider),
-    ]
+        if mode == "drive"
+        else [
+            ("weather", "מזג אוויר", lambda: _default_weather_provider(city)),
+            ("memory", "תזכורות וזיכרון", _default_memory_provider),
+            ("pc_status", "בריאות מחשב", _default_pc_status_provider),
+            ("pending_hitl", "תור אישורים (HITL)", _default_pending_hitl_provider),
+        ]
+    )
+    if include_oref:
+        base.append(("oref_summary", "התראות פיקוד העורף", lambda: fetch_oref_briefing_summary(city=city)))
+    return base
 
 
 async def _run_source(
@@ -152,9 +160,10 @@ async def build_proactive_briefing(
     clean_city = sanitize_briefing_text(city or DEFAULT_CITY, max_len=80) or DEFAULT_CITY
     bounded_timeout = max(0.05, min(float(timeout_seconds), SOURCE_TIMEOUT_SECONDS))
     overrides = providers or {}
+    include_oref = providers is None or "oref_summary" in overrides or "oref_alerts" in overrides
     results = await asyncio.gather(*[
-        _run_source(key, title, overrides.get(key, default_fn), bounded_timeout)
-        for key, title, default_fn in _build_default_providers(clean_mode, clean_city)
+        _run_source(key, title, overrides.get(key, overrides.get("oref_alerts", default_fn)) if key == "oref_summary" else overrides.get(key, default_fn), bounded_timeout)
+        for key, title, default_fn in _build_default_providers(clean_mode, clean_city, include_oref=include_oref)
     ])
     sections = [sec for sec, _ in results]
     degraded_sources = [sec.source for sec, is_deg in results if is_deg]
