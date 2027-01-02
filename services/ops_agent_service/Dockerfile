@@ -19,24 +19,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY shared ./shared
 COPY services/__init__.py ./services/__init__.py
-COPY services/mcp_server_service/__init__.py ./services/mcp_server_service/__init__.py
-COPY services/mcp_server_service/config.py ./services/mcp_server_service/config.py
-COPY services/mcp_server_service/mcp_firewall.py ./services/mcp_server_service/mcp_firewall.py
-COPY services/mcp_server_service/tools_pc_bridge.py ./services/mcp_server_service/tools_pc_bridge.py
-COPY services/mcp_server_service/tools_browser_use.py ./services/mcp_server_service/tools_browser_use.py
-COPY services/mcp_server_service/k8s_cluster_client.py ./services/mcp_server_service/k8s_cluster_client.py
-COPY services/mcp_server_service/mcp_broker_guard.py ./services/mcp_server_service/mcp_broker_guard.py
-COPY services/mcp_server_service/mcp_broker_client.py ./services/mcp_server_service/mcp_broker_client.py
-COPY services/mcp_server_service/tools_mcp_broker.py ./services/mcp_server_service/tools_mcp_broker.py
-COPY services/mcp_server_service/il_bills_parser.py ./services/mcp_server_service/il_bills_parser.py
-COPY services/mcp_server_service/il_bills_analyzer.py ./services/mcp_server_service/il_bills_analyzer.py
-COPY services/mcp_server_service/tools_il_bills.py ./services/mcp_server_service/tools_il_bills.py
-COPY services/mcp_server_service/brain_ingest_guard.py ./services/mcp_server_service/brain_ingest_guard.py
-COPY services/mcp_server_service/brain_graph_store.py ./services/mcp_server_service/brain_graph_store.py
-COPY services/mcp_server_service/tools_second_brain.py ./services/mcp_server_service/tools_second_brain.py
+COPY services/mcp_server_service/__init__.py services/mcp_server_service/config.py services/mcp_server_service/mcp_firewall.py services/mcp_server_service/tools_pc_bridge.py services/mcp_server_service/tools_browser_use.py services/mcp_server_service/k8s_cluster_client.py services/mcp_server_service/mcp_broker_guard.py services/mcp_server_service/mcp_broker_client.py services/mcp_server_service/tools_mcp_broker.py services/mcp_server_service/il_bills_parser.py services/mcp_server_service/il_bills_analyzer.py services/mcp_server_service/tools_il_bills.py services/mcp_server_service/brain_ingest_guard.py services/mcp_server_service/brain_graph_store.py services/mcp_server_service/tools_second_brain.py services/mcp_server_service/slo_evidence_guard.py services/mcp_server_service/slo_engine.py services/mcp_server_service/slo_store.py services/mcp_server_service/tools_slo_ops.py ./services/mcp_server_service/
 COPY services/crm_service ./services/crm_service
-COPY services/audit_service/__init__.py ./services/audit_service/__init__.py
-COPY services/audit_service/ledger_signer.py ./services/audit_service/ledger_signer.py
+COPY services/audit_service/__init__.py services/audit_service/ledger_signer.py ./services/audit_service/
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/ops_agent_service ./services/ops_agent_service
 

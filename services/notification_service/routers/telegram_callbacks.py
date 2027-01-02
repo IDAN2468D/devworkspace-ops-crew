@@ -28,7 +28,7 @@ CALLBACK_PREFIXES: tuple[str, ...] = (
     "edit:", "k8s_refresh:", "k8s_restart:", "crm_refresh:", "crm_advance:",
     "mcp_discover:", "mcp_health:", "bills_anomalies:", "bills_renewals:",
     "bills_appeal:", "brain_digest:", "brain_contra:", "brain_query:",
-    "oref_cmd:", "oref_prof:",
+    "oref_cmd:", "oref_prof:", "slo_burn:", "slo_timeline:", "slo_pm:",
 )
 
 
@@ -55,6 +55,11 @@ async def process_telegram_callback_query(callback_query: dict[str, Any]) -> dic
         or ""
     )
     api_post = _resolve_api_post()
+
+    if raw_data.startswith(("slo_burn:", "slo_timeline:", "slo_pm:")):
+        from services.notification_service.services.telegram_slo_auth import handle_slo_callback
+
+        return await handle_slo_callback(callback_query, api_post=api_post)
 
     if raw_data.startswith(("brain_digest:", "brain_contra:", "brain_query:")):
         from services.notification_service.routers.telegram_brain_auth import handle_brain_callback

@@ -1,9 +1,9 @@
-# Proposal: Phase 44 — Incident SLO, Error-Budget & Postmortem Ops (`incident-slo-postmortem-ops`)
+# Proposal: Phase 46 — Incident SLO, Error-Budget & Postmortem Ops (`incident-slo-postmortem-ops`)
 
 ## למה השינוי נחוץ?
-לאחר Phase 43 (`second-brain-graph-ops`), פלטפורמת `devworkspace-ops-crew` מריצה `89` כלי MCP ו-`50` סוכנים. למרות שכבר קיימים כלי ניטור תשתיות (`k8s_cluster_ops`, `IncidentSREAgent`, התראות Alertmanager ו-Grafana), עדיין חסרה יכולת מאוחדת ומבוקרת לניהול **SLO / Error-Budget Burn Rate**, בניית **ציר זמן מאוחד לאירועים (Incident Timeline)**, והפקת **טיוטת Blameless Postmortem דטרמיניסטית** עם מעקב אחר פריטי פעולה (`action_items`) והקפאת פריסות (`deploy freeze`) דרך שער HITL v2.
+לאחר Phase 43 (`second-brain-graph-ops`), Phase 44 (`oref-alerts-mcp`, MCP `#90`) ו-Phase 45 (`oref-alerts-v2`), פלטפורמת `devworkspace-ops-crew` מריצה `90` כלי MCP ו-`50` סוכנים. למרות שכבר קיימים כלי ניטור תשתיות (`k8s_cluster_ops`, `IncidentSREAgent`, התראות Alertmanager ו-Grafana), עדיין חסרה יכולת מאוחדת ומבוקרת לניהול **SLO / Error-Budget Burn Rate**, בניית **ציר זמן מאוחד לאירועים (Incident Timeline)**, והפקת **טיוטת Blameless Postmortem דטרמיניסטית** עם מעקב אחר פריטי פעולה (`action_items`) והקפאת פריסות (`deploy freeze`) דרך שער HITL v2.
 
-Phase 44 מוסיף את **MCP Tool `#90` (`slo_postmortem_ops`)**, **Agent `#51` (`IncidentSLOPostmortemAgent`, דומיין `sre_slo_ops`)**, ופקודת טלגרם **`/slo`** — ב-**100% חינם ולוקאלי** (SQLite מקומי + Mock דטרמיניסטי ל-CI, ללא PagerDuty / Datadog / Opsgenie / Incident.io בתשלום).
+Phase 46 מוסיף את **MCP Tool `#91` (`slo_postmortem_ops`)**, **Agent `#51` (`IncidentSLOPostmortemAgent`, דומיין `sre_slo_ops`)**, ופקודת טלגרם **`/slo`** — ב-**100% חינם ולוקאלי** (SQLite מקומי + Mock דטרמיניסטי ל-CI, ללא PagerDuty / Datadog / Opsgenie / Incident.io בתשלום).
 
 ## מה כולל השינוי?
 1. **מנוע SLO ו-Error-Budget מקומי (`slo_engine.py`):**
@@ -21,8 +21,9 @@ Phase 44 מוסיף את **MCP Tool `#90` (`slo_postmortem_ops`)**, **Agent `#51
    - `propose_action_item` -> `slo_create_action_item` (`MEDIUM`, `ttl_seconds=900`, `allow_auto_approve=False`, `operator+`).
    - `propose_freeze_deploys` -> `slo_freeze_deployments` (`HIGH`, `ttl_seconds=900`, `allow_auto_approve=False`, `operator+`).
    - `propose_resolve_incident` -> `slo_resolve_incident` (`CRITICAL`, `ttl_seconds=600`, `allow_auto_approve=False`, `admin` בלבד, חתימת `AuditLedgerSigner` ו-`dry_run_preview` חובה).
-5. **MCP `#90`, Agent `#51` ופקודת טלגרם `/slo`:**
-   - רישום `slo_postmortem_ops` ב-`TOOL_REGISTRY` (`89 -> 90`) עם `PHASE44_STRICT_TENANT_TOOLS` ו-`caller_role="viewer"`.
+5. **MCP `#91`, Agent `#51` ופקודת טלגרם `/slo`:**
+   - רישום `slo_postmortem_ops` ב-`TOOL_REGISTRY` (`90 -> 91`) עם `PHASE46_STRICT_TENANT_TOOLS` ו-`caller_role="viewer"`.
+   - רישום RBAC ייעודי ב-`shared/rbac_phase46_slo.py` וחיווט ב-`shared/rbac_matrix.py`.
    - הוספת `IncidentSLOPostmortemAgent` (`#51`) תחת דומיין `sre_slo_ops` ב-`domain_router_phase35.py`.
    - פקודת `/slo [status | burn | timeline | postmortem | action | freeze | resolve]` עם כרטיסי HTML מוגני XSS וכפתורי Inline.
 
@@ -31,5 +32,4 @@ Phase 44 מוסיף את **MCP Tool `#90` (`slo_postmortem_ops`)**, **Agent `#51
 - **אין שימוש בשירותי Incident Management / Observability בתשלום** (ללא PagerDuty, Opsgenie, Datadog, Incident.io או APIs ענניים בתשלום) — 100% SQLite מקומי ו-Mock דטרמיניסטי ל-CI.
 - **אין ביצוע Rollback, Restart או הקפאת פריסות אוטומטית** ללא מעבר ואישור מפורש דרך `HITL v2`.
 - **אין שמירת ראיות לא ממוסכות או חסרות עטיפת `<untrusted_data source="incident_evidence">`** במסד הנתונים או בפלט.
-- **אין עקיפה של מגבלת `200 LOC`**: כל מודול Python חדש או ערוך תחת `services/`, `shared/` ו-`evals/` חייב להישאר `<= 200 LOC` (כולל תיאום מול `server.py` לאחר מיזוג PR `#109`).
-- **Human Gate:** מסמך זה אינו מאשר מימוש קוד — נדרש אישור מפורש לפני עריכת קבצי קוד.
+- **אין עקיפה של מגבלת `200 LOC`**: כל מודול Python חדש או ערוך תחת `services/`, `shared/` ו-`evals/` חייב להישאר `<= 200 LOC`.

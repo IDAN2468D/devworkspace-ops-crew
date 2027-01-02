@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Bounded Local SLO Burn-Rate Evaluation
-The system SHALL expose MCP Tool `#90` (`slo_postmortem_ops`) backed by local SQLite and deterministic CI mocks with zero paid SaaS APIs. It SHALL compute `error_budget_remaining_pct` and multi-window `burn_rate` (`fast`: `1h/5m >= 14.4x`, `slow`: `6h/30m >= 6.0x`), enforcing `MAX_WINDOW_HOURS = 168` and `MAX_EVENTS = 50`.
+The system SHALL expose MCP Tool `#91` (`slo_postmortem_ops`) backed by local SQLite and deterministic CI mocks with zero paid SaaS APIs. It SHALL compute `error_budget_remaining_pct` and multi-window `burn_rate` (`fast`: `1h/5m >= 14.4x`, `slow`: `6h/30m >= 6.0x`), enforcing `MAX_WINDOW_HOURS = 168` and `MAX_EVENTS = 50`.
 
 #### Scenario: Multi-window fast burn-rate alert is returned
 - **WHEN** an authorized caller runs `action="burn"` for a service whose `1h` and `5m` error ratios both yield `burn_rate >= 14.4`
@@ -58,8 +58,8 @@ Read actions SHALL allow `viewer+` with `executed_write=False`. State-changing a
 - **WHEN** a caller requests `action="disable_alerting"` or `action="wipe_timeline"`
 - **THEN** the guard returns HTTP `403` with `error_code="SLO_BUDGET_POLICY_DENIED"` and `executed_write=False`.
 
-### Requirement: MCP Tool #90, Agent #51, and Telegram `/slo` Command
-The platform SHALL register MCP Tool `#90` (`slo_postmortem_ops`) in `TOOL_REGISTRY` (`89 -> 90`), Agent `#51` (`IncidentSLOPostmortemAgent`) under domain `sre_slo_ops` in `domain_router_phase35.py`, and Telegram `/slo [status | burn | timeline | postmortem | action | freeze | resolve]` rendering XSS-escaped HTML cards with inline buttons.
+### Requirement: MCP Tool #91, Agent #51, and Telegram `/slo` Command
+The platform SHALL register MCP Tool `#91` (`slo_postmortem_ops`) in `TOOL_REGISTRY` (`90 -> 91`), Agent `#51` (`IncidentSLOPostmortemAgent`) under domain `sre_slo_ops` in `domain_router_phase35.py`, and Telegram `/slo [status | burn | timeline | postmortem | action | freeze | resolve]` rendering XSS-escaped HTML cards with inline buttons.
 
 #### Scenario: Bilingual SLO query routes to IncidentSLOPostmortemAgent
 - **WHEN** `classify_domains` receives `"בדוק error budget ו-burn rate ונסח postmortem לתקלה"` or `"check SLO burn rate and draft postmortem"`
@@ -74,7 +74,7 @@ The platform SHALL register MCP Tool `#90` (`slo_postmortem_ops`) in `TOOL_REGIS
 - **THEN** the Telegram router rejects it with HTTP `403` (`unauthorized`, `show_alert=True`) before invoking `handle_slo_command`.
 
 ### Requirement: Schema Contract and Error Code Mapping
-`shared/schemas_phase44_slo.py` SHALL define `SLOPostmortemRequest`, `SLOBurnSnapshot`, `IncidentTimelineEvent`, `ActionItemDraft`, `PostmortemDraft`, `SLOPostmortemResult`, `SLOPostmortemError`, and `wrap_untrusted_evidence`. It SHALL export `SLO_ERROR_STATUS` mapping `SLO_INVALID_INPUT`/`SLO_WINDOW_EXCEEDED` (`400`), `SLO_NOT_FOUND` (`404`), `SLO_DOC_TOO_LARGE` (`413`), and `SLO_BUDGET_POLICY_DENIED`/`FORBIDDEN` (`403`).
+`shared/schemas_phase46_slo.py` SHALL define `SLOPostmortemRequest`, `SLOBurnSnapshot`, `IncidentTimelineEvent`, `ActionItemDraft`, `PostmortemDraft`, `SLOPostmortemResult`, `SLOPostmortemError`, and `wrap_untrusted_evidence`. It SHALL export `SLO_ERROR_STATUS` mapping `SLO_INVALID_INPUT`/`SLO_WINDOW_EXCEEDED` (`400`), `SLO_NOT_FOUND` (`404`), `SLO_DOC_TOO_LARGE` (`413`), and `SLO_BUDGET_POLICY_DENIED`/`FORBIDDEN` (`403`).
 
 #### Scenario: Schema validation enforces canonical actions and error statuses
 - **WHEN** a caller constructs `SLOPostmortemRequest` with an allowed `action` (`status`, `burn`, `timeline`, `draft_postmortem`, `propose_action_item`, `propose_freeze_deploys`, `propose_resolve_incident`) or raises `SLOPostmortemError`

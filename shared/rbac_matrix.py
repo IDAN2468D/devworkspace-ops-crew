@@ -20,6 +20,11 @@ from shared.rbac_phase45_oref import (  # noqa: F401
     PHASE45_OREF_VIEWER_ALLOWED_TOOLS,
     PHASE45_OREF_WEBHOOK_RESTRICTED_TOOLS,
 )
+from shared.rbac_phase46_slo import (  # noqa: F401
+    PHASE46_SLO_ADMIN_ONLY_TOOLS,
+    PHASE46_SLO_VIEWER_ALLOWED_TOOLS,
+    PHASE46_SLO_WEBHOOK_RESTRICTED_TOOLS,
+)
 
 
 class Role(StrEnum):
@@ -91,7 +96,7 @@ _PHASE34_TOOLS = frozenset({"contract_redline_audit", "career_interview_coach"})
 _ADMIN_ONLY_TOOLS = frozenset({
     "ops_service_restart", "webhook_dlq_replay", "pc_gui_action", "clipboard_relay",
     "file_drop_relay", "pc_vision_debug",
-}) | PHASE35_ADMIN_ONLY_TOOLS | PHASE45_OREF_ADMIN_ONLY_TOOLS
+}) | PHASE35_ADMIN_ONLY_TOOLS | PHASE45_OREF_ADMIN_ONLY_TOOLS | PHASE46_SLO_ADMIN_ONLY_TOOLS
 _VIEWER_ALLOWED_MCP_TOOLS = (
     frozenset({"search_workspace_hybrid", "db_readonly_query"})
     | _PHASE7_READ_ONLY_MCP_TOOLS
@@ -112,7 +117,7 @@ _VIEWER_ALLOWED_MCP_TOOLS = (
     | _PHASE32_DEALS_TOOLS
     | _PHASE33_DEALS_V2_TOOLS
     | _PHASE34_TOOLS
-    | PHASE35_VIEWER_ALLOWED_TOOLS | PHASE45_OREF_VIEWER_ALLOWED_TOOLS
+    | PHASE35_VIEWER_ALLOWED_TOOLS | PHASE45_OREF_VIEWER_ALLOWED_TOOLS | PHASE46_SLO_VIEWER_ALLOWED_TOOLS
 )
 PHASE9_AGENT_PERMISSIONS: dict[str, frozenset[str]] = {
     "MarketAndPortfolioWatcherAgent": frozenset({
@@ -186,7 +191,7 @@ _WEBHOOK_RESTRICTED_TOOLS = frozenset({
     "il_deals_intelligence",
     "contract_redline_audit",
     "career_interview_coach",
-}) | PHASE35_WEBHOOK_RESTRICTED_TOOLS | PHASE45_OREF_WEBHOOK_RESTRICTED_TOOLS
+}) | PHASE35_WEBHOOK_RESTRICTED_TOOLS | PHASE45_OREF_WEBHOOK_RESTRICTED_TOOLS | PHASE46_SLO_WEBHOOK_RESTRICTED_TOOLS
 _VIEWER_ALLOWED_MCP_RESOURCE_PREFIXES = (
     "workspace://specs/",
     "workspace://hitl/",
