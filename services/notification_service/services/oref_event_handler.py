@@ -34,18 +34,11 @@ AsyncFn = Callable[..., Awaitable[Any]]
 _CAT_BY_NAME: dict[str, str] = {meta[0]: code for code, meta in THREAT_CATEGORY_MAP.items()}
 
 
-def _esc(val: Any, limit: int = 160) -> str:
-    return html.escape(str(val or "")[:limit], quote=True)
-
-
+def _esc(val: Any, limit: int = 160) -> str: return html.escape(str(val or "")[:limit], quote=True)  # noqa: E704
 def _classify_payload(payload: dict[str, Any]) -> dict[str, Any]:
     raw_cat = payload.get("cat")
-    if raw_cat not in (None, ""):
-        return classify_threat_category(raw_cat)
-    tc_name = str(payload.get("threat_category") or "").strip()
-    return classify_threat_category(_CAT_BY_NAME.get(tc_name, tc_name))
-
-
+    if raw_cat not in (None, ""): return classify_threat_category(raw_cat)  # noqa: E701
+    return classify_threat_category(_CAT_BY_NAME.get(tc_name := str(payload.get("threat_category") or "").strip(), tc_name))
 def _extract_envelope(event: Any) -> tuple[dict[str, Any], str, str]:
     if isinstance(event, dict):
         inner = event.get("payload") if isinstance(event.get("payload"), dict) else event
@@ -116,10 +109,8 @@ def _format_card(topic: str, payload: dict[str, Any], info: dict[str, Any]) -> s
 def _try_import_countdown(name: str) -> Any | None:
     try:
         from services.notification_service.services import oref_countdown
-
         return getattr(oref_countdown, name, None)
-    except Exception:
-        return None
+    except Exception: return None  # noqa: E701
 
 
 async def _run_nonblocking(label: str, coro: Awaitable[Any]) -> Any:
@@ -135,7 +126,7 @@ async def handle_oref_event(
     profiles: list[dict[str, Any]] | None = None, webhook_fn: AsyncFn | None = None,
     shelter_fn: AsyncFn | None = None, countdown_start_fn: AsyncFn | None = None,
     countdown_cancel_fn: AsyncFn | None = None, map_fn: AsyncFn | None = None,
-    now_utc: datetime | None = None,
+    video_fn: AsyncFn | None = None, now_utc: datetime | None = None,
 ) -> dict[str, Any]:
     """Process oref.alert.triggered, oref.alert.cleared, and oref.poller.degraded events."""
     from services.notification_service.services.dispatcher import settings as default_settings
@@ -188,6 +179,13 @@ async def handle_oref_event(
         if map_fn is not None:
             result["map"] = await _run_nonblocking("map", map_fn(cities=cities, threat_category=threat_cat, color=info["map_color_hex"]))
         enriched = {**payload, "threat_category": threat_cat, "severity": payload.get("severity") or info["severity"], "is_pre_alert": is_pre, "is_all_clear": is_clr}
+        from services.notification_service.services.oref_video_alert import (
+            is_video_alert_eligible,
+            send_telegram_oref_video,
+        )
+        if target_chat and is_video_alert_eligible(enriched, enabled=bool(getattr(cfg, "oref_video_alerts_enabled", False)) or video_fn is not None):
+            v_call = video_fn or send_telegram_oref_video
+            result["video"] = await _run_nonblocking("video", v_call(target_chat, cfg, cities=cities, threat_label_he=info["threat_label_he"], migun_seconds=payload.get("migun_seconds"), is_drill=bool(payload.get("is_drill")), wave_count=int(payload.get("wave_count") or 1)))
         if is_shelter_macro_eligible(enriched, enabled=bool(getattr(cfg, "oref_shelter_macro_enabled", False))):
             result["shelter_macro"] = await _run_nonblocking("shelter_macro", (shelter_fn or execute_shelter_routine)(cities=cities, threat_category=threat_cat, is_drill=bool(payload.get("is_drill"))))
     if should_notify and wh_on:

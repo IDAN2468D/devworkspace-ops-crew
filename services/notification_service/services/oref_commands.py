@@ -31,12 +31,8 @@ OREF_HELP_LINE = (
 _WRITE_ROLES: frozenset[str] = frozenset({"operator", "developer", "admin"})
 
 
-def _esc(val: Any, limit: int = 120) -> str:
-    return html.escape(str(val or "")[:limit], quote=True)
-
-
-def _oref_base_url() -> str:
-    return os.getenv("OREF_ALERTS_SERVICE_URL", "http://oref-alerts-service:8017").strip().rstrip("/")
+def _esc(val: Any, limit: int = 120) -> str: return html.escape(str(val or "")[:limit], quote=True)  # noqa: E704
+def _oref_base_url() -> str: return os.getenv("OREF_ALERTS_SERVICE_URL", "http://oref-alerts-service:8017").strip().rstrip("/")  # noqa: E704
 
 
 def _build_oref_markup() -> dict[str, Any]:
@@ -128,6 +124,11 @@ async def handle_oref_command(
         return await _v3.handle_oref_v3_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, base_url=base, send_fn=send_fn, reply_markup=markup, transport=transport)
     if sub in _v4a.V4A_SUBCOMMANDS:
         return await _v4a.handle_oref_v4a_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, reply_markup=markup)
+    if sub in ("video", "sim"):
+        from services.notification_service.services.oref_video_alert import (
+            handle_oref_video_command,
+        )
+        return await handle_oref_video_command(chat_id, arg, send_fn=send_fn, reply_markup=markup)
     if sub in _v4b.V4B_SUBCOMMANDS:
         return await _v4b.handle_oref_v4b_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, reply_markup=markup)
 
