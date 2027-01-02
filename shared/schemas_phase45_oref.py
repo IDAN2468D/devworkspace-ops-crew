@@ -169,6 +169,7 @@ class OrefStatsResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     ok: bool = True; window_days: int = 7; total_alerts: int = 0; previous_window_alerts: int = 0  # noqa: E702
     weekly_delta_pct: float = 0.0; peak_hours: list[dict[str, int]] = Field(default_factory=list)  # noqa: E702
+    quietest_hours: list[dict[str, int]] = Field(default_factory=list)
     top_cities: list[dict[str, Any]] = Field(default_factory=list); by_category: dict[str, int] = Field(default_factory=dict)  # noqa: E702
     chart_png_base64: str | None = None; read_only: bool = True; query_limit_applied: int = 500  # noqa: E702
     safety_disclaimer: str = SAFETY_DISCLAIMER

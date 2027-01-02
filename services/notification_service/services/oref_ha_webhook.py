@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 import httpx
 
 from shared.schemas_phase45_oref import OREF_WEBHOOK_DENIED, OREF_WEBHOOK_FAILED, SAFETY_DISCLAIMER
+from shared.schemas_phase47_oref import resolve_scene_metadata
 
 logger = logging.getLogger(__name__)
 MAX_WEBHOOK_TIMEOUT_SECONDS = 3.0
@@ -122,16 +123,21 @@ def validate_webhook_url(url: str, allowlist_raw: str, *, resolver: IpResolver |
 def build_ha_webhook_payload(event: str, event_payload: dict[str, Any], *, event_id: str = "", occurred_at: str = "") -> dict[str, Any]:
     """Build canonical outbound Home Assistant / webhook JSON payload."""
     is_all_clear = event == "oref.alert.cleared" or bool(event_payload.get("is_all_clear"))
+    threat_cat = str(event_payload.get("threat_category") or ("all_clear" if is_all_clear else "unknown"))
+    scene = resolve_scene_metadata(threat_cat, is_all_clear=is_all_clear)
     return {
         "event": event,
         "event_id": event_id or str(event_payload.get("event_id") or ""),
-        "threat_category": str(event_payload.get("threat_category") or ("all_clear" if is_all_clear else "unknown")),
+        "threat_category": threat_cat,
         "severity": str(event_payload.get("severity") or ("info" if is_all_clear else "warning")),
         "cities": list(event_payload.get("cities") or event_payload.get("merged_cities") or []),
         "migun_seconds": event_payload.get("migun_seconds"),
         "is_all_clear": is_all_clear,
         "is_drill": bool(event_payload.get("is_drill", False)),
         "occurred_at": occurred_at or str(event_payload.get("occurred_at") or event_payload.get("cleared_at") or ""),
+        "scene_hint": scene["scene_hint"],
+        "recommended_actions": scene["recommended_actions"],
+        "previous_scene_restore": scene["previous_scene_restore"],
         "safety_disclaimer": SAFETY_DISCLAIMER,
     }
 

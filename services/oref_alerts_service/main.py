@@ -17,6 +17,7 @@ from services.oref_alerts_service.client import OrefClient, build_alert_from_pay
 from services.oref_alerts_service.config import get_oref_settings
 from services.oref_alerts_service.debounce import MultiWaveDebouncer
 from services.oref_alerts_service.poller import OrefAlertPoller
+from services.oref_alerts_service.v3_router import create_v3_router
 from shared import schemas_phase45_oref as s45
 from shared.schemas_phase44_oref import SAFETY_DISCLAIMER, OrefAlertError, OrefSubscriptionRequest
 
@@ -191,6 +192,7 @@ def create_app(poller: OrefAlertPoller | None = None) -> FastAPI:
         t2 = time.perf_counter()
         return s45.OrefDrillReport(city=body.city, waves_sent=body.waves, all_clear_sent=True, latency_ms={"poll_to_emit_ms": round((t1 - t0) * 1000, 2), "emit_to_notify_ms": round((t2 - t1) * 1000, 2), "total_e2e_ms": round((t2 - t0) * 1000, 2)}).model_dump(mode="json")
 
+    app.include_router(create_v3_router(app.state.poller))
     return app
 
 

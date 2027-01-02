@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="styles.css?v=phase17b" />
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js" defer></script>
   <script src="app.js?v=phase17b" defer></script>
+  <script src="oref_voice.js?v=phase47" defer></script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -84,6 +85,18 @@
         <span class="live-dot" aria-hidden="true"></span>
         <span id="liveVisionText">שידור חי פעיל (≤10 fps • בזיכרון בלבד)</span>
       </div>
+    </section>
+
+    <section class="glass-card feed-card" aria-label="מצב קולי פיקוד העורף">
+      <div class="feed-header">
+        <h2>פיקוד העורף • מענה קולי מהיר</h2>
+      </div>
+      <div class="key-row">
+        <input id="orefVoiceCityInput" type="text" placeholder="שם יישוב (אופציונלי)" aria-label="שם יישוב" />
+        <button id="orefVoiceStatusBtn" class="secondary-btn" type="button">מצב התראות</button>
+        <button id="orefVoiceShelterBtn" class="secondary-btn" type="button">מקלט קרוב</button>
+      </div>
+      <p id="orefVoiceOut" class="helper-text">לחץ לשמיעת מצב ההתרעות או למציאת מקלט קרוב.</p>
     </section>
 
     <section class="glass-card feed-card" aria-label="משימות שנוצרו בשיחה">

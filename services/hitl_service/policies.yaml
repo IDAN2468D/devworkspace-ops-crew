@@ -354,6 +354,11 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 47: Pikud HaOref Alerts v3 meeting pause notice gate (NEVER auto-approve)
+  oref_notify_meeting_pause:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
   # Phase 46: Incident SLO, Error-Budget & Postmortem Ops (NEVER auto-approve)
   slo_create_action_item:
     risk_level: MEDIUM

@@ -43,7 +43,7 @@ def _build_oref_markup() -> dict[str, Any]:
     return {"inline_keyboard": [
         [{"text": "🔄 רענן", "callback_data": "oref_cmd:status"}, {"text": "🚨 פעילות", "callback_data": "oref_cmd:active"}, {"text": "🗺️ מפה", "callback_data": "oref_cmd:map"}],
         [{"text": "📜 היסטוריה", "callback_data": "oref_cmd:history"}, {"text": "📊 סטטיסטיקה", "callback_data": "oref_cmd:stats"}, {"text": "👤 פרופילים", "callback_data": "oref_prof:list"}],
-        [{"text": "📍 יישובים", "callback_data": "oref_cmd:cities"}, {"text": "🧪 בדיקה", "callback_data": "oref_cmd:test"}],
+        [{"text": "🏠 מקלט קרוב", "callback_data": "oref_shelter:"}, {"text": "📍 יישובים", "callback_data": "oref_cmd:cities"}, {"text": "🧪 בדיקה", "callback_data": "oref_cmd:test"}],
     ]}
 
 
@@ -121,6 +121,12 @@ async def handle_oref_command(
         return await handle_stats_command(chat_id, arg, send_fn=send_fn, reply_markup=markup, base_url=base, transport=transport)
     if sub in ("profile", "profiles"):
         return await handle_profile_command(chat_id, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, base_url=base, transport=transport)
+    from services.notification_service.services.oref_v3_commands import (
+        V3_SUBCOMMANDS,
+        handle_oref_v3_command,
+    )
+    if sub in V3_SUBCOMMANDS:
+        return await handle_oref_v3_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, base_url=base, send_fn=send_fn, reply_markup=markup, transport=transport)
 
     role = (user_role or "viewer").strip().lower()
     if sub in ("add", "remove"):

@@ -28,7 +28,7 @@ CALLBACK_PREFIXES: tuple[str, ...] = (
     "edit:", "k8s_refresh:", "k8s_restart:", "crm_refresh:", "crm_advance:",
     "mcp_discover:", "mcp_health:", "bills_anomalies:", "bills_renewals:",
     "bills_appeal:", "brain_digest:", "brain_contra:", "brain_query:",
-    "oref_cmd:", "oref_prof:", "slo_burn:", "slo_timeline:", "slo_pm:",
+    "oref_cmd:", "oref_prof:", "oref_shelter:", "oref_chk:", "slo_burn:", "slo_timeline:", "slo_pm:",
 )
 
 
@@ -90,6 +90,24 @@ async def process_telegram_callback_query(callback_query: dict[str, Any]) -> dic
         if callback_query_id:
             await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": f"/crm {sub_arg}"[:180]})
         return await handle_crm_command(chat_id, sub_arg, user_role=_chat_role(chat_id))
+
+    if raw_data.startswith("oref_shelter:"):
+        from services.notification_service.services.oref_v3_commands import handle_oref_v3_command
+
+        city = raw_data.split(":", 1)[1].strip()
+        if callback_query_id:
+            await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": "/oref shelter"[:180]})
+        return await handle_oref_v3_command(chat_id, "shelter", city, user_role=_chat_role(chat_id))
+
+    if raw_data.startswith("oref_chk:"):
+        from services.notification_service.services.oref_v3_commands import handle_checkin_callback
+
+        toks = raw_data.split(":", 2)
+        sid, st_val = (toks[1].strip() if len(toks) > 1 else ""), (toks[2].strip() if len(toks) > 2 else "safe")
+        uid = str((callback_query.get("from") or {}).get("id") or chat_id)
+        if callback_query_id:
+            await api_post("answerCallbackQuery", {"callback_query_id": callback_query_id, "text": st_val[:180]})
+        return await handle_checkin_callback(chat_id, sid, st_val, user_id=uid)
 
     if raw_data.startswith("oref_cmd:"):
         from services.notification_service.services.oref_commands import handle_oref_command

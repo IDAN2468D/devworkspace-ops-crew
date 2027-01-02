@@ -166,9 +166,11 @@ def compute_stats_from_rows(
                 seen_city_waves.add((name, cat, minute_key, is_drill))
                 city_counts[name] += 1
     delta_pct = round(((total - prev_count) / prev_count) * 100.0, 1) if prev_count > 0 else 0.0
+    quietest = sorted(({"hour": h, "count": int(hour_counts.get(h, 0))} for h in range(24)), key=lambda x: (x["count"], x["hour"]))[:5]
     return OrefStatsResponse(
         ok=True, window_days=window_days, total_alerts=total, previous_window_alerts=prev_count,
         weekly_delta_pct=delta_pct, peak_hours=[{"hour": h, "count": c} for h, c in hour_counts.most_common(5)],
+        quietest_hours=quietest,
         top_cities=[{"city": city, "count": c} for city, c in city_counts.most_common(10)],
         by_category=dict(cat_counts), chart_png_base64=None, read_only=True,
         query_limit_applied=query_limit_applied, safety_disclaimer=SAFETY_DISCLAIMER,

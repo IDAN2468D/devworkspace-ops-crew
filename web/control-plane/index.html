@@ -12,6 +12,7 @@
   <script src="command_center_live.js?v=phase25" defer></script>
   <script src="memory_conflicts.js?v=phase26" defer></script>
   <script src="oref_panel.js?v=phase45" defer></script>
+  <script src="oref_map_panel.js?v=phase47" defer></script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -118,6 +119,29 @@
         <ul id="orefEventsList" class="event-timeline">
           <li class="empty-note">ממתין לנתוני פיקוד העורף מזרם ה-SSE...</li>
         </ul>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-head">
+          <span>מפת ישראל חיה ו-Heatmap היסטורי (Offline SVG)</span>
+          <div class="header-actions">
+            <select id="orefDaysFilter" aria-label="טווח ימים">
+              <option value="7" selected>7 ימים</option>
+              <option value="30">30 ימים</option>
+            </select>
+            <select id="orefCatFilter" aria-label="סינון קטגוריה">
+              <option value="all" selected>כל הקטגוריות</option>
+              <option value="rockets">רקטות וטילים</option>
+              <option value="uav_aircraft">כטב"ם</option>
+              <option value="earthquake">רעידת אדמה</option>
+            </select>
+            <select id="orefProfileFilter" aria-label="סינון פרופיל">
+              <option value="all" selected>כל הפרופילים</option>
+            </select>
+            <span id="orefMapStatus" class="mono-meta">ready</span>
+          </div>
+        </div>
+        <div id="orefSvgMapWrap" class="oref-svg-wrap" aria-label="תצוגת מפה אינטראקטיבית"></div>
+        <div id="orefQuietestHours" class="oref-categories" aria-label="השעות השקטות ביותר"></div>
       </div>
       <p id="orefDisclaimer" class="oref-disclaimer">התראות אלו נאספות מ-API לא-רשמי ואינן תחליף למערכת ההתרעה הרשמית של פיקוד העורף.</p>
     </section>

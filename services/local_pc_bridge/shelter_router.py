@@ -13,6 +13,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from services.local_pc_bridge.focus_guard_router import DEFAULT_FOCUS_MANAGER
+from services.local_pc_bridge.shelter_overlay import (
+    DEFAULT_OVERLAY_MANAGER,
+    execute_resume_focus,
+    execute_unmute_media,
+)
 from shared.schemas_phase45_oref import SAFETY_DISCLAIMER
 
 logger = logging.getLogger(__name__)
@@ -28,6 +33,7 @@ class ShelterActivateRequest(BaseModel):
     mute_media: bool = True
     pause_focus_guard: bool = True
     desktop_toast: bool = True
+    overlay_countdown: bool = False
     title: str = Field(default="התרעת פיקוד העורף", max_length=120)
     message: str = Field(default="היכנס למרחב המוגן ופעל לפי ההנחיות", max_length=400)
     cities: list[str] = Field(default_factory=list, max_length=25)
@@ -148,9 +154,30 @@ def pc_shelter_activate(req: ShelterActivateRequest) -> dict[str, Any]:
         "mute_media": _execute_mute_media(req.dry_run) if req.mute_media else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
         "pause_focus_guard": _execute_pause_focus(req.dry_run) if req.pause_focus_guard else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
         "desktop_toast": _execute_desktop_toast(req) if req.desktop_toast else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
+        "overlay_countdown": DEFAULT_OVERLAY_MANAGER.show(title=req.title, message=req.message, seconds=600, dry_run=req.dry_run) if req.overlay_countdown else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
     }
     snap = DEFAULT_SHELTER_STATE.record(req, actions)
     return {**snap, "actions": actions}
+
+
+class ShelterRestoreRequest(BaseModel):
+    dry_run: bool = True
+    unmute_media: bool = True
+    resume_focus_guard: bool = True
+    close_overlay: bool = True
+
+
+@router.post("/restore")
+def pc_shelter_restore(req: ShelterRestoreRequest) -> dict[str, Any]:
+    """Restore media, focus_guard, and close TopMost overlay on all-clear."""
+    actions: dict[str, dict[str, Any]] = {
+        "unmute_media": execute_unmute_media(req.dry_run) if req.unmute_media else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
+        "resume_focus_guard": execute_resume_focus(req.dry_run) if req.resume_focus_guard else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
+        "close_overlay": DEFAULT_OVERLAY_MANAGER.close(dry_run=req.dry_run) if req.close_overlay else {"status": "skipped", "dry_run": req.dry_run, "detail": "disabled"},
+    }
+    if not req.dry_run:
+        DEFAULT_SHELTER_STATE.reset()
+    return {"ok": True, "restored": True, "dry_run": req.dry_run, "actions": actions, "safety_disclaimer": SAFETY_DISCLAIMER}
 
 
 @router.get("/status")
