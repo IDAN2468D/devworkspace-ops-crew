@@ -18,6 +18,7 @@ from services.api_gateway.lifespan import (  # noqa: F401
     get_gateway_settings,
 )
 from services.api_gateway.mcp_routing_middleware import MCPRoutingMiddleware
+from services.api_gateway.memory_conflicts_proxy import create_memory_conflicts_router
 from services.api_gateway.proxy_routes import (  # noqa: F401
     AUDIT_ALLOWED_ROLES,
     AUDIT_PREFIX,
@@ -123,5 +124,6 @@ app.include_router(create_ag_ui_timetravel_router(settings))
 app.include_router(create_command_center_router(settings))
 app.include_router(create_command_center_sse_router(settings))
 app.include_router(create_tenants_vault_router(settings))
+app.include_router(create_memory_conflicts_router(settings))
 app.include_router(create_crm_router(settings))
 app.include_router(proxy_router)

@@ -21,6 +21,7 @@ _ROUTE_ATTRS: tuple[tuple[str, str], ...] = (
     ("/api/v1/notifications", "notification_service_url"),
     ("/api/v1/audit", "audit_service_url"),
     ("/api/v1/webhooks/dlq", "webhook_ingestion_service_url"),
+    ("/api/v1/oref", "oref_alerts_service_url"),
 )
 
 AUDIT_PREFIX = "/api/v1/audit"

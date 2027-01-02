@@ -29,6 +29,7 @@ class GatewaySettings(BaseSettings):
     mcp_server_service_url: str = "http://mcp-server-service:8008"
     audit_service_url: str = "http://audit-service:8009"
     webhook_ingestion_service_url: str = "http://webhook-ingestion-service:8010"
+    memory_consolidation_service_url: str = "http://memory-consolidation-service:8012"
     crm_service_url: str = "http://crm-service:8015"
     oref_alerts_service_url: str = "http://oref-alerts-service:8017"
     oref_alerts_enabled: bool = True
