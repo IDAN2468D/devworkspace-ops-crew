@@ -64,6 +64,9 @@ images:
   - name: ghcr.io/idan2468d/devworkspace-oref_alerts_service
     newName: devworkspace-oref_alerts_service
     newTag: local
+  - name: ghcr.io/idan2468d/devworkspace-crm_service
+    newName: devworkspace-crm_service
+    newTag: local
 
 patches:
   - path: patch-local.yaml

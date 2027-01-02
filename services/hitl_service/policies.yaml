@@ -354,4 +354,17 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 46: Incident SLO, Error-Budget & Postmortem Ops (NEVER auto-approve)
+  slo_create_action_item:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  slo_freeze_deployments:
+    risk_level: HIGH
+    ttl_seconds: 900
+    allow_auto_approve: false
+  slo_resolve_incident:
+    risk_level: CRITICAL
+    ttl_seconds: 600
+    allow_auto_approve: false
 

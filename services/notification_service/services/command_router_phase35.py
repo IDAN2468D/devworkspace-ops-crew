@@ -16,11 +16,12 @@ from services.notification_service.services import (
     mcp_broker_commands,
     meet_commands,
     oref_commands,
+    slo_commands,
     subs_commands,
     trip_commands,
 )
 
-PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot", "/browse", "/k8s", "/crm", "/mcp", "/bills", "/brain", "/oref"})
+PHASE35_COMMANDS: frozenset[str] = frozenset({"/subs", "/trip", "/billing", "/car", "/meet", "/autopilot", "/browse", "/k8s", "/crm", "/mcp", "/bills", "/brain", "/oref", "/slo"})
 PHASE35_HELP_LINES: str = "\n".join([
     subs_commands.SUBS_HELP_LINE,
     trip_commands.TRIP_HELP_LINE,
@@ -35,6 +36,7 @@ PHASE35_HELP_LINES: str = "\n".join([
     il_bills_commands.IL_BILLS_HELP_LINE,
     brain_commands.BRAIN_HELP_LINE,
     oref_commands.OREF_HELP_LINE,
+    slo_commands.SLO_HELP_LINE,
 ])
 
 
@@ -50,6 +52,11 @@ async def handle_phase35_command(
     tenant_id: str = "default",
 ) -> dict[str, Any]:
     """Route a Phase 35/36 slash command to its dedicated Telegram handler."""
+    if cmd == "/slo":
+        return await slo_commands.handle_slo_command(
+            chat_id, args, user_role=user_role, user_id=user_id,
+            requested_by=requested_by, tenant_id=tenant_id, send_fn=send_safe,
+        )
     if cmd == "/oref":
         return await oref_commands.handle_oref_command(
             chat_id, args, user_role=user_role, tenant_id=tenant_id, send_fn=send_safe,
