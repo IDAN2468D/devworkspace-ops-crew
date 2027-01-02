@@ -70,6 +70,11 @@ class NotificationSettings(BaseSettings):
     oref_video_alerts_enabled: bool = False
     oref_sim_video_path: str = "/app/assets/oref_interception_sim.mp4"
     oref_video_cooldown_seconds: int = 120
+    oref_news_auto_enabled: bool = False
+    oref_news_poll_interval_seconds: int = 900
+    oref_news_max_items: int = 6
+    oref_news_feeds_json: str = ""
+    oref_news_keywords: str = ""
 
 
 @lru_cache

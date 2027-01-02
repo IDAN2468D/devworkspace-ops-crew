@@ -82,10 +82,17 @@ async def lifespan(_: FastAPI):
         group_id=settings.kafka_group_id,
         handler=handle_kafka_event,
     )
+    from services.notification_service.services.oref_news_poller import (
+        start_news_poller,
+        stop_news_poller,
+    )
+
     start_telegram_polling()
+    start_news_poller(settings)
     try:
         yield
     finally:
+        await stop_news_poller()
         await stop_telegram_polling()
         await event_bus.stop()
 
