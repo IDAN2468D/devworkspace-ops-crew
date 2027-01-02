@@ -103,7 +103,7 @@ def render_stats_chart_png(stats: dict[str, Any]) -> bytes:
     draw.rectangle((0, 0, _CHART_W, 62), fill=(15, 62, 92))
     draw.text((20, 12), f"OREF ALERT ANALYTICS ({days}D)", fill=(248, 250, 252), font=f_title)
     draw.text((20, 38), f"TOTAL: {total}  |  PREV: {prev}  |  DELTA: {delta:+.1f}%", fill=(203, 213, 225), font=f_sub)
-    draw.text((24, 80), "PEAK HOURS (UTC)", fill=(148, 163, 184), font=f_lbl)
+    draw.text((24, 80), "PEAK HOURS (IL)", fill=(148, 163, 184), font=f_lbl)
     peaks = [p for p in (stats.get("peak_hours") or []) if isinstance(p, dict)][:6]
     max_p = max([int(p.get("count") or 0) for p in peaks] or [1])
     if not peaks:
@@ -132,19 +132,23 @@ def render_stats_chart_png(stats: dict[str, Any]) -> bytes:
 
 def format_stats_html(stats: dict[str, Any]) -> str:
     """Format an XSS-safe Hebrew HTML card for `/oref stats`."""
-    days, delta = int(stats.get("window_days") or 7), float(stats.get("weekly_delta_pct") or 0.0)
-    arrow = "📈" if delta > 0 else ("📉" if delta < 0 else "➖")
+    days, prev, delta = int(stats.get("window_days") or 7), int(stats.get("previous_window_alerts") or 0), float(stats.get("weekly_delta_pct") or 0.0)
+    total, by_cat = int(stats.get("total_alerts") or 0), (stats.get("by_category") or {})
+    delta_txt = "אין נתונים קודמים להשוואה" if prev == 0 else f"{'📈' if delta > 0 else ('📉' if delta < 0 else '➖')} <code>{delta:+.1f}%</code>"
+    clr_cnt = int(by_cat.get("all_clear") or 0)
     lines = [
         f"📊 <b>סטטיסטיקת התראות ({days} ימים)</b>",
-        f"• <b>סה״כ התראות:</b> <code>{int(stats.get('total_alerts') or 0)}</code> (חלון קודם: <code>{int(stats.get('previous_window_alerts') or 0)}</code>)",
-        f"• <b>שינוי שבועי:</b> {arrow} <code>{delta:+.1f}%</code>",
+        f"• <b>סה״כ התראות אמת:</b> <code>{total}</code> (חלון קודם: <code>{prev}</code>)",
+        f"• <b>שינוי שבועי:</b> {delta_txt}",
     ]
+    if total == 0 and clr_cnt > 0:
+        lines.append(f"• ✅ אין התראות אמת בחלון זה (זוהו <code>{clr_cnt}</code> גלי סיום אירוע)")
     if stats.get("peak_hours"):
-        lines.append("• <b>שעות שיא:</b> " + ", ".join(f"<code>{int(p.get('hour', 0)):02d}:00</code> ({int(p.get('count', 0))})" for p in stats["peak_hours"][:5]))
+        lines.append("• <b>שעות שיא (ישראל):</b> " + ", ".join(f"<code>{int(p.get('hour', 0)):02d}:00</code> ({int(p.get('count', 0))})" for p in stats["peak_hours"][:5]))
     if stats.get("top_cities"):
         lines.append("• <b>יישובים מובילים:</b> " + ", ".join(f"{_esc(c.get('city'), 28)} ({int(c.get('count', 0))})" for c in stats["top_cities"][:5]))
-    if stats.get("by_category"):
-        lines.append("• <b>לפי קטגוריה:</b> " + ", ".join(f"<code>{_esc(k, 24)}</code>: {int(v)}" for k, v in list(stats["by_category"].items())[:6]))
+    if by_cat:
+        lines.append("• <b>לפי קטגוריה:</b> " + ", ".join(f"<code>{_esc(k, 24)}</code>: {int(v)}" for k, v in list(by_cat.items())[:6]))
     lines.append(f"\n🛡️ <i>{_esc(SAFETY_DISCLAIMER, 220)}</i>")
     return "\n".join(lines)
 
