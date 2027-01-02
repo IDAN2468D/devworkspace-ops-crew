@@ -93,10 +93,10 @@ def create_app(poller: OrefAlertPoller | None = None) -> FastAPI:
         return {"mode": status.mode, "poller_state": status.poller_state, "active": len(alerts) > 0, "count": len(alerts), "alerts": [a.model_dump(mode="json") for a in alerts], "safety_disclaimer": SAFETY_DISCLAIMER}
 
     @app.get("/api/v1/oref/history")
-    async def get_history(city: str | None = Query(default=None, max_length=128), limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+    async def get_history(city: str | None = Query(default=None, max_length=128), limit: int = Query(default=20, ge=1, le=100), cached_only: bool = Query(default=False)) -> dict[str, Any]:
         alerts = app.state.poller.get_history(city=city, limit=limit)
         mode = app.state.poller.status().mode
-        if not alerts or app.state.poller.client.live_enabled:
+        if not cached_only and (not alerts or app.state.poller.client.live_enabled):
             try:
                 fetched, fetched_mode = await app.state.poller.client.fetch_history_alerts(limit=limit, city=city)
                 if not alerts:

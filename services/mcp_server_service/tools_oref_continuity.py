@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
+import httpx
+
+from services.local_pc_bridge.security_guard import compute_bridge_hmac
 from services.mcp_server_service.k8s_cluster_client import validate_k8s_guardrails
 from shared.rbac_phase48b_oref import PHASE48B_OREF_WRITE_ROLES
 from shared.schemas_phase39_k8s import K8sOpsError
@@ -46,15 +51,39 @@ def _err(status_code: int, code: str, message: str, *, action: str, tenant_id: s
     ).model_dump(mode="json")
 
 
-def _check_power(power_probe: Callable[[], dict[str, Any]] | None) -> tuple[str, str, str]:
-    if callable(power_probe):
-        try:
-            data = power_probe()
-            if isinstance(data, dict):
-                return str(data.get("mode") or "live"), str(data.get("ups_status") or "unknown"), str(data.get("recommended_action") or "manual_save")
-        except Exception:
-            pass
-    return "offline_fallback", "unknown", "manual_save"
+def _probe_local_pc_bridge() -> dict[str, Any] | None:
+    if os.getenv("PC_BRIDGE_ENABLED", "false").strip().lower() not in {"1", "true", "yes"}:
+        return None
+    url = os.getenv("PC_BRIDGE_URL", "").strip().rstrip("/")
+    secret = os.getenv("PC_BRIDGE_SECRET", "").strip()
+    if not url or not secret:
+        return None
+    ts = str(int(time.time()))
+    sig = compute_bridge_hmac(secret, ts, "GET", "/pc/health/metrics", b"")
+    try:
+        with httpx.Client(timeout=1.5) as client:
+            resp = client.get(f"{url}/pc/health/metrics", headers={"X-Bridge-Timestamp": ts, "X-Bridge-Signature": sig})
+        if resp.status_code != 200:
+            return None
+        d = resp.json()
+        ups = str(d.get("ups_status") or ("ac_online" if d.get("power_plugged") else "unknown"))
+        rec = "save_immediately" if ups == "battery_low" else ("ok" if ups in ("ac_online", "ac_charging") else "monitor")
+        return {"mode": "live", "ups_status": ups, "recommended_action": rec, "battery_percent": d.get("battery_percent"), "power_plugged": d.get("power_plugged")}
+    except Exception:
+        return None
+
+
+def _check_power(power_probe: Callable[[], dict[str, Any]] | None) -> tuple[str, str, str, dict[str, Any]]:
+    probe = power_probe if callable(power_probe) else _probe_local_pc_bridge
+    try:
+        data = probe()
+        if isinstance(data, dict):
+            mode, ups, rec = str(data.get("mode") or "live"), str(data.get("ups_status") or "unknown"), str(data.get("recommended_action") or "manual_save")
+            extra = {k: data[k] for k in ("battery_percent", "power_plugged") if data.get(k) is not None}
+            return mode, ups, rec, {"mode": mode, "ups_status": ups, "recommended_action": rec, **extra}
+    except Exception:
+        pass
+    return "offline_fallback", "unknown", "manual_save", {"mode": "offline_fallback", "ups_status": "unknown", "recommended_action": "manual_save"}
 
 
 def _record_proposal(result: dict[str, Any]) -> dict[str, Any]:
@@ -86,8 +115,7 @@ def oref_continuity_ops(
         return _err(400, OREF_V4_TENANT_REQUIRED, "tenant_id is required.", action=act)
 
     if act == "pc_power_status":
-        mode, ups, rec = _check_power(power_probe)
-        payload = {"mode": mode, "ups_status": ups, "recommended_action": rec}
+        mode, ups, rec, payload = _check_power(power_probe)
         return OrefContinuityResult(
             ok=True, action=act, tenant_id=tid, read_only=True, executed_write=False,
             mode=mode, ups_status=ups, recommended_action=rec, checks=payload,
@@ -96,11 +124,8 @@ def oref_continuity_ops(
         ).model_dump(mode="json")
 
     if act == "continuity_status":
-        mode, ups, rec = _check_power(power_probe)
-        checks = {
-            "k8s_guard_active": True, "slo_tagging_ready": True, "autoresponder_ready": True,
-            "ups_status": ups, "recommended_action": rec, "pc_bridge_mode": mode,
-        }
+        mode, ups, rec, p_extra = _check_power(power_probe)
+        checks = {"k8s_guard_active": True, "slo_tagging_ready": True, "autoresponder_ready": True, **{k: p_extra[k] for k in ("battery_percent", "power_plugged") if k in p_extra}}
         return OrefContinuityResult(
             ok=True, action=act, tenant_id=tid, read_only=True, executed_write=False,
             mode=mode, ups_status=ups, recommended_action=rec, checks=checks,
