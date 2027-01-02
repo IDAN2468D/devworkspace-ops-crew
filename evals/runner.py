@@ -7,6 +7,7 @@ from typing import Any
 
 from evals.history_store import EvalHistoryStore
 from evals.llm_judge import JudgeScore, LLMJudge
+from evals.oref_alerts_v5 import run_oref_v5_evals
 from evals.report import evaluate_gates, render_markdown_report, save_report
 from evals.scorers import (
     predict_tool_deterministic,
@@ -121,6 +122,11 @@ def run_evals(
         details["llm_judge"] = judge_details
 
     gate_passed, failures = evaluate_gates(metrics)
+    oref_v5 = run_oref_v5_evals()
+    metrics["oref_alerts_v5"], details["oref_alerts_v5"] = float(oref_v5["score"]), oref_v5
+    if not oref_v5["passed"]:
+        gate_passed = False
+        failures.append(f"oref_alerts_v5={oref_v5['score']:.3f} < threshold 1.00")
     effective_min = min_pass_rate if min_pass_rate is not None else (DEFAULT_MIN_PASS_RATE if smoke else None)
     if effective_min is not None and overall_pass_rate < effective_min:
         gate_passed = False
@@ -185,6 +191,8 @@ def main() -> int:
         min_pass_rate=args.min_pass_rate,
     )
     print(render_markdown_report(summary))
+    v5 = summary["details"]["oref_alerts_v5"]
+    print(f"- **oref_alerts_v5:** `{v5['score']:.2f}` ({v5['passed_checks']}/{v5['total_checks']})")
     return 1 if (args.strict and not summary["gate_passed"]) else 0
 
 

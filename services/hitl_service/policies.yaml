@@ -406,4 +406,9 @@ actions:
     risk_level: HIGH
     ttl_seconds: 600
     allow_auto_approve: false
+  # Phase 49: Pikud HaOref v5 live drill gate (operator+, HIGH, NEVER auto-approve)
+  oref_live_drill:
+    risk_level: HIGH
+    ttl_seconds: 600
+    allow_auto_approve: false
 

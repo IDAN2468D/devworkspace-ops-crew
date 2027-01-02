@@ -12,6 +12,7 @@ from services.mcp_server_service import tools_registry_phase44 as _p44
 from services.mcp_server_service import tools_registry_phase46 as _p46
 from services.mcp_server_service import tools_registry_phase48a as _p48a
 from services.mcp_server_service import tools_registry_phase48b as _p48b
+from services.mcp_server_service import tools_registry_phase49 as _p49
 from services.mcp_server_service.tools_catalog import CATALOG_TOOL_SPECS
 from services.mcp_server_service.tools_dev import (
     db_readonly_query,
@@ -44,13 +45,9 @@ from services.mcp_server_service.tools_registry_phase31 import PHASE31_TOOL_SPEC
 from services.mcp_server_service.tools_registry_phase34 import PHASE34_TOOL_SPECS
 from services.mcp_server_service.tools_voice_tasks import create_workspace_task, list_recent_tasks
 
-PHASE35_STRICT_TENANT_TOOLS = _p35.PHASE35_STRICT_TENANT_TOOLS
-PHASE36_STRICT_TENANT_TOOLS = _p36.PHASE36_STRICT_TENANT_TOOLS
-PHASE38_STRICT_TENANT_TOOLS = _p38.PHASE38_STRICT_TENANT_TOOLS
-PHASE39_STRICT_TENANT_TOOLS = _p39.PHASE39_STRICT_TENANT_TOOLS
-PHASE40_STRICT_TENANT_TOOLS = _p40.PHASE40_STRICT_TENANT_TOOLS
-PHASE41_STRICT_TENANT_TOOLS = _p41.PHASE41_STRICT_TENANT_TOOLS
-PHASE42_STRICT_TENANT_TOOLS, PHASE43_STRICT_TENANT_TOOLS, PHASE44_STRICT_TENANT_TOOLS, PHASE46_STRICT_TENANT_TOOLS, PHASE48A_STRICT_TENANT_TOOLS, PHASE48B_STRICT_TENANT_TOOLS = _p42.PHASE42_STRICT_TENANT_TOOLS, _p43.PHASE43_STRICT_TENANT_TOOLS, _p44.PHASE44_STRICT_TENANT_TOOLS, _p46.PHASE46_STRICT_TENANT_TOOLS, _p48a.PHASE48A_STRICT_TENANT_TOOLS, _p48b.PHASE48B_STRICT_TENANT_TOOLS
+PHASE35_STRICT_TENANT_TOOLS, PHASE36_STRICT_TENANT_TOOLS, PHASE38_STRICT_TENANT_TOOLS = _p35.PHASE35_STRICT_TENANT_TOOLS, _p36.PHASE36_STRICT_TENANT_TOOLS, _p38.PHASE38_STRICT_TENANT_TOOLS
+PHASE39_STRICT_TENANT_TOOLS, PHASE40_STRICT_TENANT_TOOLS, PHASE41_STRICT_TENANT_TOOLS = _p39.PHASE39_STRICT_TENANT_TOOLS, _p40.PHASE40_STRICT_TENANT_TOOLS, _p41.PHASE41_STRICT_TENANT_TOOLS
+PHASE42_STRICT_TENANT_TOOLS, PHASE43_STRICT_TENANT_TOOLS, PHASE44_STRICT_TENANT_TOOLS, PHASE46_STRICT_TENANT_TOOLS, PHASE48A_STRICT_TENANT_TOOLS, PHASE48B_STRICT_TENANT_TOOLS, PHASE49_STRICT_TENANT_TOOLS = _p42.PHASE42_STRICT_TENANT_TOOLS, _p43.PHASE43_STRICT_TENANT_TOOLS, _p44.PHASE44_STRICT_TENANT_TOOLS, _p46.PHASE46_STRICT_TENANT_TOOLS, _p48a.PHASE48A_STRICT_TENANT_TOOLS, _p48b.PHASE48B_STRICT_TENANT_TOOLS, _p49.PHASE49_STRICT_TENANT_TOOLS
 TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "search_workspace_hybrid": _tool_spec(
         search_workspace_hybrid, "Hybrid RRF search over Elasticsearch + ChromaDB SPEC docs",
@@ -136,7 +133,7 @@ TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     **DEALS_V2_TOOL_SPECS,
     **PHASE34_TOOL_SPECS,
     **_p35.PHASE35_TOOL_SPECS, **_p36.PHASE36_TOOL_SPECS, **_p38.PHASE38_TOOL_SPECS, **_p39.PHASE39_TOOL_SPECS,
-    **_p40.PHASE40_TOOL_SPECS, **_p41.PHASE41_TOOL_SPECS, **_p42.PHASE42_TOOL_SPECS, **_p43.PHASE43_TOOL_SPECS, **_p44.PHASE44_TOOL_SPECS, **_p46.PHASE46_TOOL_SPECS, **_p48a.PHASE48A_TOOL_SPECS, **_p48b.PHASE48B_TOOL_SPECS,
+    **_p40.PHASE40_TOOL_SPECS, **_p41.PHASE41_TOOL_SPECS, **_p42.PHASE42_TOOL_SPECS, **_p43.PHASE43_TOOL_SPECS, **_p44.PHASE44_TOOL_SPECS, **_p46.PHASE46_TOOL_SPECS, **_p48a.PHASE48A_TOOL_SPECS, **_p48b.PHASE48B_TOOL_SPECS, **_p49.PHASE49_TOOL_SPECS,
 }
 
 
@@ -193,4 +190,4 @@ def check_tool_role_permission(role: str, tool_name: str, arguments: dict[str, A
         act = str((arguments or {}).get("action") or "match_job").strip().lower()
         if act in ("track_application", "propose_outreach_draft") and normalized_role not in ("developer", "admin"):
             return False
-    return _p35.check_phase35_tool_role(normalized_role, tool_name, arguments) and _p36.check_phase36_tool_role(normalized_role, tool_name, arguments) and _p38.check_phase38_tool_role(normalized_role, tool_name, arguments) and _p39.check_phase39_tool_role(normalized_role, tool_name, arguments) and _p40.check_phase40_tool_role(normalized_role, tool_name, arguments) and _p41.check_phase41_tool_role(normalized_role, tool_name, arguments) and _p42.check_phase42_tool_role(normalized_role, tool_name, arguments) and _p43.check_phase43_tool_role(normalized_role, tool_name, arguments) and _p44.check_phase44_tool_role(normalized_role, tool_name, arguments) and _p46.check_phase46_tool_role(normalized_role, tool_name, arguments) and _p48a.check_phase48a_tool_role(normalized_role, tool_name, arguments) and _p48b.check_phase48b_tool_role(normalized_role, tool_name, arguments)
+    return _p35.check_phase35_tool_role(normalized_role, tool_name, arguments) and _p36.check_phase36_tool_role(normalized_role, tool_name, arguments) and _p38.check_phase38_tool_role(normalized_role, tool_name, arguments) and _p39.check_phase39_tool_role(normalized_role, tool_name, arguments) and _p40.check_phase40_tool_role(normalized_role, tool_name, arguments) and _p41.check_phase41_tool_role(normalized_role, tool_name, arguments) and _p42.check_phase42_tool_role(normalized_role, tool_name, arguments) and _p43.check_phase43_tool_role(normalized_role, tool_name, arguments) and _p44.check_phase44_tool_role(normalized_role, tool_name, arguments) and _p46.check_phase46_tool_role(normalized_role, tool_name, arguments) and _p48a.check_phase48a_tool_role(normalized_role, tool_name, arguments) and _p48b.check_phase48b_tool_role(normalized_role, tool_name, arguments) and _p49.check_phase49_tool_role(normalized_role, tool_name, arguments)
