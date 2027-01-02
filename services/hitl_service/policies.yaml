@@ -385,4 +385,25 @@ actions:
     risk_level: MEDIUM
     ttl_seconds: 900
     allow_auto_approve: false
+  # Phase 48B: Pikud HaOref Family Comm, Continuity & K8s Freeze (operator+, NEVER auto-approve)
+  oref_family_broadcast:
+    risk_level: MEDIUM
+    ttl_seconds: 600
+    allow_auto_approve: false
+  oref_family_escalate:
+    risk_level: MEDIUM
+    ttl_seconds: 600
+    allow_auto_approve: false
+  oref_continuity_tag_slo:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  oref_continuity_autoresponder:
+    risk_level: MEDIUM
+    ttl_seconds: 900
+    allow_auto_approve: false
+  oref_continuity_freeze_k8s:
+    risk_level: HIGH
+    ttl_seconds: 600
+    allow_auto_approve: false
 

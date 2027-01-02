@@ -57,6 +57,8 @@ COPY services/mcp_server_service/__init__.py \
     services/mcp_server_service/tools_oref_policy.py \
     services/mcp_server_service/tools_oref_readiness.py \
     services/mcp_server_service/tools_oref_intel.py \
+    services/mcp_server_service/tools_oref_family.py \
+    services/mcp_server_service/tools_oref_continuity.py \
     ./services/mcp_server_service/
 COPY services/auth_service/__init__.py \
     services/auth_service/config.py \

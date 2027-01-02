@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 OREF_COMMANDS: frozenset[str] = frozenset({"/oref"})
 OREF_HELP_LINE = (
     "- `/oref [status | active | map | history | cities | add <עיר> | remove <עיר> | "
-    "stats | profile | test <עיר> | policy | kit | intel]` — התראות פיקוד העורף, מוכנות ומודיעין"
+    "stats | profile | test <עיר> | policy | kit | intel | family | continuity | federate]` — התראות פיקוד העורף ומוכנות"
 )
 _WRITE_ROLES: frozenset[str] = frozenset({"operator", "developer", "admin"})
 
@@ -121,18 +121,15 @@ async def handle_oref_command(
         return await handle_stats_command(chat_id, arg, send_fn=send_fn, reply_markup=markup, base_url=base, transport=transport)
     if sub in ("profile", "profiles"):
         return await handle_profile_command(chat_id, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, base_url=base, transport=transport)
-    from services.notification_service.services.oref_v3_commands import (
-        V3_SUBCOMMANDS,
-        handle_oref_v3_command,
-    )
-    from services.notification_service.services.oref_v4a_commands import (
-        V4A_SUBCOMMANDS,
-        handle_oref_v4a_command,
-    )
-    if sub in V3_SUBCOMMANDS:
-        return await handle_oref_v3_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, base_url=base, send_fn=send_fn, reply_markup=markup, transport=transport)
-    if sub in V4A_SUBCOMMANDS:
-        return await handle_oref_v4a_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, reply_markup=markup)
+    from services.notification_service.services import oref_v3_commands as _v3
+    from services.notification_service.services import oref_v4a_commands as _v4a
+    from services.notification_service.services import oref_v4b_commands as _v4b
+    if sub in _v3.V3_SUBCOMMANDS:
+        return await _v3.handle_oref_v3_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, base_url=base, send_fn=send_fn, reply_markup=markup, transport=transport)
+    if sub in _v4a.V4A_SUBCOMMANDS:
+        return await _v4a.handle_oref_v4a_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, reply_markup=markup)
+    if sub in _v4b.V4B_SUBCOMMANDS:
+        return await _v4b.handle_oref_v4b_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, reply_markup=markup)
 
     role = (user_role or "viewer").strip().lower()
     if sub in ("add", "remove"):
