@@ -136,14 +136,18 @@ def _fetch_live_shelters(url: str, city: str, limit: int, cfg: IsraelLifeOpsSett
     records = ((data.get("result") or {}).get("records")) or []
     out: list[dict[str, Any]] = []
     for idx, rec in enumerate(records):
-        if not isinstance(rec, dict) or rec.get("lat") is None or rec.get("lng") is None:
+        if not isinstance(rec, dict):
+            continue
+        r_lat = rec.get("lat")
+        r_lng = rec.get("lng") if rec.get("lng") is not None else rec.get("lon")
+        if r_lat is None or r_lng is None:
             continue
         out.append({
             "id": str(rec.get("_id") or rec.get("id") or f"dgov-{idx}"),
             "name": str(rec.get("name") or rec.get("title") or "מקלט ציבורי"),
-            "city": str(rec.get("city") or city),
+            "city": str(rec.get("city") or city or "ישראל"),
             "address": str(rec.get("address") or ""),
-            "lat": float(rec["lat"]), "lng": float(rec["lng"]),
+            "lat": float(r_lat), "lng": float(r_lng),
             "accessible": bool(rec.get("accessible", False)),
         })
     return out

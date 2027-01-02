@@ -66,6 +66,11 @@ async def _process_telegram_message(message: dict[str, Any]) -> dict[str, Any]:
         return doc_res
     if multimodal.has_photo_message(message):
         return await multimodal.handle_photo_message(message, settings=settings, send_reply=send_safe)
+    if isinstance(message.get("location"), dict):
+        from services.notification_service.services.oref_v5_location import (
+            handle_oref_location_message,
+        )
+        return await handle_oref_location_message(message, send_fn=send_safe)
     if not text:
         return {"ok": True, "source": "telegram", "type": "ignored_empty"}
     reply_msg = message.get("reply_to_message")

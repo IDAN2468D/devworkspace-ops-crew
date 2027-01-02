@@ -186,6 +186,9 @@ async def handle_oref_v5_command(
         logger.warning("Invalid /oref %s args for chat=%s: %s", key, mask_chat_id(clean_chat), exc)
         action, res = key, {"ok": False, "status_code": 400, "error_code": "OREF_V5_INVALID_INPUT", "message": str(exc), "safety_disclaimer": SAFETY_DISCLAIMER, **({"is_drill": True, "drill_banner": DRILL_BANNER, "executed_live_alert": False} if key == "drill" else {})}
     card = format_oref_v5_html_card(key, res)
+    if key == "route":
+        from services.notification_service.services.oref_v5_location import build_route_nav_markup
+        kb = build_route_nav_markup(res, kb)
     await _send_html(clean_chat, card, send_fn=send_fn, reply_markup=kb)
     status = int(res.get("status_code") or (200 if res.get("ok", True) else 400))
     out: dict[str, Any] = {"ok": bool(res.get("ok", True)), "source": "telegram", "type": f"oref_{key}", "action": action, "status_code": status, "parse_mode": "HTML", "executed_write": False, "html": card, "reply_markup": kb, "data": res}
