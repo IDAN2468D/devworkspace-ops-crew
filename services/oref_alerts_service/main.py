@@ -95,15 +95,21 @@ def create_app(poller: OrefAlertPoller | None = None) -> FastAPI:
     async def get_history(city: str | None = Query(default=None, max_length=128), limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
         alerts = app.state.poller.get_history(city=city, limit=limit)
         mode = app.state.poller.status().mode
-        if not alerts:
+        if not alerts or app.state.poller.client.live_enabled:
             try:
-                fetched, mode = await app.state.poller.client.fetch_history_alerts(limit=limit)
+                fetched, fetched_mode = await app.state.poller.client.fetch_history_alerts(limit=limit, city=city)
+                if not alerts:
+                    alerts, mode = fetched, fetched_mode
+                elif fetched_mode == "live" and fetched:
+                    seen = {a.id for a in alerts} | {(a.title, a.alert_date[:16], a.cat) for a in alerts}
+                    alerts = (alerts + [f for f in fetched if f.id not in seen and (f.title, f.alert_date[:16], f.cat) not in seen])[:limit]
             except OrefAlertError as exc:
-                return _err(exc.status_code, exc.code, str(exc))
+                if not alerts:
+                    return _err(exc.status_code, exc.code, str(exc))
             if city and city.strip() != "*":
                 needle = city.strip()
-                fetched = [a for a in fetched if any(needle in c or c in needle for c in a.cities)]
-            alerts = fetched[:limit]
+                alerts = [a for a in alerts if any(needle in c or c in needle for c in a.cities)]
+            alerts = alerts[:limit]
         return {"mode": mode, "count": len(alerts), "alerts": [a.model_dump(mode="json") for a in alerts], "safety_disclaimer": SAFETY_DISCLAIMER}
 
     @app.get("/api/v1/oref/subscriptions")

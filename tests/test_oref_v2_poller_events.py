@@ -185,3 +185,19 @@ def test_profiles_crud_tenant_isolation_and_drill_endpoints(monkeypatch: pytest.
             assert json.loads(r_429.text)["safety_disclaimer"] == s45.SAFETY_DISCLAIMER
     finally:
         oref_config.get_oref_settings.cache_clear()
+
+
+def test_all_clear_title_override_and_live_history_merge() -> None:
+    a = build_alert_from_payload({"id": "clr13", "cat": "13", "title": "האירוע הסתיים", "data": ["ראשון לציון - מזרח"]})
+    assert (a.threat_category, a.is_all_clear, a.is_pre_alert, a.map_color_hex) == ("all_clear", True, False, "#16A34A")
+    rows = [{"alertDate": "2027-01-02 04:35:08", "title": "האירוע הסתיים", "data": f"עיר-{i}", "category": 13} for i in range(25)]
+    rows.append({"alertDate": "2027-01-02 04:35:02", "title": "האירוע הסתיים", "data": "ראשון לציון - מזרח", "category": 13})
+    rows.append({"alertDate": "2027-01-02 04:35:02", "title": "האירוע הסתיים", "data": "ראשון לציון - מערב", "category": 13})
+    tr = httpx.MockTransport(lambda req: httpx.Response(200, json=rows if "History" in str(req.url) else []))
+    poller = OrefAlertPoller(OrefClient(live_enabled=True, offline_fallback=False, transport=tr), state_db_path=":memory:")
+    poller._history.appendleft(build_alert_from_payload({"id": "mem-1", "cat": "1", "title": "ירי רקטות", "data": ["תל אביב"], "alertDate": "2027-01-02 04:36:00"}))
+    with TestClient(create_app(poller=poller)) as client:
+        all_h = client.get("/api/v1/oref/history", params={"limit": 5}).json()
+        assert all_h["count"] == 2 and all_h["alerts"][1]["is_all_clear"] is True and len(all_h["alerts"][1]["cities"]) == 27
+        rl_h = client.get("/api/v1/oref/history", params={"city": "ראשון לציון", "limit": 5}).json()
+        assert rl_h["count"] == 1 and set(rl_h["alerts"][0]["cities"]) == {"ראשון לציון - מזרח", "ראשון לציון - מערב"}

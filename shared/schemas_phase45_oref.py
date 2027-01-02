@@ -66,10 +66,17 @@ DEFAULT_QUIET_OVERRIDE_CATEGORIES: tuple[ThreatCategory, ...] = (
 )
 
 
-def classify_threat_category(cat: str | int | None) -> dict[str, Any]:
-    """Map raw Pikud HaOref `cat` code to structured ThreatCategory metadata."""
+_ALL_CLEAR_TITLE_MARKERS: tuple[str, ...] = ("האירוע הסתיים", "ניתן לצאת", "all clear")
+
+
+def classify_threat_category(cat: str | int | None, *, title: str | None = None) -> dict[str, Any]:
+    """Map raw Pikud HaOref `cat` code (and live `title` override for all-clear) to ThreatCategory metadata."""
     key = str(cat if cat is not None else "").strip()
-    tc, he, en, sev, color, is_pre, is_clr = THREAT_CATEGORY_MAP.get(key, _UNKNOWN_THREAT)
+    t_low = (title or "").strip().lower()
+    if t_low and any(m in t_low for m in _ALL_CLEAR_TITLE_MARKERS):
+        tc, he, en, sev, color, is_pre, is_clr = THREAT_CATEGORY_MAP["10"]
+    else:
+        tc, he, en, sev, color, is_pre, is_clr = THREAT_CATEGORY_MAP.get(key, _UNKNOWN_THREAT)
     return {
         "cat": key or "unknown", "threat_category": tc, "threat_label_he": he,
         "threat_label_en": en, "severity": sev, "map_color_hex": color,
