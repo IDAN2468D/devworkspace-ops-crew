@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 OREF_COMMANDS: frozenset[str] = frozenset({"/oref"})
 OREF_HELP_LINE = (
     "- `/oref [status | active | map | history | cities | add <עיר> | remove <עיר> | "
-    "stats | profile | test <עיר>]` — התראות פיקוד העורף, פרופילים, סטטיסטיקה ומפה"
+    "stats | profile | test <עיר> | policy | kit | intel]` — התראות פיקוד העורף, מוכנות ומודיעין"
 )
 _WRITE_ROLES: frozenset[str] = frozenset({"operator", "developer", "admin"})
 
@@ -125,8 +125,14 @@ async def handle_oref_command(
         V3_SUBCOMMANDS,
         handle_oref_v3_command,
     )
+    from services.notification_service.services.oref_v4a_commands import (
+        V4A_SUBCOMMANDS,
+        handle_oref_v4a_command,
+    )
     if sub in V3_SUBCOMMANDS:
         return await handle_oref_v3_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, base_url=base, send_fn=send_fn, reply_markup=markup, transport=transport)
+    if sub in V4A_SUBCOMMANDS:
+        return await handle_oref_v4a_command(chat_id, sub, arg, user_role=user_role, tenant_id=tenant_id, send_fn=send_fn, reply_markup=markup)
 
     role = (user_role or "viewer").strip().lower()
     if sub in ("add", "remove"):

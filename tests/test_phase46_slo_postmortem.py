@@ -41,9 +41,9 @@ def _clean_phase46() -> None:
 
 
 def test_registry_health_and_burn_rate_tiers() -> None:
-    assert len(TOOL_REGISTRY) == 91 and "slo_postmortem_ops" in TOOL_REGISTRY
+    assert len(TOOL_REGISTRY) == 94 and "slo_postmortem_ops" in TOOL_REGISTRY
     assert "slo_postmortem_ops" in PHASE46_STRICT_TENANT_TOOLS
-    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 91
+    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 94
     assert classify_burn_tier(14.4, 14.4, 10.0, 2.0)[0] == "fast"
     assert classify_burn_tier(2.0, 3.0, 6.0, 6.0)[0] == "slow"
     assert classify_burn_tier(1.0, 1.0, 1.0, 1.0)[0] == "none"
