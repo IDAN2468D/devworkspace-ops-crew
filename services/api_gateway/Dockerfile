@@ -13,6 +13,7 @@ COPY services/voice_agent/tools_handsfree.py ./services/voice_agent/tools_handsf
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/mcp_server_service ./services/mcp_server_service
+COPY services/oref_alerts_service/__init__.py services/oref_alerts_service/v3_corridor.py ./services/oref_alerts_service/
 COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/scheduler_service/__init__.py ./services/scheduler_service/__init__.py
 COPY services/scheduler_service/pr_drift_reviewer.py ./services/scheduler_service/pr_drift_reviewer.py
