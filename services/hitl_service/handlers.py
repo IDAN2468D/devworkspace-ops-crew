@@ -13,13 +13,12 @@ from services.hitl_service import handlers_phase40 as _p40
 from services.hitl_service import handlers_phase41 as _p41
 from services.hitl_service import handlers_phase42 as _p42
 from services.hitl_service import handlers_phase43 as _p43
+from services.hitl_service import handlers_phase45_oref as _p45
 from services.hitl_service.config import get_hitl_settings
 from services.hitl_service.executors.drive_pdf import (
     execute_drive_upload_pdf as _execute_drive_upload_pdf,
 )
-from services.hitl_service.executors.github import (
-    execute_github_issue as _execute_github_issue,
-)
+from services.hitl_service.executors.github import execute_github_issue as _execute_github_issue
 from services.hitl_service.executors.github import (
     execute_github_pr_review as _execute_github_pr_review,
 )
@@ -42,18 +41,14 @@ from services.hitl_service.executors.preview import (
     build_dry_run_preview as _base_build_dry_run_preview,
 )
 from services.hitl_service.handlers_phase7 import PHASE7_HANDLERS
-from services.hitl_service.handlers_phase7 import (
-    execute_docs_drift_pr as _execute_docs_drift_pr,
-)
+from services.hitl_service.handlers_phase7 import execute_docs_drift_pr as _execute_docs_drift_pr
 from services.hitl_service.handlers_phase7 import (
     execute_finops_router_policy_update as _execute_finops_router_policy_update,
 )
 from services.hitl_service.handlers_phase7 import (
     execute_release_publish_tag as _execute_release_publish_tag,
 )
-from services.hitl_service.handlers_phase7 import (
-    execute_save_learning as _execute_save_learning,
-)
+from services.hitl_service.handlers_phase7 import execute_save_learning as _execute_save_learning
 from services.hitl_service.handlers_phase7 import (
     execute_security_cve_patch_pr as _execute_security_cve_patch_pr,
 )
@@ -85,10 +80,11 @@ PHASE41_HANDLERS, build_phase41_dry_run_preview = _p41.PHASE41_HANDLERS, _p41.bu
 execute_mcp_broker_invoke_write, execute_mcp_broker_register_server, execute_mcp_broker_remove_server = _p41.execute_mcp_broker_invoke_write, _p41.execute_mcp_broker_register_server, _p41.execute_mcp_broker_remove_server
 PHASE42_HANDLERS, build_phase42_dry_run_preview, execute_il_bills_save_record, execute_il_bills_send_appeal = _p42.PHASE42_HANDLERS, _p42.build_phase42_dry_run_preview, _p42.execute_il_bills_save_record, _p42.execute_il_bills_send_appeal
 PHASE43_HANDLERS, build_phase43_dry_run_preview, execute_brain_ingest_source, execute_brain_merge_nodes, execute_brain_prune_subgraph = _p43.PHASE43_HANDLERS, _p43.build_phase43_dry_run_preview, _p43.execute_brain_ingest_source, _p43.execute_brain_merge_nodes, _p43.execute_brain_prune_subgraph
+PHASE45_OREF_HANDLERS, build_phase45_oref_dry_run_preview, execute_oref_subscribe_city, execute_oref_unsubscribe_city = _p45.PHASE45_OREF_HANDLERS, _p45.build_phase45_oref_dry_run_preview, _p45.execute_oref_subscribe_city, _p45.execute_oref_unsubscribe_city
 
 
 def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Build a dry-run preview, routing Phase 8–43 actions to their dedicated preview builders."""
+    """Build a dry-run preview, routing Phase 8–45 actions to their dedicated preview builders."""
     for h_map, builder in (
         (PHASE8_HANDLERS, build_phase8_dry_run_preview), (PHASE9_HANDLERS, build_phase9_dry_run_preview),
         (PHASE18_HANDLERS, build_phase18_dry_run_preview), (PHASE19_HANDLERS, build_phase19_dry_run_preview),
@@ -98,6 +94,7 @@ def build_dry_run_preview(action_type: str, payload: dict[str, Any]) -> dict[str
         (PHASE38_HANDLERS, build_phase38_dry_run_preview), (PHASE39_HANDLERS, build_phase39_dry_run_preview),
         (PHASE40_HANDLERS, build_phase40_dry_run_preview), (PHASE41_HANDLERS, build_phase41_dry_run_preview),
         (PHASE42_HANDLERS, build_phase42_dry_run_preview), (PHASE43_HANDLERS, build_phase43_dry_run_preview),
+        (PHASE45_OREF_HANDLERS, build_phase45_oref_dry_run_preview),
     ):
         if action_type in h_map:
             return builder(action_type, payload)
@@ -114,79 +111,34 @@ WRITE_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "calendar_event_create": _execute_calendar_event,
     "github_issue": _execute_github_issue,
     "github_pr_review": _execute_github_pr_review,
-    **PHASE7_HANDLERS,
-    **PHASE8_HANDLERS,
-    **PHASE9_HANDLERS,
-    **PHASE18_HANDLERS,
-    **PHASE19_HANDLERS,
-    **PHASE21_HANDLERS,
-    **PHASE22_HANDLERS,
-    "saas_secret_rotate": execute_saas_secret_rotate,
-    **PHASE34_HANDLERS,
-    **PHASE35_HANDLERS,
-    **PHASE36_HANDLERS,
-    **PHASE38_HANDLERS,
-    **PHASE39_HANDLERS,
-    **PHASE40_HANDLERS,
-    **PHASE41_HANDLERS,
-    **PHASE42_HANDLERS,
-    **PHASE43_HANDLERS,
+    **PHASE7_HANDLERS, **PHASE8_HANDLERS, **PHASE9_HANDLERS, **PHASE18_HANDLERS, **PHASE19_HANDLERS,
+    **PHASE21_HANDLERS, **PHASE22_HANDLERS, "saas_secret_rotate": execute_saas_secret_rotate,
+    **PHASE34_HANDLERS, **PHASE35_HANDLERS, **PHASE36_HANDLERS, **PHASE38_HANDLERS, **PHASE39_HANDLERS,
+    **PHASE40_HANDLERS, **PHASE41_HANDLERS, **PHASE42_HANDLERS, **PHASE43_HANDLERS, **PHASE45_OREF_HANDLERS,
 }
 ACTION_HANDLERS = WRITE_HANDLERS
 
 __all__ = [
-    "ACTION_HANDLERS",
-    "PHASE7_HANDLERS",
-    "PHASE8_HANDLERS",
-    "PHASE9_HANDLERS",
-    "PHASE18_HANDLERS",
-    "PHASE19_HANDLERS",
-    "PHASE21_HANDLERS",
-    "PHASE22_HANDLERS",
-    "PHASE31_HANDLERS",
-    "PHASE34_HANDLERS",
-    "PHASE35_HANDLERS",
-    "PHASE36_HANDLERS",
-    "PHASE38_HANDLERS", "PHASE39_HANDLERS", "PHASE40_HANDLERS", "PHASE41_HANDLERS", "PHASE42_HANDLERS", "PHASE43_HANDLERS",
-    "WRITE_HANDLERS",
-    "_execute_calendar_event",
-    "_execute_docs_drift_pr",
-    "_execute_drive_move",
-    "_execute_drive_upload_pdf",
-    "_execute_finops_router_policy_update",
-    "_execute_github_issue",
-    "_execute_github_pr_review",
-    "_execute_gmail_draft",
-    "_execute_gmail_send",
-    "_execute_release_publish_tag",
-    "_execute_save_learning",
-    "_execute_security_cve_patch_pr",
-    "_execute_sre_deployment_rollback",
-    "_load_google_access_token",
-    "build_dry_run_preview",
-    "build_phase8_dry_run_preview",
-    "build_phase9_dry_run_preview",
-    "build_phase18_dry_run_preview",
-    "build_phase19_dry_run_preview",
-    "build_phase21_dry_run_preview",
-    "build_phase22_dry_run_preview",
-    "build_phase31_dry_run_preview",
-    "build_phase34_dry_run_preview",
-    "build_phase35_dry_run_preview",
-    "build_phase36_dry_run_preview",
-    "build_phase38_dry_run_preview", "build_phase39_dry_run_preview", "build_phase40_dry_run_preview", "build_phase41_dry_run_preview", "build_phase42_dry_run_preview", "build_phase43_dry_run_preview",
+    "ACTION_HANDLERS", "WRITE_HANDLERS", "PHASE7_HANDLERS", "PHASE8_HANDLERS", "PHASE9_HANDLERS",
+    "PHASE18_HANDLERS", "PHASE19_HANDLERS", "PHASE21_HANDLERS", "PHASE22_HANDLERS", "PHASE31_HANDLERS",
+    "PHASE34_HANDLERS", "PHASE35_HANDLERS", "PHASE36_HANDLERS", "PHASE38_HANDLERS", "PHASE39_HANDLERS",
+    "PHASE40_HANDLERS", "PHASE41_HANDLERS", "PHASE42_HANDLERS", "PHASE43_HANDLERS", "PHASE45_OREF_HANDLERS",
+    "_execute_calendar_event", "_execute_docs_drift_pr", "_execute_drive_move", "_execute_drive_upload_pdf",
+    "_execute_finops_router_policy_update", "_execute_github_issue", "_execute_github_pr_review",
+    "_execute_gmail_draft", "_execute_gmail_send", "_execute_release_publish_tag", "_execute_save_learning",
+    "_execute_security_cve_patch_pr", "_execute_sre_deployment_rollback", "_load_google_access_token",
+    "build_dry_run_preview", "build_phase8_dry_run_preview", "build_phase9_dry_run_preview",
+    "build_phase18_dry_run_preview", "build_phase19_dry_run_preview", "build_phase21_dry_run_preview",
+    "build_phase22_dry_run_preview", "build_phase31_dry_run_preview", "build_phase34_dry_run_preview",
+    "build_phase35_dry_run_preview", "build_phase36_dry_run_preview", "build_phase38_dry_run_preview",
+    "build_phase39_dry_run_preview", "build_phase40_dry_run_preview", "build_phase41_dry_run_preview",
+    "build_phase42_dry_run_preview", "build_phase43_dry_run_preview", "build_phase45_oref_dry_run_preview",
     "execute_brain_ingest_source", "execute_brain_merge_nodes", "execute_brain_prune_subgraph",
     "execute_browser_use_submit_action", "execute_crm_create_lead", "execute_crm_stage_transition",
-    "execute_il_bills_save_record", "execute_il_bills_send_appeal",
-    "execute_k8s_rollout_restart", "execute_k8s_scale_deployment", "execute_mcp_broker_invoke_write", "execute_mcp_broker_register_server", "execute_mcp_broker_remove_server",
-    "execute_car_insurance_quote_draft",
-    "execute_career_outreach_draft",
-    "execute_contract_counter_draft",
-    "execute_meeting_followup_bundle",
-    "execute_pc_autopilot_execute_plan",
-    "execute_saas_plan_override",
-    "execute_saas_secret_rotate",
-    "execute_subscription_cancel_draft",
-    "httpx",
-    "settings",
+    "execute_il_bills_save_record", "execute_il_bills_send_appeal", "execute_k8s_rollout_restart",
+    "execute_k8s_scale_deployment", "execute_mcp_broker_invoke_write", "execute_mcp_broker_register_server",
+    "execute_mcp_broker_remove_server", "execute_car_insurance_quote_draft", "execute_career_outreach_draft",
+    "execute_contract_counter_draft", "execute_meeting_followup_bundle", "execute_oref_subscribe_city",
+    "execute_oref_unsubscribe_city", "execute_pc_autopilot_execute_plan", "execute_saas_plan_override",
+    "execute_saas_secret_rotate", "execute_subscription_cancel_draft", "httpx", "settings",
 ]

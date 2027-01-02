@@ -2,3 +2,4 @@
 CREATE DATABASE auth_db;
 CREATE DATABASE hitl_db;
 CREATE DATABASE scheduler_db;
+CREATE DATABASE oref_db;

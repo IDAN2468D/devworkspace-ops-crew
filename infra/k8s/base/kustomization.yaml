@@ -32,6 +32,7 @@ resources:
   - services/israel-lifeops-service.yaml
   - services/billing-service.yaml
   - services/crm-service.yaml
+  - services/oref-alerts-service.yaml
   - services/voice-agent.yaml
   - services/voice-pwa.yaml
   - services/control-plane.yaml

@@ -14,6 +14,10 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from services.api_gateway.command_center_oref import (
+    diff_oref_sse_events,
+    fetch_oref_snapshot,
+)
 from services.api_gateway.command_center_router import (
     _extract_role_and_tenant,
     _fetch_pc_bridge_status,
@@ -40,20 +44,27 @@ class MacroRunRequest(BaseModel):
     chat_id: str = Field(default="", max_length=64)
 
 
+def _format_sse(event_name: str, payload: dict[str, Any]) -> str:
+    return f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
 async def build_safe_snapshot(settings: Any) -> dict[str, Any]:
     """Build metadata-only Command Center snapshot (zero secrets, zero raw clipboard text)."""
     hitl = await _fetch_pending_hitl(settings.hitl_service_url, timeout_s=2.0)
     pc_bridge = await _fetch_pc_bridge_status(settings)
+    oref = await fetch_oref_snapshot(settings, timeout_s=1.5)
     clip_meta = build_clipboard_snapshot()
     return {
         "ts": datetime.now(UTC).isoformat(),
         "services": {
             "hitl": "online" if hitl.get("online") else "offline",
             "pc_bridge": "online" if pc_bridge.get("online") else "offline",
+            "oref_alerts": "online" if oref.get("online") else "offline",
         },
         "pc_bridge_online": bool(pc_bridge.get("online")),
         "pending_hitl_count": int(hitl.get("count") or 0),
-        "active_alerts_count": 0,
+        "active_alerts_count": int(oref.get("active_count") or 0),
+        "oref": oref,
         "clipboard_meta": {
             "has_content": bool(clip_meta.get("has_content")),
             "char_count": int(clip_meta.get("char_count") or 0),
@@ -82,10 +93,20 @@ def create_command_center_sse_router(settings: Any) -> APIRouter:
     ) -> StreamingResponse:
         async def _event_gen() -> AsyncIterator[str]:
             sent = 0
+            prev_oref: dict[str, Any] | None = None
             while max_events == 0 or sent < max_events:
                 snap = await build_safe_snapshot(settings)
-                yield f"event: snapshot\ndata: {json.dumps(snap, ensure_ascii=False)}\n\n"
+                yield _format_sse("snapshot", snap)
                 sent += 1
+                if max_events > 0 and sent >= max_events:
+                    break
+                curr_oref = snap["oref"]
+                for ev_name, ev_payload in diff_oref_sse_events(prev_oref, curr_oref):
+                    yield _format_sse(ev_name, ev_payload)
+                    sent += 1
+                    if max_events > 0 and sent >= max_events:
+                        break
+                prev_oref = curr_oref
                 if max_events > 0 and sent >= max_events:
                     break
                 yield ": heartbeat\n\n"

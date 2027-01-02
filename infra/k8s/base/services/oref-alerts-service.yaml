@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oref-alerts-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: oref-alerts-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: oref-alerts-service
+  template:
+    metadata:
+      labels:
+        app: oref-alerts-service
+        app.kubernetes.io/part-of: devworkspace-ops-crew
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: oref-alerts-service
+          image: ghcr.io/idan2468d/devworkspace-oref_alerts_service:latest
+          ports:
+            - containerPort: 8017
+              name: http
+          env:
+            - name: OREF_SERVICE_PORT
+              value: "8017"
+            - name: KAFKA_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: KAFKA_ENABLED
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: OREF_DEBOUNCE_SECONDS
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: OREF_DEBOUNCE_SECONDS
+            - name: OREF_DEGRADED_ALERT_SECONDS
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: OREF_DEGRADED_ALERT_SECONDS
+            - name: OREF_DEGRADED_COOLDOWN_SECONDS
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: OREF_DEGRADED_COOLDOWN_SECONDS
+            - name: OREF_DB_QUERY_TIMEOUT_SECONDS
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: OREF_DB_QUERY_TIMEOUT_SECONDS
+            - name: OREF_DIRECT_NOTIFY_FALLBACK
+              valueFrom:
+                configMapKeyRef:
+                  name: devworkspace-config
+                  key: OREF_DIRECT_NOTIFY_FALLBACK
+            - name: OREF_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: devworkspace-secrets
+                  key: OREF_DATABASE_URL
+                  optional: true
+          envFrom:
+            - configMapRef:
+                name: devworkspace-config
+          volumeMounts:
+            - name: oref-alerts-data
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8017
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8017
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+      volumes:
+        - name: oref-alerts-data
+          persistentVolumeClaim:
+            claimName: oref-alerts-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: oref-alerts-data
+  namespace: devworkspace-ops-crew
+  labels:
+    app: oref-alerts-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oref-alerts-service
+  namespace: devworkspace-ops-crew
+  labels:
+    app: oref-alerts-service
+    app.kubernetes.io/part-of: devworkspace-ops-crew
+spec:
+  selector:
+    app: oref-alerts-service
+  ports:
+    - name: http
+      port: 8017
+      targetPort: 8017

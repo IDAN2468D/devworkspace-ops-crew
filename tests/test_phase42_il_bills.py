@@ -316,7 +316,7 @@ def test_mcp_tool_88_tenant_isolation_payment_block_and_hitl_proposals() -> None
 
 @pytest.mark.asyncio
 async def test_registry_count_88_and_server_strict_tenant_enforcement(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 89
+    assert len(TOOL_REGISTRY) == 90
     assert "il_gov_bills_ops" in TOOL_REGISTRY
     assert "il_gov_bills_ops" in PHASE42_STRICT_TENANT_TOOLS
 
@@ -330,7 +330,7 @@ async def test_registry_count_88_and_server_strict_tenant_enforcement(monkeypatc
 
     from services.mcp_server_service import server as mcp_server
 
-    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 89
+    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 90
 
     monkeypatch.setattr(mcp_server.settings, "auth_required", True)
     with pytest.raises(HTTPException) as exc_info:

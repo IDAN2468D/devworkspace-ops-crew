@@ -22,6 +22,10 @@ class HITLServiceSettings(BaseSettings):
     pc_bridge_secret: str = ""
     pc_bridge_timeout_seconds: float = 15.0
 
+    # Phase 45: Pikud HaOref Alerts v2 (HITL execution target)
+    oref_alerts_service_url: str = "http://oref-alerts-service:8017"
+    oref_alerts_timeout_seconds: float = 5.0
+
 
 @lru_cache
 def get_hitl_settings() -> HITLServiceSettings:

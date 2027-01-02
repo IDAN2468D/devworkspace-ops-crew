@@ -30,6 +30,7 @@ from services.local_pc_bridge.focus_guard_router import router as focus_guard_ro
 from services.local_pc_bridge.gui_executors import capture_screen, execute_gui_action, list_windows
 from services.local_pc_bridge.health_watchdog_router import router as health_watchdog_router
 from services.local_pc_bridge.security_guard import KillSwitchState, verify_bridge_hmac
+from services.local_pc_bridge.shelter_router import router as shelter_router
 from shared import schemas_phase18 as s18
 from shared import schemas_phase22 as s22
 
@@ -173,6 +174,7 @@ def create_app(
     bridge_app.include_router(focus_guard_router)
     bridge_app.include_router(dev_doctor_router)
     bridge_app.include_router(autopilot_router)
+    bridge_app.include_router(shelter_router)
     return bridge_app
 
 

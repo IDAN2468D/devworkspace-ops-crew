@@ -139,6 +139,18 @@ async def _execute_step(
         res = await (weather_fn(chat_id, step.target) if weather_fn else handle_weather_command(chat_id, step.target))
         ok = bool(res.get("ok"))
         return MacroStepOutcome(index=idx, kind=step.kind, target=step.target, label=step.label or "Weather", status="ok" if ok else "failed", detail="weather_sent" if ok else str(res.get("error") or "weather_failed"))
+    if step.kind == "shelter_routine":
+        from services.notification_service.services.oref_shelter_macro import (
+            execute_shelter_routine,
+        )
+
+        res = await execute_shelter_routine(dry_run=not settings.oref_shelter_macro_enabled)
+        st = "dry_run" if res.get("skipped") else ("ok" if res.get("ok") else "failed")
+        return MacroStepOutcome(
+            index=idx, kind=step.kind, target=step.target, label=step.label or "Shelter routine",
+            risk_level=risk, requires_hitl=req_hitl, status=st,
+            detail=str(res.get("reason") or res.get("status") or "shelter_routine"), extra=res,
+        )
     res = await (il_fn(chat_id, step.target) if il_fn else handle_il_command(chat_id, f"transit {step.target}".strip(), send_fn=send_fn))
     ok = bool(res.get("ok"))
     return MacroStepOutcome(index=idx, kind=step.kind, target=step.target, label=step.label or "IL Transit", status="ok" if ok else "failed", detail="transit_sent" if ok else str(res.get("error") or "il_failed"))

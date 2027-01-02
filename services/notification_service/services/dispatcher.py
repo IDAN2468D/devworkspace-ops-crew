@@ -22,6 +22,7 @@ from shared.events import (
     KafkaEventBus,
 )
 from shared.events_topics import TOPIC_IL_DEALS_HOT_DIGEST, TOPIC_IL_DEALS_PRICE_DROP
+from shared.events_topics_phase45_oref import PHASE45_OREF_TOPICS
 from shared.schemas import DomainEvent
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ SUBSCRIBED_TOPICS = [
     TOPIC_CI_DIAGNOSIS_READY,
     TOPIC_IL_DEALS_PRICE_DROP,
     TOPIC_IL_DEALS_HOT_DIGEST,
+    *PHASE45_OREF_TOPICS,
 ]
 
 settings = get_notification_settings()
@@ -152,6 +154,13 @@ async def handle_kafka_event(topic: str, event: DomainEvent) -> None:
             text=format_hot_deals_he(payload), event_type=TOPIC_IL_DEALS_HOT_DIGEST,
             title="Israel Hot Deals Digest", channels=["telegram"],
         )
+        return
+
+    if topic in PHASE45_OREF_TOPICS or event.event_type in PHASE45_OREF_TOPICS:
+        from services.notification_service.services.oref_event_handler import handle_oref_event
+
+        resolved_topic = event.event_type if event.event_type in PHASE45_OREF_TOPICS else topic
+        await handle_oref_event(resolved_topic, event, dispatcher=dispatcher, settings_obj=settings)
         return
 
     logger.debug("Ignoring unhandled topic=%s event_type=%s", topic, event.event_type)

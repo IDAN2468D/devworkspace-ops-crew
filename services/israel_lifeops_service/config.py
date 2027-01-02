@@ -34,6 +34,10 @@ class IsraelLifeOpsSettings(BaseSettings):
     il_deals_api_key: str = ""
     il_deals_live_scrape_enabled: bool = False
     il_deals_db_path: str = "data/israel_deals_watchlist.db"
+    il_shelters_live_enabled: bool = False
+    il_shelters_api_url: str = "https://data.gov.il/api/3/action/datastore_search"
+    il_shelters_allowed_hosts: str = "data.gov.il"
+    il_shelters_resource_id: str = ""
     il_fx_usd_to_ils: float = Field(default=3.70, gt=0.0)
     il_fx_eur_to_ils: float = Field(default=4.00, gt=0.0)
 
