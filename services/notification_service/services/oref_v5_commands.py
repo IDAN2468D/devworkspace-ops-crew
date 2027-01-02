@@ -97,7 +97,7 @@ def _format_route_body(d: dict[str, Any]) -> list[str]:
         o_lbl = f" — {_esc(d['origin_label'], 32)}" if d.get("origin_label") else ""
         lines.append(f"• <i>מוצא{o_lbl}: <code>{d['origin'].get('lat')},{d['origin'].get('lng')}</code> (לשינוי: <code>/oref route ראשון לציון 180</code>)</i>")
     for sh in [x for x in (d.get("shelters") or []) if isinstance(x, dict)][:5]:
-        acc = " · ♿" if sh.get("accessible") else ""
+        acc = " · ♿" if sh.get("accessible") is True else ""
         lines.append(f"• <b>{_esc(sh.get('name'), 48)}</b> ({_esc(sh.get('city'), 24)}) — <code>{_esc(sh.get('distance_m'), 12)}m</code> · <code>{_esc(sh.get('direction') or 'ahead', 12)}</code>{acc}")
     zones = [z for z in (d.get("dead_zones") or []) if isinstance(z, dict)][:4]
     if d.get("dead_zone_count") is not None or zones:

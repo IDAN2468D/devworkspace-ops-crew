@@ -36,14 +36,17 @@ def load_national_shelters() -> tuple[dict[str, Any], ...]:
                 continue
             if not (IL_LAT_BOUNDS[0] <= lat <= IL_LAT_BOUNDS[1] and IL_LNG_BOUNDS[0] <= lng <= IL_LNG_BOUNDS[1]):
                 continue
+            acc_raw = str(rec.get("accessible") or "").strip().lower()
+            acc: bool | None = True if acc_raw == "true" else None
             rows.append({
                 "id": str(rec.get("id") or f"il-{len(rows)}"),
-                "name": str(rec.get("name") or "מקלט ציבורי"),
+                "name": str(rec.get("name") or f"מקלט ({lat:.3f},{lng:.3f})"),
                 "address": str(rec.get("address") or ""),
                 "type_he": str(rec.get("type_he") or "מקלט"),
                 "lat": lat,
                 "lng": lng,
-                "accessible": False,
+                "accessible": acc,
+                "accessibility_status": "accessible" if acc is True else "unknown",
                 "source": "israel_shelters_db_mit",
             })
     return tuple(rows)
@@ -90,6 +93,7 @@ def query_national_shelters(
         "mode": "national_db",
         "dataset_total": len(pool),
         "attribution": DATASET_ATTRIBUTION,
+        "source_note_he": "מאגר קהילתי פתוח (MIT) — אם חסר מידע על נגישות הוא מסומן לא ידוע.",
         "radius_m": capped_radius,
         "count": len(out),
         "shelters": out,

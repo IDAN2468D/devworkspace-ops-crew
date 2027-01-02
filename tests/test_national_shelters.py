@@ -19,6 +19,8 @@ from services.notification_service.services.oref_v5_live import fetch_and_eval_r
 def test_national_dataset_loads_and_covers_all_major_cities() -> None:
     rows = load_national_shelters()
     assert len(rows) > 14_000
+    assert all(r["accessible"] in (True, None) for r in rows)
+    assert sum(1 for r in rows if r["accessible"] is True) >= 15
     for city in ("תל אביב", "ראשון לציון", "חיפה", "ירושלים", "באר שבע", "אשדוד", "אילת", "קריית שמונה", "שדרות"):
         res = query_national_shelters(city=city, limit=5, radius_m=5000)
         assert res["ok"] is True and res["mode"] == "national_db" and res["count"] == 5
