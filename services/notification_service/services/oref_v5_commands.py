@@ -9,12 +9,8 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from services.notification_service.services import oref_v5_live as _v5_live
 from services.notification_service.services.dispatcher import resolve_hook
-from services.notification_service.services.oref_v5_live import (
-    DEFAULT_WAYPOINTS,
-    fetch_live_state_summary,
-    parse_and_eval_route,
-)
 from services.notification_service.services.telegram_client import (
     _telegram_api_post,
     _telegram_send_safe,
@@ -98,7 +94,8 @@ def _format_route_body(d: dict[str, Any]) -> list[str]:
         rad = f" · רדיוס: <code>{int(d['max_distance_m'])}m</code>" if d.get("max_distance_m") else ""
         lines.append(f"• <b>כיוון נסיעה:</b> <code>{_esc(d.get('heading_deg'), 12)}°</code>{rad} · קדימה: <code>{int(d.get('ahead_count') or 0)}</code> · הוסרו מאחור: <code>{int(d.get('excluded_behind_count') or 0)}</code>")
     if isinstance(d.get("origin"), dict):
-        lines.append(f"• <i>מוצא: <code>{d['origin'].get('lat')},{d['origin'].get('lng')}</code> (לשינוי: <code>/oref route 0 lat,lng</code>)</i>")
+        o_lbl = f" — {_esc(d['origin_label'], 32)}" if d.get("origin_label") else ""
+        lines.append(f"• <i>מוצא{o_lbl}: <code>{d['origin'].get('lat')},{d['origin'].get('lng')}</code> (לשינוי: <code>/oref route ראשון לציון 180</code>)</i>")
     for sh in [x for x in (d.get("shelters") or []) if isinstance(x, dict)][:5]:
         acc = " · ♿" if sh.get("accessible") else ""
         lines.append(f"• <b>{_esc(sh.get('name'), 48)}</b> ({_esc(sh.get('city'), 24)}) — <code>{_esc(sh.get('distance_m'), 12)}m</code> · <code>{_esc(sh.get('direction') or 'ahead', 12)}</code>{acc}")
@@ -154,8 +151,8 @@ def _execute_v5(key: str, arg: str, *, role: str, tenant_id: str) -> tuple[str, 
         return "run_dry_drill", run_dry_drill(scenario=scenario, sla_ms=sla_ms, tenant_id=tenant_id)
     if head in ("dead", "dead_zones", "deadzone", "gaps"):
         max_gap = float(toks[1]) if len(toks) > 1 else 1200.0
-        return "detect_dead_zones", detect_dead_zones(DEFAULT_WAYPOINTS, max_gap_m=max_gap)
-    return "evaluate_route_shields", parse_and_eval_route(toks)
+        return "detect_dead_zones", detect_dead_zones(_v5_live.DEFAULT_WAYPOINTS, max_gap_m=max_gap)
+    return "detect_dead_zones", detect_dead_zones(_v5_live.DEFAULT_WAYPOINTS)
 
 
 async def handle_oref_v5_command(
@@ -180,7 +177,9 @@ async def handle_oref_v5_command(
             res = dict(await raw if inspect.isawaitable(raw) else raw)
             action = str(res.get("action") or key)
         elif key == "state":
-            action, res = "get_state", await fetch_live_state_summary(zone=(arg.strip() or "default"))
+            action, res = "get_state", await _v5_live.fetch_live_state_summary(zone=(arg.strip() or "default"))
+        elif key == "route" and (not arg.strip() or arg.strip().split()[0].lower() not in ("dead", "dead_zones", "deadzone", "gaps")):
+            action, res = "evaluate_route_shields", await _v5_live.fetch_and_eval_route((arg or "").strip().split())
         else:
             action, res = _execute_v5(key, arg, role=role, tenant_id=tenant_id)
     except ValueError as exc:

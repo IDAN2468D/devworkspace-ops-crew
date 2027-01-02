@@ -177,3 +177,8 @@ async def test_live_state_replay_and_route_default_radius() -> None:
     assert not any("כרמל" in s["name"] for s in near["shelters"])
     wide = parse_and_eval_route(["0", "100000"])
     assert any("כרמל" in s["name"] for s in wide["shelters"])
+    rlz = parse_and_eval_route(["ראשון", "לציון", "דרום"])
+    assert rlz["origin_label"] == "ראשון לציון" and rlz["heading_deg"] == 180.0
+    assert rlz["ahead_count"] >= 1 and all("ראשון" in s["city"] for s in rlz["shelters"])
+    with pytest.raises(ValueError):
+        parse_and_eval_route(["עיר_לא_קיימת_xyz"])
