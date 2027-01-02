@@ -6,8 +6,9 @@ import json
 import re
 import time
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -109,6 +110,13 @@ def execute_readonly_query(
         raise
 
 
+def _il_tz() -> timezone | ZoneInfo:
+    try:
+        return ZoneInfo("Asia/Jerusalem")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=2))
+
+
 def compute_stats_from_rows(
     current_rows: list[dict[str, Any]],
     prev_count: int,
@@ -116,42 +124,52 @@ def compute_stats_from_rows(
     window_days: int,
     query_limit_applied: int,
 ) -> OrefStatsResponse:
-    """Aggregate peak hours, top cities, category breakdown, and weekly delta from history rows."""
+    """Aggregate peak hours (IL), top cities, categories, and weekly delta with sliding-window dedup."""
+    il_tz = _il_tz()
     hour_counts: Counter[int] = Counter()
     city_counts: Counter[str] = Counter()
     cat_counts: Counter[str] = Counter()
+    seen_waves: set[tuple[str, str, bool]] = set()
+    seen_city_waves: set[tuple[str, str, str, bool]] = set()
+    total = 0
     for row in current_rows:
-        cat_counts[str(row.get("threat_category") or "unknown")] += 1
+        cat = str(row.get("threat_category") or "unknown")
         raw_dt = str(row.get("alert_date") or "")
+        local_dt: datetime | None = None
         try:
             dt = datetime.fromisoformat(raw_dt.replace("Z", "+00:00"))
-            hour_counts[dt.astimezone(UTC).hour] += 1
+            dt = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+            local_dt = dt.astimezone(il_tz)
         except ValueError:
             pass
+        is_drill = bool(row.get("is_drill"))
+        minute_key = local_dt.strftime("%Y-%m-%d %H:%M") if local_dt else raw_dt[:16]
+        wave_key = (cat, minute_key, is_drill)
+        is_new_wave = wave_key not in seen_waves
+        if is_new_wave:
+            seen_waves.add(wave_key)
+            cat_counts[cat] += 1
+        if cat == "all_clear":
+            continue
+        if is_new_wave:
+            total += 1
+            if local_dt is not None:
+                hour_counts[local_dt.hour] += 1
         raw_cities = row.get("cities_json") or "[]"
         try:
             cities = json.loads(raw_cities) if isinstance(raw_cities, str) else list(raw_cities)
         except ValueError:
             cities = []
         for city in cities:
-            if isinstance(city, str) and city.strip():
-                city_counts[city.strip()] += 1
-    total = len(current_rows)
-    if prev_count > 0:
-        delta_pct = round(((total - prev_count) / prev_count) * 100.0, 1)
-    else:
-        delta_pct = 100.0 if total > 0 else 0.0
+            name = city.strip() if isinstance(city, str) else ""
+            if name and (name, cat, minute_key, is_drill) not in seen_city_waves:
+                seen_city_waves.add((name, cat, minute_key, is_drill))
+                city_counts[name] += 1
+    delta_pct = round(((total - prev_count) / prev_count) * 100.0, 1) if prev_count > 0 else 0.0
     return OrefStatsResponse(
-        ok=True,
-        window_days=window_days,
-        total_alerts=total,
-        previous_window_alerts=prev_count,
-        weekly_delta_pct=delta_pct,
-        peak_hours=[{"hour": h, "count": c} for h, c in hour_counts.most_common(5)],
+        ok=True, window_days=window_days, total_alerts=total, previous_window_alerts=prev_count,
+        weekly_delta_pct=delta_pct, peak_hours=[{"hour": h, "count": c} for h, c in hour_counts.most_common(5)],
         top_cities=[{"city": city, "count": c} for city, c in city_counts.most_common(10)],
-        by_category=dict(cat_counts),
-        chart_png_base64=None,
-        read_only=True,
-        query_limit_applied=query_limit_applied,
-        safety_disclaimer=SAFETY_DISCLAIMER,
+        by_category=dict(cat_counts), chart_png_base64=None, read_only=True,
+        query_limit_applied=query_limit_applied, safety_disclaimer=SAFETY_DISCLAIMER,
     )

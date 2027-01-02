@@ -169,6 +169,8 @@ data:
   IL_HTTP_TIMEOUT_SECONDS: "12.0"
   IL_GTFS_API_URL: "https://open-bus-stride-api.hasadna.org.il"
   LIVEKIT_NODE_IP: "192.168.1.143"
+  OREF_LIVE_ENABLED: "true"
+  OREF_NOTIFY_ENABLED: "true"
 ---
 apiVersion: v1
 kind: ConfigMap

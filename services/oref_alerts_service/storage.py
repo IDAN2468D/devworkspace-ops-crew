@@ -190,8 +190,8 @@ class OrefStorage:
         if not include_drills:
             cur_params["drill_val"] = False
             prev_params["drill_val"] = False
-        cur_sql = f"SELECT threat_category, alert_date, cities_json FROM oref_alert_history WHERE created_at_epoch >= :cur_start {drill_clause} ORDER BY created_at_epoch DESC"
-        prev_sql = f"SELECT COUNT(*) AS cnt FROM oref_alert_history WHERE created_at_epoch >= :prev_start AND created_at_epoch < :cur_start {drill_clause}"
+        cur_sql = f"SELECT threat_category, alert_date, cities_json, is_drill FROM oref_alert_history WHERE created_at_epoch >= :cur_start {drill_clause} ORDER BY created_at_epoch DESC"
+        prev_sql = f"SELECT COUNT(*) AS cnt FROM oref_alert_history WHERE created_at_epoch >= :prev_start AND created_at_epoch < :cur_start AND threat_category != 'all_clear' {drill_clause}"
         cur_rows, applied = execute_readonly_query(self.engine, cur_sql, cur_params, timeout_seconds=timeout_seconds)
         prev_rows, _ = execute_readonly_query(self.engine, prev_sql, prev_params, timeout_seconds=timeout_seconds)
         return compute_stats_from_rows(cur_rows, int((prev_rows[0]["cnt"] if prev_rows else 0) or 0), window_days=days, query_limit_applied=applied)

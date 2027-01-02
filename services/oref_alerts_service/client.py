@@ -45,7 +45,7 @@ def build_alert_from_payload(
     title = str(payload.get("title") or "").strip()
     desc = str(payload.get("desc") or "").strip()
     cat_raw = "1" if "cat" not in payload else str(payload.get("cat") if payload.get("cat") is not None else "").strip()
-    meta = classify_threat_category(cat_raw)
+    meta = classify_threat_category(cat_raw, title=title)
     migun_min, migun_map = resolve_strictest_migun(cities)
     alert_date = str(payload.get("alertDate") or datetime.now(UTC).isoformat()).strip()
     wrapped = wrap_untrusted_oref(
@@ -142,30 +142,33 @@ class OrefClient:
                 return [], "offline_fallback"
             raise
 
-    async def fetch_history_alerts(self, limit: int = 20) -> tuple[list[OrefAlertV2], str]:
-        """Return (history_alerts, mode) capped to limit."""
+    async def fetch_history_alerts(self, limit: int = 20, *, city: str | None = None) -> tuple[list[OrefAlertV2], str]:
+        """Return (history_alerts, mode) filtered before cap and grouped per (title, minute, cat) wave."""
         capped = max(1, min(int(limit), 100))
         if not self.live_enabled:
             return _mock_history_alerts()[:capped], "offline_fallback"
+        needle = city.strip() if city and city.strip() != "*" else ""
         try:
             payload = await self._fetch_json(self.history_url)
             if not isinstance(payload, list):
                 return [], "live"
-            items: list[OrefAlertV2] = []
-            for idx, row in enumerate(payload[:capped]):
+            grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
+            for idx, row in enumerate(payload):
                 if not isinstance(row, dict):
                     continue
-                city = str(row.get("data") or "").strip()
-                item_payload = {
-                    "id": str(row.get("id") or f"hist-{row.get('alertDate', idx)}-{city}"),
-                    "cat": str(row.get("category") or row.get("cat") or "1"),
-                    "title": str(row.get("title") or "").strip(),
-                    "desc": str(row.get("desc") or "").strip(),
-                    "data": [city] if city else [],
-                    "alertDate": str(row.get("alertDate") or datetime.now(UTC).isoformat()),
-                }
-                items.append(build_alert_from_payload(item_payload, source="live"))
-            return items, "live"
+                c_name = str(row.get("data") or "").strip()
+                if needle and needle not in c_name and c_name not in needle:
+                    continue
+                cat_s = str(row.get("category") or row.get("cat") or "1").strip()
+                t_s, ad = str(row.get("title") or "").strip(), str(row.get("alertDate") or datetime.now(UTC).isoformat()).strip()
+                gk = (t_s, ad[:16], cat_s)
+                if gk not in grouped:
+                    if len(grouped) >= capped:
+                        continue
+                    grouped[gk] = {"id": str(row.get("id") or f"hist-{ad[:16]}-{cat_s}-{idx}"), "cat": cat_s, "title": t_s, "desc": str(row.get("desc") or "").strip(), "data": [], "alertDate": ad}
+                if c_name and c_name not in grouped[gk]["data"]:
+                    grouped[gk]["data"].append(c_name)
+            return [build_alert_from_payload(v, source="live") for v in list(grouped.values())[:capped]], "live"
         except OrefAlertError:
             if self.offline_fallback:
                 return _mock_history_alerts()[:capped], "offline_fallback"
