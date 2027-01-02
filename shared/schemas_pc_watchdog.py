@@ -31,6 +31,9 @@ class PCHealthSnapshot(BaseModel):
     cpu_percent: float = Field(default=0.0, ge=0.0, le=100.0)
     ram_percent: float = Field(default=0.0, ge=0.0, le=100.0)
     disk_percent: float = Field(default=0.0, ge=0.0, le=100.0)
+    battery_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+    power_plugged: bool | None = None
+    ups_status: str = "unknown"
     top_processes: list[ProcessSummary] = Field(default_factory=list, max_length=5)
 
 

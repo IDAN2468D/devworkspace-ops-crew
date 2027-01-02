@@ -60,12 +60,8 @@ class OrefAlertPoller:
         self._seen_ids: deque[str] = deque(maxlen=1000)
         self._seen_set: set[str] = set()
         self._subscriptions: list[str] = self.storage.load_subscriptions() or normalize_cities(target_cities)
-        self._last_poll_at: str | None = None
-        self._last_error_code: str | None = None
-        self._last_error: str | None = None
-        self._mode: str = "live" if client.live_enabled else "offline_fallback"
-        self._poller_state: str = "idle"
-        self._last_batch_id: str = ""
+        self._last_poll_at = self._last_error_code = self._last_error = None
+        self._mode, self._poller_state, self._last_batch_id, self._consecutive_failures = ("live" if client.live_enabled else "offline_fallback"), "idle", "", 0
         self._task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
 
@@ -132,6 +128,10 @@ class OrefAlertPoller:
         dedup_count, new_alerts, new_seen = 0, [], 0
         try:
             alerts, mode = await self.client.fetch_active_alerts()
+            if self.client.live_enabled and mode == "offline_fallback" and self._mode == "live" and self._consecutive_failures < 2:
+                self._consecutive_failures += 1; alerts, mode = list(self._active), "live"  # noqa: E702
+            else:
+                self._consecutive_failures = 0 if mode == "live" else self._consecutive_failures + 1
             self._mode, self._poller_state = mode, ("running" if mode == "live" else "offline_fallback")
             self._last_error_code, self._last_error, self._active = None, None, alerts
             for alert in alerts:

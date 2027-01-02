@@ -114,7 +114,7 @@ async def fetch_oref_snapshot(settings: Any, *, timeout_s: float = OREF_SNAPSHOT
             status_data, active_data, history_data = await asyncio.gather(
                 _get_json(client, f"{base_url}/api/v1/oref/status"),
                 _get_json(client, f"{base_url}/api/v1/oref/active"),
-                _get_json(client, f"{base_url}/api/v1/oref/history?limit={OREF_RECENT_LIMIT}"),
+                _get_json(client, f"{base_url}/api/v1/oref/history?limit={OREF_RECENT_LIMIT}&cached_only=true"),
             )
     except Exception as exc:
         return _offline_snapshot(enabled=True, poller_state="offline", mode="offline", error_type=type(exc).__name__)

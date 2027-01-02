@@ -59,11 +59,15 @@ def _format_body(key: str, d: dict[str, Any]) -> list[str]:
         if fb := d.get("recommended_fallback"):
             out.append("• <b>ערוצי גיבוי:</b> " + ", ".join(f"<code>{_esc(c, 24)}</code>" for c in fb[:4]))
     elif key == "continuity":
-        out.append(f"• <b>מצב:</b> <code>{_esc(d.get('mode') or 'offline_fallback', 24)}</code>" + (f" · <b>UPS:</b> <code>{_esc(d.get('ups_status'), 20)}</code>" if d.get("ups_status") else ""))
+        chk = d.get("checks") if isinstance(d.get("checks"), dict) else {}
+        batt = chk.get("battery_percent")
+        batt_str = f" · <b>סוללה:</b> <code>{batt}%</code>" if isinstance(batt, (int, float)) else ""
+        out.append(f"• <b>מצב:</b> <code>{_esc(d.get('mode') or 'offline_fallback', 24)}</code>" + (f" · <b>UPS:</b> <code>{_esc(d.get('ups_status'), 20)}</code>" if d.get("ups_status") else "") + batt_str)
         if d.get("recommended_action"):
             out.append(f"• <b>פעולה מומלצת:</b> <code>{_esc(d.get('recommended_action'), 40)}</code>")
-        if isinstance(chk := d.get("checks"), dict) and chk:
-            out.append(f"• <b>בדיקות:</b> <code>{_esc(json.dumps(chk, ensure_ascii=False), 200)}</code>")
+        flags = [lbl for k, lbl in (("k8s_guard_active", "K8s Guard"), ("slo_tagging_ready", "SLO"), ("autoresponder_ready", "מענה אוטומטי")) if chk.get(k) is True]
+        if flags:
+            out.append("• <b>בדיקות מוכנות:</b> " + " · ".join(f"✅ {f}" for f in flags))
     elif key == "federate":
         for p in [x for x in (d.get("presets") or ([d["preset"]] if isinstance(d.get("preset"), dict) else [])) if isinstance(x, dict)][:5]:
             out.append(f"• <b>{_esc(p.get('name') or p.get('preset_id'), 48)}</b> (<code>{_esc(p.get('preset_id'), 32)}</code>) · {'🔒 Read-Only' if p.get('read_only', True) else 'Write'}")

@@ -37,11 +37,20 @@ def collect_sanitized_health_metrics(*, scan_deadline_seconds: float = 1.2) -> P
                 )
             )
         raw_procs.sort(key=lambda p: p.memory_percent, reverse=True)
+        batt_pct, plugged, ups = None, None, "ac_online"
+        batt = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
+        if batt is not None:
+            batt_pct = round(min(100.0, max(0.0, float(batt.percent))), 1)
+            plugged = bool(batt.power_plugged)
+            ups = ("ac_online" if batt_pct >= 99.0 else "ac_charging") if plugged else ("battery_low" if batt_pct < 25.0 else "battery_discharging")
         return PCHealthSnapshot(
             bridge_online=True,
             cpu_percent=cpu,
             ram_percent=ram,
             disk_percent=min(100.0, max(0.0, disk_pct)),
+            battery_percent=batt_pct,
+            power_plugged=plugged,
+            ups_status=ups,
             top_processes=raw_procs[:5],
         )
     except Exception:
