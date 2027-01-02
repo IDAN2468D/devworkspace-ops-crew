@@ -41,9 +41,9 @@ def _clean_phase48b() -> None:
 
 def test_registry_count_and_rbac_wiring() -> None:
     names = ("oref_family_comm_ops", "oref_continuity_ops")
-    assert len(TOOL_REGISTRY) == 96 and all(n in TOOL_REGISTRY for n in names)
+    assert len(TOOL_REGISTRY) == 98 and all(n in TOOL_REGISTRY for n in names)
     assert PHASE48B_STRICT_TENANT_TOOLS == frozenset(names)
-    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 96
+    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 98
     assert check_tool_role_permission("viewer", names[0], {"action": "escalation_status"})
     assert check_phase48b_tool_role("viewer", names[0], {"action": "fallback_plan"})
     assert not check_phase48b_tool_role("viewer", names[0], {"action": "propose_calm_broadcast"})

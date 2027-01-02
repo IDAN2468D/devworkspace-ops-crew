@@ -352,7 +352,7 @@ def test_mcp_tool_89_rbac_guards_and_signed_hitl_proposals() -> None:
 
 @pytest.mark.asyncio
 async def test_registry_count_89_and_server_strict_tenant_enforcement(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(TOOL_REGISTRY) == 96
+    assert len(TOOL_REGISTRY) == 98
     assert "second_brain_graph_ops" in TOOL_REGISTRY
     assert "second_brain_graph_ops" in PHASE43_STRICT_TENANT_TOOLS
 
@@ -367,7 +367,7 @@ async def test_registry_count_89_and_server_strict_tenant_enforcement(monkeypatc
 
     from services.mcp_server_service import server as mcp_server
 
-    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 96
+    assert json.loads(TestClient(mcp_server.app).get("/health").content)["tools_count"] == 98
 
     monkeypatch.setattr(mcp_server.settings, "auth_required", True)
     with pytest.raises(HTTPException) as exc_info:
