@@ -151,3 +151,34 @@ async def test_telegram_oref_v5_xss_drill_banner_and_route() -> None:
     assert not denied["ok"] and denied["status_code"] == 403
     card = format_oref_v5_html_card("drill", {"is_drill": True, "drill_banner": "<script>alert(1)</script> DRILL / SIMULATION", "scenario": "<b>s</b>", "latency_ms": {"overlay_ms": 0.1}})
     assert "<script>" not in card and "&lt;script&gt;" in card and "DRILL / SIMULATION" in card
+
+
+@pytest.mark.asyncio
+async def test_live_state_replay_and_route_default_radius() -> None:
+    import httpx
+
+    from services.notification_service.services.oref_v5_live import (
+        fetch_live_state_summary,
+        parse_and_eval_route,
+    )
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url).endswith("/active"):
+            return httpx.Response(200, json={"mode": "live", "alerts": []})
+        return httpx.Response(200, json={"alerts": [{"id": "e2", "cat": "10", "title": "האירוע הסתיים", "alert_date": "2027-01-02T15:20:55+00:00", "cities": ["תל אביב"]}, {"id": "e1", "cat": "1", "title": "ירי רקטות", "alert_date": "2027-01-02T15:18:00+00:00", "cities": ["תל אביב"]}]})
+
+    st = await fetch_live_state_summary("תל אביב", base_url="http://oref.test", transport=httpx.MockTransport(_handler))
+    assert st["color"] == "green" and st["source_mode"] == "live" and st["feed_count"] == 2
+    assert [e["color"] for e in st["recent_feed"]] == ["red", "green"]
+
+    near = parse_and_eval_route(["0"])
+    assert near["max_distance_m"] == 5000.0
+    assert all(s["distance_m"] <= 5000 for s in near["shelters"])
+    assert not any("כרמל" in s["name"] for s in near["shelters"])
+    wide = parse_and_eval_route(["0", "100000"])
+    assert any("כרמל" in s["name"] for s in wide["shelters"])
+    rlz = parse_and_eval_route(["ראשון", "לציון", "דרום"])
+    assert rlz["origin_label"] == "ראשון לציון" and rlz["heading_deg"] == 180.0
+    assert rlz["ahead_count"] >= 1 and all("ראשון" in s["city"] for s in rlz["shelters"])
+    with pytest.raises(ValueError):
+        parse_and_eval_route(["עיר_לא_קיימת_xyz"])

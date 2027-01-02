@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from services.notification_service.services import oref_v5_live as _v5_live
 from services.notification_service.services.dispatcher import resolve_hook
 from services.notification_service.services.telegram_client import (
     _telegram_api_post,
@@ -21,8 +22,8 @@ from shared.oref_drill_chaos import (
     list_scenarios,
     run_dry_drill,
 )
-from shared.oref_route_shield import detect_dead_zones, evaluate_route_shields
-from shared.oref_state_machine import COLOR_EMOJI, new_state, summarize_state
+from shared.oref_route_shield import detect_dead_zones
+from shared.oref_state_machine import COLOR_EMOJI
 from shared.schemas_phase45_oref import SAFETY_DISCLAIMER, mask_chat_id
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,6 @@ _CHAT_ID_RE = re.compile(r"^-?[A-Za-z0-9_.:-]{1,64}$")
 _WRITE_ROLES: frozenset[str] = frozenset({"operator", "developer", "admin"})
 _TITLES = {"state": "מצב צבעים (Yellow / Red / Green)", "drill": "תרגול יבש ו-Chaos SLA", "route": "מגן מסלול נהיגה"}
 _DEFAULT_KB = {"inline_keyboard": [[{"text": "🚦 מצב צבע", "callback_data": "oref_cmd:state"}, {"text": "🧪 תרגול", "callback_data": "oref_cmd:drill"}, {"text": "🚗 מגן מסלול", "callback_data": "oref_cmd:route"}]]}
-_DEFAULT_WAYPOINTS = ({"lat": 32.0720, "lng": 34.7920}, {"lat": 32.0780, "lng": 34.7945}, {"lat": 32.0850, "lng": 34.7975})
 
 
 def _esc(val: Any, limit: int = 160) -> str: return html.escape("" if val is None else str(val)[:limit], quote=True)  # noqa: E704
@@ -42,7 +42,8 @@ def _format_state_body(d: dict[str, Any]) -> list[str]:
     color = str(d.get("color") or "idle").lower()
     emoji = COLOR_EMOJI.get(color, "⚪")  # type: ignore[arg-type]
     lines = [
-        f"• <b>מצב נוכחי:</b> {emoji} <code>{_esc(color, 16)}</code> · אזור: <code>{_esc(d.get('zone') or 'default', 40)}</code>",
+        f"• <b>מצב נוכחי:</b> {emoji} <code>{_esc(color, 16)}</code> · אזור: <code>{_esc(d.get('zone') or 'default', 40)}</code>"
+        + (f" · מקור: <code>{_esc(d['source_mode'], 20)}</code>" if d.get("source_mode") else ""),
         f"• <b>פרופיל צליל:</b> <code>{_esc(d.get('sound_profile') or 'none', 32)}</code> · צבע: <code>{_esc(d.get('severity_hex') or '#64748B', 16)}</code>",
     ]
     if d.get("action_hint_he"):
@@ -57,7 +58,7 @@ def _format_state_body(d: dict[str, Any]) -> list[str]:
             ec = str(entry.get("color") or "idle").lower()
             ee = COLOR_EMOJI.get(ec, "⚪")  # type: ignore[arg-type]
             hint = f" — {_esc(entry['action_hint_he'], 80)}" if entry.get("action_hint_he") else ""
-            lines.append(f"  {ee} <code>{_esc(entry.get('sound_profile') or ec, 28)}</code> · <code>{_esc(entry.get('timestamp') or entry.get('event_ts'), 32)}</code>{hint}")
+            lines.append(f"  {ee} <code>{_esc(entry.get('sound_profile') or ec, 28)}</code> · <code>{_esc(entry.get('time_il') or entry.get('timestamp') or entry.get('event_ts'), 32)}</code>{hint}")
     return lines
 
 
@@ -90,7 +91,11 @@ def _format_route_body(d: dict[str, Any]) -> list[str]:
     if d.get("voice_cue_he"):
         lines.append(f"• <b>הנחיה קולית:</b> <b>{_esc(d['voice_cue_he'], 120)}</b>")
     if d.get("heading_deg") is not None:
-        lines.append(f"• <b>כיוון נסיעה:</b> <code>{_esc(d.get('heading_deg'), 12)}°</code> · קדימה: <code>{int(d.get('ahead_count') or 0)}</code> · הוסרו מאחור: <code>{int(d.get('excluded_behind_count') or 0)}</code>")
+        rad = f" · רדיוס: <code>{int(d['max_distance_m'])}m</code>" if d.get("max_distance_m") else ""
+        lines.append(f"• <b>כיוון נסיעה:</b> <code>{_esc(d.get('heading_deg'), 12)}°</code>{rad} · קדימה: <code>{int(d.get('ahead_count') or 0)}</code> · הוסרו מאחור: <code>{int(d.get('excluded_behind_count') or 0)}</code>")
+    if isinstance(d.get("origin"), dict):
+        o_lbl = f" — {_esc(d['origin_label'], 32)}" if d.get("origin_label") else ""
+        lines.append(f"• <i>מוצא{o_lbl}: <code>{d['origin'].get('lat')},{d['origin'].get('lng')}</code> (לשינוי: <code>/oref route ראשון לציון 180</code>)</i>")
     for sh in [x for x in (d.get("shelters") or []) if isinstance(x, dict)][:5]:
         acc = " · ♿" if sh.get("accessible") else ""
         lines.append(f"• <b>{_esc(sh.get('name'), 48)}</b> ({_esc(sh.get('city'), 24)}) — <code>{_esc(sh.get('distance_m'), 12)}m</code> · <code>{_esc(sh.get('direction') or 'ahead', 12)}</code>{acc}")
@@ -132,8 +137,6 @@ async def _send_html(chat_id: str, text: str, *, send_fn: Any | None, reply_mark
 def _execute_v5(key: str, arg: str, *, role: str, tenant_id: str) -> tuple[str, dict[str, Any]]:
     toks = (arg or "").strip().split()
     head = toks[0].lower() if toks else ""
-    if key == "state":
-        return "get_state", summarize_state(new_state(zone=(arg.strip() or "default")))
     if key == "drill":
         if head in ("list", "scenarios"):
             return "list_scenarios", list_scenarios()
@@ -148,9 +151,8 @@ def _execute_v5(key: str, arg: str, *, role: str, tenant_id: str) -> tuple[str, 
         return "run_dry_drill", run_dry_drill(scenario=scenario, sla_ms=sla_ms, tenant_id=tenant_id)
     if head in ("dead", "dead_zones", "deadzone", "gaps"):
         max_gap = float(toks[1]) if len(toks) > 1 else 1200.0
-        return "detect_dead_zones", detect_dead_zones(_DEFAULT_WAYPOINTS, max_gap_m=max_gap)
-    heading = float(toks[0]) if toks else 0.0
-    return "evaluate_route_shields", evaluate_route_shields(heading_deg=heading, waypoints=_DEFAULT_WAYPOINTS)
+        return "detect_dead_zones", detect_dead_zones(_v5_live.DEFAULT_WAYPOINTS, max_gap_m=max_gap)
+    return "detect_dead_zones", detect_dead_zones(_v5_live.DEFAULT_WAYPOINTS)
 
 
 async def handle_oref_v5_command(
@@ -174,6 +176,10 @@ async def handle_oref_v5_command(
             raw = mcp_caller(sub=key, arg=arg, user_role=role, tenant_id=tenant_id)
             res = dict(await raw if inspect.isawaitable(raw) else raw)
             action = str(res.get("action") or key)
+        elif key == "state":
+            action, res = "get_state", await _v5_live.fetch_live_state_summary(zone=(arg.strip() or "default"))
+        elif key == "route" and (not arg.strip() or arg.strip().split()[0].lower() not in ("dead", "dead_zones", "deadzone", "gaps")):
+            action, res = "evaluate_route_shields", await _v5_live.fetch_and_eval_route((arg or "").strip().split())
         else:
             action, res = _execute_v5(key, arg, role=role, tenant_id=tenant_id)
     except ValueError as exc:
