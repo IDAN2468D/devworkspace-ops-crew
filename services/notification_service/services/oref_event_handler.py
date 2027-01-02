@@ -13,6 +13,7 @@ from services.notification_service.services.oref_ha_webhook import dispatch_oref
 from services.notification_service.services.oref_shelter_macro import (
     execute_shelter_routine,
     is_shelter_macro_eligible,
+    restore_shelter_routine,
 )
 from shared.events_topics_phase45_oref import (
     TOPIC_OREF_ALERT_CLEARED,
@@ -165,6 +166,8 @@ async def handle_oref_event(
             result["dispatched"] = 1
         if wh_on:
             result["webhook"] = await _run_nonblocking("webhook", wh_call(topic, payload, event_id=event_id, occurred_at=occurred_at))
+        if bool(getattr(cfg, "oref_shelter_macro_enabled", False)):
+            result["shelter_restore"] = await _run_nonblocking("shelter_restore", restore_shelter_routine())
         return result
     if topic != TOPIC_OREF_ALERT_TRIGGERED:
         return {"ok": False, "topic": topic, "error": "unhandled_oref_topic"}

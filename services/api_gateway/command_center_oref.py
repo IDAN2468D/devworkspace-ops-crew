@@ -50,6 +50,7 @@ def sanitize_oref_event(raw: dict[str, Any]) -> dict[str, Any]:
         "is_pre_alert": bool(raw.get("is_pre_alert", classified["is_pre_alert"])),
         "is_all_clear": bool(raw.get("is_all_clear", classified["is_all_clear"])),
         "is_drill": bool(raw.get("is_drill", False)),
+        "source": str(raw.get("source") or "live"),
         "cities": _sanitize_cities(raw.get("cities")),
         "migun_seconds": migun_seconds,
         "chat_id_masked": _extract_masked_chat(raw),
@@ -140,6 +141,7 @@ async def fetch_oref_snapshot(settings: Any, *, timeout_s: float = OREF_SNAPSHOT
         "recent_events": recent_events,
         "last_poll_at": status_data.get("last_poll_at"),
         "last_error_code": status_data.get("last_error_code"),
+        "quietest_hours": list(status_data.get("quietest_hours") or []),
         "safety_disclaimer": SAFETY_DISCLAIMER,
     }
 

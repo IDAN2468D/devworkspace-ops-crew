@@ -15,6 +15,10 @@ from services.mcp_server_service.tools_oref_clients import (
     mask_profile_chat_id,
     sanitize_alert,
 )
+from services.mcp_server_service.tools_oref_v3 import (
+    OREF_V3_READ_ACTIONS,
+    run_oref_v3_read_action,
+)
 from shared.schemas_phase44_oref import (
     FORBIDDEN,
     OREF_INVALID_INPUT,
@@ -30,7 +34,7 @@ from shared.schemas_phase44_oref import (
     wrap_untrusted_oref,
 )
 
-OREF_V2_READ_ACTIONS: frozenset[str] = OREF_READ_ACTIONS | frozenset({"stats", "profiles"})
+OREF_V2_READ_ACTIONS: frozenset[str] = OREF_READ_ACTIONS | frozenset({"stats", "profiles"}) | OREF_V3_READ_ACTIONS
 OREF_ALLOWED_ACTIONS: frozenset[str] = OREF_V2_READ_ACTIONS | OREF_WRITE_ACTIONS
 OREF_WRITE_ROLES: frozenset[str] = frozenset({"operator", "developer", "admin"})
 PHASE44_STRICT_TENANT_TOOLS: frozenset[str] = frozenset()
@@ -101,6 +105,8 @@ def _run_with_backend(
     if act == "list_subscriptions":
         subs = backend.list_subscriptions()
         return OrefToolResult(ok=True, action=act, mode=mode_default, read_only=True, executed_write=False, subscriptions=subs, untrusted_data=wrap_untrusted_oref(json.dumps(subs, ensure_ascii=False)), safety_disclaimer=SAFETY_DISCLAIMER).model_dump(mode="json")
+    if act in OREF_V3_READ_ACTIONS:
+        return run_oref_v3_read_action(backend, act, city=clean_city, mode_default=mode_default)
     if act in ("stats", "profiles"):
         return _run_read_v2(backend, act, mode_default, days=days, include_drills=include_drills, tenant_id=tenant_id, chat_id=chat_id)
     if role not in OREF_WRITE_ROLES:

@@ -115,4 +115,35 @@ async def execute_shelter_routine(
         }
 
 
-__all__ = ["SHELTER_TIMEOUT_SECONDS", "execute_shelter_routine", "is_shelter_macro_eligible"]
+async def restore_shelter_routine(
+    *,
+    dry_run: bool = False,
+    enabled: bool | None = None,
+    bridge_url: str | None = None,
+    bridge_secret: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> dict[str, Any]:
+    """Dispatch HMAC-signed /pc/shelter/restore to local-pc-bridge on all-clear when opted in."""
+    from services.notification_service.services.dispatcher import settings
+
+    if not (settings.oref_shelter_macro_enabled if enabled is None else enabled):
+        return _skipped_result("shelter_macro_disabled", mode="disabled")
+    url_base = (settings.pc_bridge_url if bridge_url is None else bridge_url).strip().rstrip("/")
+    secret = (settings.pc_bridge_secret if bridge_secret is None else bridge_secret).strip()
+    if not url_base or not secret or (transport is None and not settings.pc_bridge_enabled):
+        return _skipped_result("pc_bridge_unconfigured", mode="unconfigured")
+    body_bytes = json.dumps({"dry_run": bool(dry_run), "unmute_media": True, "resume_focus_guard": True, "close_overlay": True}).encode("utf-8")
+    ts = str(int(time.time()))
+    headers = {"Content-Type": "application/json", "X-PC-Bridge-Timestamp": ts, "X-PC-Bridge-Signature": compute_bridge_hmac(secret, ts, body_bytes)}
+    try:
+        async with httpx.AsyncClient(timeout=SHELTER_TIMEOUT_SECONDS, transport=transport) as client:
+            resp = await client.post(f"{url_base}/pc/shelter/restore", content=body_bytes, headers=headers)
+            resp.raise_for_status()
+            data = resp.json() if resp.content else {}
+        return {"ok": True, "restored": True, "actions": data.get("actions", {}), "safety_disclaimer": SAFETY_DISCLAIMER}
+    except Exception as exc:
+        logger.warning("Shelter restore dispatch failed: %s", type(exc).__name__)
+        return {"ok": False, "restored": False, "reason": type(exc).__name__, "safety_disclaimer": SAFETY_DISCLAIMER}
+
+
+__all__ = ["SHELTER_TIMEOUT_SECONDS", "execute_shelter_routine", "is_shelter_macro_eligible", "restore_shelter_routine"]
