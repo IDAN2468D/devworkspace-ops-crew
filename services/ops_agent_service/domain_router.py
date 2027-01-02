@@ -28,10 +28,10 @@ from services.ops_agent_service.agents_sre import build_incident_sre_agent
 from services.ops_agent_service.mcp_connectors import MCPToolBundle
 
 AgentDomain = Literal[
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops", "browser_ops", "k8s_ops", "crm_ops", "mcp_broker", "il_bills_ops", "second_brain", "sre_slo_ops",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops", "browser_ops", "k8s_ops", "crm_ops", "mcp_broker", "il_bills_ops", "second_brain", "sre_slo_ops", "oref_emergency_suite",
 ]
 DOMAIN_ORDER: tuple[AgentDomain, ...] = (
-    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops", "browser_ops", "k8s_ops", "crm_ops", "mcp_broker", "il_bills_ops", "second_brain", "sre_slo_ops",
+    "core", "sre_security", "governance", "personal", "business_sales", "lifestyle", "finance", "pc_ops", "documents", "israel_lifeops", "browser_ops", "k8s_ops", "crm_ops", "mcp_broker", "il_bills_ops", "second_brain", "sre_slo_ops", "oref_emergency_suite",
 )
 _CROSS_CUTTING_KEYWORDS: tuple[str, ...] = (
     "morning brief", "בריף בוקר", "סריקה רוחבית", "full scan", "daily brief", "סיכום בוקר",
@@ -94,6 +94,7 @@ DOMAIN_KEYWORDS: dict[AgentDomain, tuple[str, ...]] = {
     "il_bills_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["il_bills_ops"],
     "second_brain": _dr35.PHASE35_DOMAIN_KEYWORDS["second_brain"],
     "sre_slo_ops": _dr35.PHASE35_DOMAIN_KEYWORDS["sre_slo_ops"],
+    "oref_emergency_suite": _dr35.PHASE35_DOMAIN_KEYWORDS["oref_emergency_suite"],
 }
 
 

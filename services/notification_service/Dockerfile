@@ -52,6 +52,13 @@ COPY services/mcp_server_service/__init__.py \
     services/mcp_server_service/slo_engine.py \
     services/mcp_server_service/slo_store.py \
     services/mcp_server_service/tools_slo_ops.py \
+    services/mcp_server_service/oref_readiness_store.py \
+    services/mcp_server_service/oref_intel_engine.py \
+    services/mcp_server_service/tools_oref_policy.py \
+    services/mcp_server_service/tools_oref_readiness.py \
+    services/mcp_server_service/tools_oref_intel.py \
+    services/mcp_server_service/tools_oref_family.py \
+    services/mcp_server_service/tools_oref_continuity.py \
     ./services/mcp_server_service/
 COPY services/auth_service/__init__.py \
     services/auth_service/config.py \
@@ -63,6 +70,7 @@ COPY services/local_pc_bridge ./services/local_pc_bridge
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
+COPY services/oref_alerts_service/__init__.py services/oref_alerts_service/storage_ro.py ./services/oref_alerts_service/
 COPY services/billing_service ./services/billing_service
 COPY services/crm_service ./services/crm_service
 COPY services/scheduler_service/__init__.py \
