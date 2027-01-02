@@ -53,12 +53,20 @@ def _build_metadata() -> tuple[sa.MetaData, sa.Table, sa.Table, sa.Table]:
 
 
 def resolve_database_url(state_db_path: str, database_url: str = "") -> str:
-    if database_url and database_url.strip():
-        return database_url.strip()
-    if state_db_path == ":memory:":
-        return "sqlite:///:memory:"
-    Path(state_db_path).parent.mkdir(parents=True, exist_ok=True)
+    if database_url and database_url.strip(): return database_url.strip()  # noqa: E701
+    if state_db_path == ":memory:": return "sqlite:///:memory:"  # noqa: E701
+    try: Path(state_db_path).parent.mkdir(parents=True, exist_ok=True)  # noqa: E701
+    except OSError as exc:
+        logger.warning("SQLite dir unwritable (%s); falling back to :memory:", exc); return "sqlite:///:memory:"  # noqa: E702
     return f"sqlite:///{Path(state_db_path).as_posix()}"
+
+
+def _make_engine(url: str) -> tuple[Engine, str]:
+    backend = "postgresql" if url.startswith("postgresql") else "sqlite"
+    kwargs: dict[str, Any] = {"future": True}
+    if url == "sqlite:///:memory:": kwargs.update({"connect_args": {"check_same_thread": False}, "poolclass": StaticPool})  # noqa: E701
+    elif backend == "sqlite": kwargs["connect_args"] = {"check_same_thread": False}  # noqa: E701
+    return sa.create_engine(url, **kwargs), backend
 
 
 class OrefStorage:
@@ -66,23 +74,21 @@ class OrefStorage:
 
     def __init__(self, *, state_db_path: str = "/app/data/oref_alerts.db", database_url: str = "") -> None:
         self.database_url = resolve_database_url(state_db_path, database_url)
-        self.backend = "postgresql" if self.database_url.startswith("postgresql") else "sqlite"
-        kwargs: dict[str, Any] = {"future": True}
-        if self.database_url == "sqlite:///:memory:":
-            kwargs.update({"connect_args": {"check_same_thread": False}, "poolclass": StaticPool})
-        elif self.backend == "sqlite":
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self.engine: Engine = sa.create_engine(self.database_url, **kwargs)
+        self.engine, self.backend = _make_engine(self.database_url)
         self._meta, self._subs, self._hist, self._profs = _build_metadata()
         self._ready = False
         self._init_schema()
 
     def _init_schema(self) -> None:
-        try:
-            self._meta.create_all(self.engine)
-            self._ready = True
+        try: self._meta.create_all(self.engine); self._ready = True  # noqa: E701, E702
         except Exception as exc:
-            logger.warning("OrefStorage init skipped (%s); running degraded without persistence", exc)
+            if self.backend == "sqlite" and self.database_url != "sqlite:///:memory:":
+                logger.warning("SQLite init failed (%s); falling back to :memory:", exc)
+                self.database_url = "sqlite:///:memory:"
+                self.engine, self.backend = _make_engine(self.database_url)
+                self._meta.create_all(self.engine); self._ready = True  # noqa: E702
+            else:
+                logger.warning("OrefStorage init skipped (%s); running degraded without persistence", exc)
 
     def load_subscriptions(self) -> list[str]:
         if not self._ready:
