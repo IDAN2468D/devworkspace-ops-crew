@@ -40,7 +40,7 @@ COPY services/voice_agent/tools_handsfree.py ./services/voice_agent/tools_handsf
 COPY services/document_ingestion_service ./services/document_ingestion_service
 COPY services/memory_consolidation_service ./services/memory_consolidation_service
 COPY services/israel_lifeops_service ./services/israel_lifeops_service
-COPY services/oref_alerts_service/__init__.py services/oref_alerts_service/storage_ro.py ./services/oref_alerts_service/
+COPY services/oref_alerts_service/__init__.py services/oref_alerts_service/storage_ro.py services/oref_alerts_service/v3_corridor.py ./services/oref_alerts_service/
 COPY services/billing_service ./services/billing_service
 COPY services/crm_service ./services/crm_service
 COPY services/israel_lifeops_service/deals_live_scraper.py ./services/israel_lifeops_service/deals_live_scraper.py
